@@ -404,7 +404,7 @@ export class VillageView {
       const swing = !this.state?.paused && moving ? Math.sin(phase) * .55 : 0;
       v.legs[0].rotation.x = v.person.aboard ? -1.1 : swing; v.legs[1].rotation.x = v.person.aboard ? -1.1 : -swing;
       v.arms[0].rotation.x = v.person.carried ? -.9 : -swing; v.arms[1].rotation.x = v.person.carried ? -.9 : swing;
-      if (!this.state?.paused && ['Chopping', 'Building', 'Harvesting', 'Planting'].includes(v.person.task)) v.arms[0].rotation.x = -1 + Math.sin(phase) * .6;
+      if (!this.state?.paused && ['Chopping', 'Building', 'Foraging', 'Harvesting', 'Planting'].includes(v.person.task)) v.arms[0].rotation.x = -1 + Math.sin(phase) * .6;
       if(this.state?.willow && v.person.task==='Supper'){
         v.node.rotation.y=Math.atan2(-3-v.node.position.x,3-v.node.position.z);
         v.arms[0].rotation.x=-.7+(!this.state.paused?Math.sin(phase*.35)*.18:0);v.arms[1].rotation.x=-.5;

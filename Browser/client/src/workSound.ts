@@ -51,7 +51,7 @@ export class VillageSound {
     // Wall-clock pacing deliberately does not multiply at 3x/6x.
     if (performance.now() - this.last < 850) return;
     const working = state.people.filter(p => Math.hypot(p.x - view.cameraX, p.z - view.cameraZ) < 13 &&
-      ['Chopping', 'Building', 'Harvesting', 'Planting', 'ClearingStump', 'ToStockpile', 'ToPantry'].includes(p.task));
+      ['Chopping', 'Building', 'Foraging', 'Harvesting', 'Planting', 'ClearingStump', 'ToStockpile', 'ToPantry'].includes(p.task));
     if (!working.length) return;
     const person = working[this.turn++ % working.length];
     const kind: WorkSound = person.task === 'Chopping' ? 'wood' : person.task === 'Building' ? 'hammer' : person.task.startsWith('To') ? 'step' : 'soil';

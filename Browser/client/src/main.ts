@@ -188,6 +188,8 @@ function renderWillow(s: State) {
 }
 function renderGathering(s:State){
   const g=s.gathering!,story=s.story!;
+  if(localStorage.getItem('inlanders-sound')===null)soundOn=true;
+  el('sound').textContent=`Sound: ${soundOn?'on':'off'}`;
   el('gathering-house').hidden=false;el('story-chapters').hidden=true;
   el('home').hidden=s.resources.housed>=8;
   el('shortcut').hidden=story.chapter===1;
@@ -198,7 +200,7 @@ function renderGathering(s:State){
   el('begin').textContent='Make a beginning';
   el('willow-progress').hidden=false;
   const active=g.active.filter(o=>!o.cancelled || o.picked>o.delivered);
-  el('willow-progress').textContent=s.complete?'Your village can feed itself and help another.':active.length?`Gathering · ${active.reduce((n,o)=>n+o.delivered,0)}/${active.reduce((n,o)=>n+(o.cancelled?o.picked:o.target),0)} food home`:story.chapter===1?(g.organized?'Gathering house working · food arrives without new orders.':'Tap a ripe patch to gather food for today.'):story.chapter===2?`Make room · ${s.resources.beds}/8 beds · ${s.resources.food} food at home`:g.organized?`Gathering house · ${g.delivered} food delivered automatically`:'Your food workplaces keep supplying the village.';
+  el('willow-progress').textContent=s.complete?'Eight neighbors at home. Your supplies are on their way.':active.length?`Gathering · ${active.reduce((n,o)=>n+o.delivered,0)}/${active.reduce((n,o)=>n+(o.cancelled?o.picked:o.target),0)} food home`:story.chapter===1?(g.organized?'Gathering house working · food arrives without new orders.':'Tap a ripe patch to gather food for today.'):story.chapter===2?`Make room · ${s.resources.beds}/8 beds · ${s.resources.food} food at home`:g.organized?`Gathering house · ${g.delivered} food delivered automatically`:'Gather or grow a surplus to send upriver.';
   el('food-choice').innerHTML='Food sources <small>gathering, gardens & fishing</small>';
 }
 el('willow-supper').onclick=async()=>{

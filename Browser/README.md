@@ -1,6 +1,6 @@
 # Les Habitants browser prototype
 
-The default level is **Home again at Les Saules**: visit the people helped by the previous harvest, restore their holding or build a new livelihood nearby, then share an actual supper. **A harvest to share** and **A home on the river** remain directly available in Village. Earlier comparisons remain under Village → Earlier playtests. The C# simulation runs on this Windows laptop; Babylon.js renders a touch-friendly village in the browser. The browser and agent use the same ordinary commands. No Godot window is needed.
+The default level is **A living from the land**: gather finite berry-patch batches, choose whether to organize recurring collection, house newcomers and send supplies upriver. **Home again at Les Saules**, **A harvest to share** and **A home on the river** remain in Village. Earlier comparisons remain under Village → Earlier playtests. The C# simulation runs on this Windows laptop; Babylon.js renders a touch-friendly village in the browser. The browser and agent use the same ordinary commands. No Godot window is needed.
 
 ## Run
 
@@ -13,7 +13,9 @@ From the repository root, with the local .NET SDK and Node available:
 ./Browser.ps1 Stop
 ```
 
-Open `http://127.0.0.1:5180` or `/?scenario=willow-home` for the restoration level; `/?scenario=harvest-relief` retains the relief situation; `/?scenario=river-home` opens the first village story and `/?scenario=crossing` the earlier short recovery. The private Tailscale URL accepts the same query. Each scenario keeps its own browser session. The server listens only on loopback. Start runs a hidden background process; it does not install a startup service or change sleep settings. Stop verifies the recorded process identity before stopping it. Stop before rebuilding; a prototype build has its own save/recording identity.
+Open `http://127.0.0.1:5180` or `/?scenario=gathering-home` for the gathering comparison; `/?scenario=willow-home` retains restoration; `/?scenario=harvest-relief` relief; `/?scenario=river-home` the first village story and `/?scenario=crossing` the earlier short recovery. The private Tailscale URL accepts the same query. Each scenario keeps its own browser session. The server listens only on loopback. Start runs a hidden background process; it does not install a startup service or change sleep settings. Stop verifies the recorded process identity before stopping it. Stop before rebuilding; a prototype build has its own save/recording identity.
+
+`node Browser/checks.mjs --openings` checks all named starts through the public create/observe boundary without playing them. `dotnet run --project Tests -- --gathering-home` checks finite orders, cancellation, reserves, saves and complete alternative routes. `Browser/render.mjs` captures isolated local phone-sized UI; a `motion` step records current time and does not resume a paused game—explicitly click Resume first when checking motion.
 
 Client dependencies are pinned in `client/package-lock.json`. Standard Node installations can use `npm ci` and `npm run build` in `Browser/client`. This laptop has Node without npm on PATH; the project-local npm bootstrap is `.tools/npm/package/bin/npm-cli.js`. The launcher currently uses that local installation. No global packages are required.
 

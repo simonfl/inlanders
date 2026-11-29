@@ -8,6 +8,18 @@ async function api(path, body) {
 const create = () => api('/api/sessions', {});
 const order = (id, body) => api(`/api/sessions/${id}/command`, body);
 const observe = id => api(`/api/sessions/${id}`);
+if (process.argv.includes('--openings')) {
+  const results=[];
+  for(const scenario of ['gathering-home','willow-home','harvest-relief','river-home','room-by-river','room-by-river-far','crossing','river-closing','timber-trade','timber-trade-ripe','timber-control']) {
+    const opened=await api(`/api/sessions?scenario=${scenario}`,{}), state=await observe(opened.id);
+    assert(state.paused);assert.equal(state.scenario,scenario);assert(state.objectives.length>=2);
+    assert(state.objectives.every(line=>typeof line==='string' && line.length>0));
+    results.push({scenario,id:state.id,build:state.build,objectives:state.objectives.length});
+  }
+  await mkdir('artifacts/browser',{recursive:true});
+  await writeFile('artifacts/browser/opening-checks.json',JSON.stringify(results,null,2));
+  console.log(`PASS ${results.length} named starts create and observe, paused`);process.exit(0);
+}
 if (process.argv.includes('--restored')) {
   const expected = JSON.parse(await readFile('artifacts/browser/restart-check.json', 'utf8'));
   const actual = await observe(expected.id);

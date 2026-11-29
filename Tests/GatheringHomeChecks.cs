@@ -39,7 +39,7 @@ static class GatheringHomeChecks
             Until(w,()=>w.VillageStory!.Settled);
             Check(w.OrderStoryShipment("food")==null,"Cargo refused");
             if(plan!="garden")Check(w.PlanRiverside(new(1,-5),0,BuildingKind.ForagerHut),"Second house rejected");
-            else Place(w,new(-2,-4),BuildingKind.VegetableField);
+            else {Place(w,World.RiversideShortcut,BuildingKind.Bridge);Place(w,new(-2,-4),BuildingKind.VegetableField);}
             Until(w,()=>w.StorySendProblem()==null,24000);Save(w);
             if(plan=="gather-house")
             {

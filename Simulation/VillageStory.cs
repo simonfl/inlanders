@@ -41,7 +41,7 @@ public sealed partial class World
     public const float StoryBoatJourney = 12;
     public static readonly ShipmentOption[] StoryShipments = {
         new("building","Help them build",64,24,"More logging, less surplus food. Keep a renewing grove and enough food for this village."),
-        new("food","Help them eat",24,64,"More surplus food, fewer logs. Invest in fields or fishing while keeping local meals safe.")
+        new("food","Help them eat",24,64,"More surplus food, fewer logs. Expand food production while keeping local meals safe.")
     };
     public bool IsHarvestRelief => VillageStory?.Situation=="harvest-relief";
     public bool IsWillowHome => VillageStory?.Situation=="willow-home";
@@ -202,7 +202,7 @@ public sealed partial class World
         return new(phase,title,objectives,hint,chapter,new[]{"Find a livelihood","Welcome neighbors","Send help upriver"},s.Notice,s.Event,arrival,StoryWelcomeProblem(),s.Manifest,
             manifest?.Logs??0,manifest?.Food??0,packedLogs,packedFood,StoryFoodFloor,StoryOrderProblem(),StorySendProblem(),s.Departed,
             s.Departed?Math.Clamp((Food.Time-s.DepartedAt)/StoryBoatJourney,0,1):0,
-            new[]{"Eight neighbors made their home here",$"{s.ExportedLogs} logs and {s.ExportedFood.Values.Sum()} food sent upriver",$"{Cottages.Count(c=>c.Complete && c.Kind is BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock)} food workplaces · {ManagedWoodland.Count} renewing tree spots"},StoryShipments,StorySupplyText());
+            new[]{"Eight neighbors made their home here",$"{s.ExportedLogs} logs and {s.ExportedFood.Values.Sum()} food sent upriver",$"{Cottages.Count(c=>c.Complete && (c.Kind is BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock || IsGatheringHome && c.Kind==BuildingKind.ForagerHut))} food workplaces · {ManagedWoodland.Count} renewing tree spots"},StoryShipments,StorySupplyText());
     }
     private string StorySupplyText()
     {
