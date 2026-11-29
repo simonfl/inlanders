@@ -1,3 +1,9 @@
+# Outcome267 — A living from the land
+
+November29,2026, candidate555b075 / build `586DD3B5804E`: one complete earned-food-automation comparison. Finite berry-patch jobs use real workers and deliveries; an optional gathering house handles recurring collection. Garden/fishing alternatives, automatic grove renewal, newcomer housing and a real upriver contribution remain. Direct patch controls, exact objectives, visible construction/carrying, gathering pose/sound and truthful shipment/ending text support the comparison.
+
+Five independent read-only disciplines reviewed fixed candidatef93a582; material clarity fixes were verified in555b075. Independent full route, recovery/refund, immediate-house bypass, focused conservation/current-save checks, older-level regressions, all11 public openings, real phone-sized controls/ending,1×continued work and same-build server restart support delivery. Immediate automation is cheap and a quiet tail remains; human satisfaction and audible quality are unaccepted. [Evidence and decisions](GATHERING_HOME_267.md). Count once; internal fixes, reviews and tools are not additional outcomes.
+
 # Outcome266 — Home again at Les Saules
 
 November24,2026, build `7FA6196EBDD4`: a complete recipient-restoration situation. Eight residents, damaged homes/access/landing and a finite stranded crop; restore the old holding or build a near-bank livelihood. Prepare24 local portions, share8 through actual gathering and meal satisfaction, retain16 at commitment. Direct repair, compact objectives/housing, staged before/after buildings, closer supper and immediate continued tending.

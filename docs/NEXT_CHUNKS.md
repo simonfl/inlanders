@@ -1,6 +1,6 @@
 # Active question — earning organized food supply
 
-November29,2026. Owner authorized implementation with “go go go”. Active complete-level comparison: **A living from the land** (`gathering-home`), under construction. The shipped baseline remains266 until integration is verified. Source baseline9aaa276 / browser7FA6196EBDD4. [Audit](EARNED_AUTOMATION_AUDIT_266.md); [archived Les Saules card](WILLOW_266_CARD.md).
+November29,2026. Owner authorized implementation with “go go go”. **Delivered267: A living from the land** (`gathering-home`), candidate555b075 / browser586DD3B5804E. The previous levels remain available. [Implementation, five-role review and evidence](GATHERING_HOME_267.md); [audit](EARNED_AUTOMATION_AUDIT_266.md); [archived Les Saules card](WILLOW_266_CARD.md). This remains the one active experience question; human acceptance is pending.
 
 ## Experience hypothesis
 
@@ -33,4 +33,6 @@ Supporting human evidence would be noticing a responsibility lifted, choosing wh
 
 ## Decision and next boundary
 
-Keep autonomous execution; revise the assumption that every recurring supply decision must be automated immediately. Select food over logs for this first comparison because it serves the owner's established urgency/helping pleasure without withdrawing their praised grove feature. Local storage/delivery geography remains a later alternative if the problem is still understood but mostly waiting. No parallel feature queue is active. Implementation of this proposed comparison is the next development step, not an accomplished outcome.
+Keep this complete comparison provisionally. Finite gathering, organized supply, housing and real cargo work; five independent disciplines support a bounded owner trial, not promotion into a universal progression rule. The evaluator completed520.8simseconds with111.1seconds after the last productive order. Immediate automation established33.1seconds with no batches, almost as quickly as gathering. These limits matter: the investment may feel too cheap or may merely precede the old quiet tail.
+
+Next boundary is one convenient complete-level play, not another feature batch or request for the owner to prescribe balancing. Look for a responsibility worth relinquishing and something worth doing afterward. If the comparison is clearly understood but feels like a toll or unchanged waiting, revise/drop it rather than requiring more batches. Keep grove renewal. Local storage/delivery geography remains a different later question if logistics proves missing; no parallel queue, catalogue expansion or technology tree is active. Extract a small common world initializer before another authored scenario family, not during this observation boundary.
