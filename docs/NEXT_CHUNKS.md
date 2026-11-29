@@ -1,33 +1,36 @@
-# Active complete-level experiment — Home again at Les Saules
+# Active question — earning organized food supply
 
-November24,2026. The owner explicitly requests a new level worth a full play session, with substantially more quality and thoughtfulness. This supersedes the earlier hold on new content; it does not establish acceptance of265. Baseline3b85c21 /0FEF517B76A7. Preserve265 and264 as playable situations.
+November29,2026. Proposed complete-level comparison after the owner's earned-automation observation. This is an audit/design decision only: no new behavior has shipped, no new playable outcome is counted, and the server remains on266. Source baseline9aaa276 / browser7FA6196EBDD4. [Audit](EARNED_AUTOMATION_AUDIT_266.md); [archived Les Saules card](WILLOW_266_CARD.md).
 
 ## Experience hypothesis
 
-Helping others becomes more satisfying when the beneficiaries and the result remain in the playable world. Visit Anse aux Saules, the recipient of the last relief effort. Eight people have four usable beds, roofless cottages, a broken crossing to a finite last crop, and a damaged fishing landing. Choose what to restore first, bring useful food home, and rebuild enough homes. New buildings remain valid alternatives. This tests visible recovery and attachment; it does not assume continuous intervention is required for enjoyment.
+Choosing a few useful, finite food-gathering jobs before investing in organized supply makes that investment feel like earned relief. The player sees what the work costs in attention, labor and travel, then gains room to develop the village and help others. People remain competent: walking, gathering within an order, delivery, building and meals execute automatically.
 
-The strongest competing explanation is another small bridge/housing tutorial with a different title. Reject a prescribed repair sequence, forced new arrivals, larger export quotas or waiting certificates. Two different recovery approaches must work; useful construction/access must produce real changes in journeys, food and occupancy. A competent early plan is allowed to finish efficiently.
+This new preference comes from the owner's play of other games. It does not establish that Les Saules failed, or that manual chores are universally better. Earlier owner evidence favors food urgency, helping people, area selection and Harvest & renew, and opposes individual-tree tedium and opaque staffing.
 
-## Complete delivery
+## Strongest competing explanation
 
-One focused integrated level, within a half-day design/build budget before reassessing. Use existing logs, food, shared workers, sites and current saves. Add only repair-in-place through ordinary paused construction, plus a small ending using the existing gathering behavior. Supper is explicit: eight portions shared, sixteen left at home, once eight people have homes and food production is actually delivering. No outbound shipment, resource tier, decay/maintenance system or generic quest framework.
+Finite orders could become a toll before reaching the same game. The deeper missing ingredient may be logistics or meaningful later choices rather than too much early automation. More clicks, longer runtime or successful tests cannot decide this. Preserve current immediate automation as the comparison and leave efficient bypasses valid.
 
-Presentation is part of the experiment: visibly damaged/restored cottages and landing, an authored riverbank/field/woodlot composition, one compact objective band, direct site repair, clear current costs, a warm inhabited ending at1×, and continued tending in one action. Keep primary actions few and details optional. Target a substantially larger normal-play phone map than265's264/681px. Distinguish real motion and headless renders from physical-phone play.
+## One bounded comparison
 
-## Review and verification
+Use one complete A home on the river variant: finite gathering while establishing a livelihood, an optional organized gathering place, then meaningful housing/contribution using that reliable supply. Preserve the shipped levels; no universal retrofit. Budget one focused session up to half a day before reassessing scope. No implementation is performed in the audit turn.
 
-Independent designer, UX and development-lead direction reviews agree on on-screen restoration over another cargo counter; reusable whole-project264/265 reviews cover unchanged systems. Run all five roles on the fixed new candidate, with an independent ordinary runtime evaluator, and resolve material findings internally. State unobserved native campaign/public/Creative, audio and physical-phone areas.
+- Expose one finite marked-patch or batch gathering intent. One order creates real saved work and deliveries; no individual worker or plant clicking.
+- Author reachable food patches. Current browser patches are often deliberately beyond an access obstacle, and foraging currently requires a hut; this is new behavior, not a renamed button.
+- Let investment in a gathering place establish recurring collection. Use actual resources, walking and work capacity. Existing native forager-hut behavior is a candidate; costs, labor commitment and presentation need a purposeful balance pass. Do not start by imposing a generalist speed penalty.
+- Keep gardens/fishing alternatives and one-off emergency gathering after the investment. No required number of orders or compulsory gathering building. The opening should make gathering useful, without rejecting a viable early permanent-source plan.
+- Ensure freshly gathered food is recognized by the objectives. Current story/cargo/supper code excludes all berries to avoid counting opening provisions; that proxy cannot silently survive this experiment. Opening supplies alone must still not establish production success.
+- Keep grove renewal, construction, ordinary hauling and meals automatic. No new research currency, needs, broad technology tree, assignment panel or resource chain.
 
-Check reconnect-first and near-bank livelihood alternatives; mistaken commitment/cancel/recovery; conservation, current saves and deterministic continuation during repairs and supper; previous browser/native opening regressions. Show actual recovered harvest movement, completed homes and gathering. CUA currently fails on Windows cursor access. Isolated headless Chrome successfully renders the local app; a bounded capture helper may provide exact phone viewport evidence without desktop input. No owner micro-approval or daily tiny-playtest handoff.
+## Presentation and verification
 
-## Internal review revision
+One compact current objective; visible order scope/progress; a recognizable repeating workplace with an understandable labor commitment; actual carrying/delivery; concise before/after explanation. Do not add permanent panels for every queue. A complete handoff must include what the player does after organizing supply, not stop at the upgrade.
 
-The first route finished in82seconds because the inherited crop economy and opening provisions solved nearly everything. Reject that candidate. The authored crop now holds12 finite portions; its ground needs6 additional logs after the final haul before planting again. Two ruined homes and the old woodlot lie beyond the crossing. Near-bank homes, gardens and landing remain valid alternatives. Supper requires24 locally produced non-berry portions, consumes8 once, and keeps16 available at commitment. No additional export or time gate.
+An independent evaluator should discover an ordinary route, try a finite-order-first and early-permanent-source approach, and recover from an overcommitment. Verify cancellation/claims, food conservation, current-format saves mid-gathering/delivery, correct local-food goals and normal-speed motion. Use existing public commands, session journals and phone-sized headless rendering; keep simulated, UI and human evidence separate. Reuse unchanged full-game reviews and run fresh required integration review on a substantial implemented release.
 
-Independent ordinary play on6ebd85b /831A2A13BF19 restored the landing, crossing and homes, then supplied supper without restoring the old field. Actual headless UI gathering and one-action continuation worked. Last strategic order60.5s, ready270.5s: an efficient queue still has a substantial passive tail. Do not hide that through quotas or count this as enjoyment evidence. Internal fixes address truthful completion, exact blockers, visible housing, meal satisfaction, closer ending framing and terrain seams. Shared native/current-save engineering checks passed; native play and physical phone remain unobserved.
+Supporting human evidence would be noticing a responsibility lifted, choosing when to organize it, and finding something worthwhile to do afterward. Disconfirming evidence would be repeated chores, opaque worker competition, an obvious mandatory opening, or the old passive tail merely delayed. Do not measure success by command count. If this fails despite clear controls, reject or revise the approach rather than extending the manual period.
 
-## Delivery decision
+## Decision and next boundary
 
-**Keep provisionally and hand over266 as one complete level.** Final d778e99 /7FA6196EBDD4; [integrated evidence and five-role decisions](WILLOW_HOME_266.md). Three livelihoods and delayed shortage recovery pass; independent ordinary play and actual headless controls/gathering pass. The saved4/8 gathering survives a real server restart and same-profile reconnect. Final close framing and sharp-village ending have independent visual acceptance. Native fresh/save checks are engineering evidence; audio is source-only, physical iPhone and enjoyment remain unobserved.
-
-The next useful evidence is the owner's whole-level reaction to this visible recovery, at their convenience. Do not append more resource tiers or similar levels now. If it is understood but mainly waiting, choose the substantial local-storage/delivery-geography comparison described in ROADMAP; do not inflate quotas or force every ruin to be repaired. No further implementation is automatically scheduled by this card.
+Keep autonomous execution; revise the assumption that every recurring supply decision must be automated immediately. Select food over logs for this first comparison because it serves the owner's established urgency/helping pleasure without withdrawing their praised grove feature. Local storage/delivery geography remains a later alternative if the problem is still understood but mostly waiting. No parallel feature queue is active. Implementation of this proposed comparison is the next development step, not an accomplished outcome.
