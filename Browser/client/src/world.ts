@@ -27,6 +27,7 @@ export class VillageView {
   private labels: HTMLDivElement;
   private cargoLabel = document.createElement('button');
   private siteLabels = new Map<number,HTMLButtonElement>();
+  private bushLabels = new Map<number,HTMLButtonElement>();
   private journey?: TransformNode;
   private journeyKey = "";
   private boat?: TransformNode;
@@ -37,6 +38,7 @@ export class VillageView {
   onPick: (cell: Cell) => void = () => {};
   onCargoPick: () => boolean = () => false;
   onSitePick: (id:number) => boolean = () => false;
+  onBushPick: (id:number) => boolean = () => false;
   onViewChange: () => void = () => {};
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement) {
     this.engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }, false);
@@ -186,7 +188,7 @@ export class VillageView {
       boat.logs.scaling.y=story.departed?1:Math.max(.35,Math.min(1,story.packedLogs/Math.max(1,story.logTarget)));
       boat.food.scaling.y=story.departed?1:Math.max(.35,Math.min(1,story.packedFood/Math.max(1,story.foodTarget)));
     }
-    const sig = JSON.stringify([!!state.willow?.gathering,state.complete,state.trees.map(t => [t.id, t.felled, Math.round(t.growth * 5), t.managed]), state.buildings.map(b => [b.id, b.rotation, b.complete, b.restoration?.paused,b.delivered, Math.floor(b.construction * 4), Math.floor(b.growth * 5), b.harvest])]);
+    const sig = JSON.stringify([!!state.willow?.gathering,state.complete,state.gathering?state.bushes.map(b=>[b.id,b.ripe]):null,state.trees.map(t => [t.id, t.felled, Math.round(t.growth * 5), t.managed]), state.buildings.map(b => [b.id, b.rotation, b.complete, b.restoration?.paused,b.delivered, Math.floor(b.construction * 4), Math.floor(b.growth * 5), b.harvest])]);
     if (sig !== this.signature) {
       this.signature = sig; this.fixtures.dispose(false, false); this.fixtures = new TransformNode('fixtures', this.scene);
       for (const t of state.trees) {
@@ -201,7 +203,9 @@ export class VillageView {
         }
         if (t.managed) this.box('grove-sign', t.x + .45, .12, t.z + .45, .24, .24, .24, '#edd39c', this.fixtures);
       }
-      for (const b of state.bushes) this.cone('bush', b.x, .35, b.z, .9, .65, '#66825a', this.fixtures, .6);
+      for (const b of state.bushes){this.cone('bush', b.x, .35, b.z, .9, .65, '#66825a', this.fixtures, .6);
+        if(state.gathering)for(let i=0;i<b.ripe;i++)this.cone('ripe-berries',b.x+Math.cos(i*2.4)*.32,.47+(i%2)*.12,b.z+Math.sin(i*2.4)*.32,.13,.12,'#9d4854',this.fixtures,.12);
+      }
       const yard = state.map.stockpile;
       this.box('timber-yard', yard.x, .04, yard.z, 1.5, .1, 1.5, '#99876b', this.fixtures);
       if(!state.willow?.gathering && !(state.willow && state.complete))for (let i = 0; i < 4; i++) this.box('logs', yard.x, .18 + (i % 2) * .2, yard.z + Math.floor(i / 2) * .3 - .3, 1.2, .19, .23, '#916747', this.fixtures);
@@ -214,6 +218,12 @@ export class VillageView {
       for (const b of state.buildings) {
         const cx = b.footprint.reduce((n, c) => n + c.x, 0) / b.footprint.length, cz = b.footprint.reduce((n, c) => n + c.z, 0) / b.footprint.length;
         const root = new TransformNode(`building-${b.id}`, this.scene); root.parent = this.fixtures; root.position.set(cx, 0, cz); root.rotation.y = -b.rotation * Math.PI / 2;
+        if(b.kind==='ForagerHut'){
+          this.box('gathering-floor',0,.12,0,2.8,.18,1.8,'#ad9873',root);
+          if(b.complete || b.construction>.25)for(const x of [-1.2,1.2])for(const z of [-.65,.65])this.box('gathering-post',x,.85,z,.14,1.6,.14,'#806348',root);
+          if(b.complete || b.construction>.55){const roof=this.box('gathering-awning',0,1.75,0,3.15,.18,2.2,'#697a62',root);roof.rotation.x=.14;}
+          if(b.complete){this.box('sorting-bench',0,.6,.35,2,.13,.65,'#9d7a4e',root);for(const x of [-.7,0,.7])this.cone('food-basket',x,.83,.35,.42,.36,'#bb955f',root,.5);this.box('gathering-crate',-.8,.4,-.5,.55,.6,.5,'#8c6747',root);}
+        }
         if (b.kind === 'Cottage') {
           if (!b.complete) {
             if(b.restoration){
@@ -346,7 +356,15 @@ export class VillageView {
       v.person = p; v.cargo.setEnabled(p.carried > 0);
     }
     // Keep the actionable caption mounted so updates do not steal keyboard focus.
-    for(const label of [...this.labels.children])if(label!==this.cargoLabel && ![...this.siteLabels.values()].includes(label as HTMLButtonElement))label.remove();
+    for(const label of [...this.labels.children])if(label!==this.cargoLabel && ![...this.siteLabels.values(),...this.bushLabels.values()].includes(label as HTMLButtonElement))label.remove();
+    if(!state.gathering){for(const label of this.bushLabels.values())label.remove();this.bushLabels.clear();}
+    else for(const b of state.bushes){
+      let label=this.bushLabels.get(b.id);
+      if(!label){label=document.createElement('button');label.className='site-label';label.dataset.bush=String(b.id);label.onclick=e=>{if(e.detail===0)this.onBushPick(b.id);};this.bushLabels.set(b.id,label);this.labels.append(label);}
+      const order=state.gathering.active.find(o=>o.bushId===b.id);
+      label.textContent=order?`${order.delivered}/${order.cancelled?order.picked:order.target} home`:state.gathering.organized?`${b.ripe} berries`:b.ripe?`Gather ${b.ripe} food`:'Regrowing';
+      label.dataset.x=String(b.x);label.dataset.z=String(b.z);label.setAttribute('aria-label',`Inspect berry patch: ${label.textContent}`);
+    }
     const activeSites=new Set(state.willow?state.buildings.filter(b=>b.restoration?.paused || b.salvageCrop).map(b=>b.id):[]);
     for(const [id,label]of this.siteLabels)if(!activeSites.has(id)){label.remove();this.siteLabels.delete(id);}
     for(const b of state.buildings.filter(b=>activeSites.has(b.id))){
@@ -366,7 +384,7 @@ export class VillageView {
       label.dataset.x='10';label.dataset.z=String(4-14*state.story.departureProgress);if(!label.isConnected)this.labels.append(label);
     }
     const firstField = state.buildings.find(b => b.kind === 'VegetableField');
-    for (const item of state.willow ? [] : state.scenario==='harvest-relief' ? [{label:'Inland meadow',x:2,z:-8},{label:'Village woodlot',x:-3,z:6},{label:'Fishing hamlet',x:5,z:2}] : state.riverside ? [{label:state.buildings.some(b=>b.kind==='Cottage' && b.z < -1)?'Far-bank homes':'Open far bank',x:3,z:-7},{label:state.trees.some(t=>t.managed && t.z>0)?'Renewing grove':'Cleared ground',x:3,z:7},{label:'Old crossing',x:-8,z:-1}] : [{ label: firstField && firstField.harvest > 0 ? 'Ripe harvest' : 'Growing field', x: -7, z: -8 }, state.river ? { label: state.river.closed ? 'Landing closed' : 'Boat landing', x: 8, z: -1 } : { label: state.buildings.some(b => b.kind === 'Bridge' && b.complete) ? 'Crossing restored' : 'Washed-out crossing', x: 0, z: -3 }]) {
+    for (const item of state.willow || state.gathering ? [] : state.scenario==='harvest-relief' ? [{label:'Inland meadow',x:2,z:-8},{label:'Village woodlot',x:-3,z:6},{label:'Fishing hamlet',x:5,z:2}] : state.riverside ? [{label:state.buildings.some(b=>b.kind==='Cottage' && b.z < -1)?'Far-bank homes':'Open far bank',x:3,z:-7},{label:state.trees.some(t=>t.managed && t.z>0)?'Renewing grove':'Cleared ground',x:3,z:7},{label:'Old crossing',x:-8,z:-1}] : [{ label: firstField && firstField.harvest > 0 ? 'Ripe harvest' : 'Growing field', x: -7, z: -8 }, state.river ? { label: state.river.closed ? 'Landing closed' : 'Boat landing', x: 8, z: -1 } : { label: state.buildings.some(b => b.kind === 'Bridge' && b.complete) ? 'Crossing restored' : 'Washed-out crossing', x: 0, z: -3 }]) {
       const label = document.createElement('span'); label.textContent = item.label; label.dataset.x = String(item.x); label.dataset.z = String(item.z); this.labels.append(label);
     }
   }
@@ -441,7 +459,8 @@ export class VillageView {
         const onLabel=this.cargoLabel.isConnected && e.clientX>=label.left && e.clientX<=label.right && e.clientY>=label.top && e.clientY<=label.bottom;
         const onBoat=this.cargoBoat?.node.isEnabled() && Math.abs(point.x-this.cargoBoat.node.position.x)<1.1 && Math.abs(point.z-this.cargoBoat.node.position.z)<1.9;
         const site=[...this.siteLabels].find(([,el])=>{const r=el.getBoundingClientRect();return e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom;});
-        if(!(site && this.onSitePick(site[0])) && (!(onLabel || onBoat) || !this.onCargoPick()))this.onPick({ x: Math.round(point.x), z: Math.round(point.z) });
+        const bush=[...this.bushLabels].find(([,el])=>{const r=el.getBoundingClientRect();return e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom;});
+        if(!(bush && this.onBushPick(bush[0])) && !(site && this.onSitePick(site[0])) && (!(onLabel || onBoat) || !this.onCargoPick()))this.onPick({ x: Math.round(point.x), z: Math.round(point.z) });
       }
       if (!this.pointers.size) { this.down = undefined; this.onViewChange(); }
     });

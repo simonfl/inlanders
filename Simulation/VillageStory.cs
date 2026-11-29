@@ -6,6 +6,7 @@ namespace Inlanders.Simulation;
 
 public sealed class VillageStoryProgress
 {
+    public GatheringProgress? GatheringSupply {get;set;}
     public string Situation { get; set; } = "river-home";
     public bool Established { get; set; }
     public bool Arrived { get; set; }
@@ -113,9 +114,10 @@ public sealed partial class World
         // Keep two unclaimed meals per resident in the central store. Never steal
         // an existing meal/haul reservation or export the opening provisions.
         int surplus=Math.Max(0,EdibleKinds.Sum(CentralFoodAvailable)-StoryFoodFloor);
-        foreach(var kind in EdibleKinds.Where(k=>k!=Resource.Berries))
+        foreach(var kind in EdibleKinds.Where(k=>k!=Resource.Berries || IsGatheringHome))
         {
-            int count=Math.Min(Math.Min(surplus,CentralFoodAvailable(kind)),manifest.Food-s.PackedFood.Values.Sum());
+            int exportable=CentralFoodAvailable(kind)-(kind==Resource.Berries?Math.Max(0,Food.InitialBerries-Food.EatenBerries):0);
+            int count=Math.Min(Math.Min(surplus,Math.Max(0,exportable)),manifest.Food-s.PackedFood.Values.Sum());
             if(count<=0)continue;
             ChangeCentralFood(kind,-count);s.PackedFood[kind]=s.PackedFood.GetValueOrDefault(kind)+count;surplus-=count;
         }
@@ -166,9 +168,15 @@ public sealed partial class World
             var sources=Cottages.Where(c=>c.Kind is BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock).ToArray();
             title="Feed the first four";
             objectives=new[]{ $"{Mark(sources.Any(c=>c.Complete))} Food source · {(sources.Any(c=>c.Complete)?"working":sources.Length>0?"under construction":"choose garden, field or fishing")}",
-                $"{Mark(DeliveredEdible>=4)} Local food delivered · {Math.Min(4,DeliveredEdible)}/4",$"{Mark(s.FreshMeals.Any(id=>id<4))} First fresh meal · {Math.Min(1,s.FreshMeals.Count(id=>id<4))}/1"};
+                $"{Mark(DeliveredEdible>=4)} Local food delivered · {Math.Min(4,DeliveredEdible)}/4",$"{Mark(s.FreshMeals.Any(id=>id<4))} {(IsGatheringHome?"Neighbors eating":"First fresh meal")} · {Math.Min(1,s.FreshMeals.Count(id=>id<4))}/1"};
             hint=sources.Length==0?"Open Food sources and choose a livelihood. Twelve provisions will not last forever. Your grove renews automatically; add more grove area when you need logs.":
                 "Neighbors build, grow and deliver automatically. The first fresh meal shows your livelihood is working; neighbors eat when hungry. More homes will be needed next.";
+            if(IsGatheringHome)
+            {
+                objectives=new[]{ $"{Mark(DeliveredEdible>=4)} Local food home · {Math.Min(4,DeliveredEdible)}/4",
+                    $"{Mark(s.FreshMeals.Any(id=>id<4))} Neighbors eating · {Math.Min(1,s.FreshMeals.Count(id=>id<4))}/1" };
+                hint="Tap a ripe patch to gather today's food. A gathering house keeps collecting regrowth; gardens and fishing are alternatives.";
+            }
         }
         else if(chapter==2)
         {
@@ -207,8 +215,8 @@ public sealed partial class World
         if(VillageStory is not {} s)return;
         if(IsWillowHome){ValidateWillowHome();return;}
         var manifest=StoryManifest;
-        if(s.Situation is not ("river-home" or "harvest-relief") || IsHarvestRelief && (!s.Arrived || !s.Established || !s.Settled) || Riverside==null || Population!=(s.Arrived?8:4) || s.FreshMeals==null || s.FreshMeals.Any(id=>id<0 || id>=Population) ||
-            s.PackedFood==null || s.ExportedFood==null || s.PackedFood.Concat(s.ExportedFood).Any(p=>p.Key==Resource.Berries || !EdibleKinds.Contains(p.Key) || p.Value<0) ||
+        if(s.Situation is not ("river-home" or "harvest-relief" or "gathering-home") || IsHarvestRelief && (!s.Arrived || !s.Established || !s.Settled) || Riverside==null || Population!=(s.Arrived?8:4) || s.FreshMeals==null || s.FreshMeals.Any(id=>id<0 || id>=Population) ||
+            s.PackedFood==null || s.ExportedFood==null || s.PackedFood.Concat(s.ExportedFood).Any(p=>p.Key==Resource.Berries && !IsGatheringHome || !EdibleKinds.Contains(p.Key) || p.Value<0) ||
             s.PackedLogs<0 || s.ExportedLogs<0 || s.Event<0 || !float.IsFinite(s.DepartedAt) || s.DepartedAt<0 || s.DepartedAt>Food.Time ||
             s.Settled && (!s.Established || !s.Arrived) || s.Complete&&!s.Departed ||
             manifest==null && (s.Manifest!="none" || StoryLogsAway!=0 || s.PackedFood.Values.Sum()+s.ExportedFood.Values.Sum()!=0 || s.Departed) ||

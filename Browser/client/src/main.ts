@@ -11,10 +11,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <div id="river-status" hidden><span id="timetable"></span><button id="early-event" hidden></button></div>
   <section id="trade-offer" hidden aria-label="Trader offer"><div><strong id="trade-title"></strong><span id="trade-consequence"></span></div><div class="trade-actions"><button id="trade-buy">Trade</button><button id="trade-decline">Keep logs</button></div></section>
   <main id="world"><canvas id="scene" aria-label="Village map. Drag to move, pinch or scroll to zoom, tap to inspect or choose a site."></canvas><div class="map-tools"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="map-home" aria-label="Show whole village">⌂</button></div><div id="room-actions" hidden><button id="shortcut">Shortcut <small>6 logs · optional</small></button><button id="welcome-neighbors" hidden>Welcome neighbors</button></div><div id="selection" hidden></div><div id="loading">Preparing your village…</div></main>
-  <section id="orders" aria-label="Village orders"><div id="supper-panel" hidden><button id="willow-supper" class="primary">Set the table</button></div><div id="shipment-panel" hidden><span id="shipment-status"></span><button id="shipment-open">Choose cargo</button></div><div id="order-help" role="status">Choose how to bring fresh food home.</div><div id="choices"><button id="home" hidden>Build cottage <small>6 logs · 2 beds</small></button><button id="food-choice" hidden>Food sources <small>gardens, fields & fishing</small></button><button id="repair">Repair crossing <small>6 logs</small></button><button id="garden">Plant a garden <small>4 logs</small></button><button id="grove">Work a grove <small>harvest & renew</small></button></div><div id="food-options" hidden><button id="small-garden">Garden <small>4 logs · 8 per harvest</small></button><button id="large-field">Field <small>10 logs · 20 per harvest</small></button><button id="fishing-dock">Fishing dock <small>12 logs · small catches</small></button><button id="food-back">Back</button></div><div id="placement" hidden><button id="rotate">Rotate ↻</button><button id="confirm" class="primary" disabled>Confirm</button><button id="cancel-mode">Cancel</button></div></section>
+  <section id="orders" aria-label="Village orders"><div id="supper-panel" hidden><button id="willow-supper" class="primary">Set the table</button></div><div id="shipment-panel" hidden><span id="shipment-status"></span><button id="shipment-open">Choose cargo</button></div><div id="order-help" role="status">Choose how to bring fresh food home.</div><div id="choices"><button id="home" hidden>Build cottage <small>6 logs · 2 beds</small></button><button id="food-choice" hidden>Food sources <small>gardens, fields & fishing</small></button><button id="repair">Repair crossing <small>6 logs</small></button><button id="garden">Plant a garden <small>4 logs</small></button><button id="grove">Work a grove <small>harvest & renew</small></button></div><div id="food-options" hidden><button id="gathering-house" hidden>Gathering house <small>4 logs · collects repeatedly</small></button><button id="small-garden">Garden <small>4 logs · 8 per harvest</small></button><button id="large-field">Field <small>10 logs · 20 per harvest</small></button><button id="fishing-dock">Fishing dock <small>12 logs · small catches</small></button><button id="food-back">Back</button></div><div id="placement" hidden><button id="rotate">Rotate ↻</button><button id="confirm" class="primary" disabled>Confirm</button><button id="cancel-mode">Cancel</button></div></section>
   <footer><button id="play">▶ Begin</button><button id="speed" aria-label="Change game speed">1×</button><button id="advance" title="While paused, advance 15 seconds or until a goal/event changes">Next event</button><button id="mark" aria-label="Mark a confusing moment">? Mark moment</button></footer>
   <dialog id="welcome"><p id="welcome-eyebrow" class="eyebrow">A village story</p><h1 id="welcome-title">A home on the river</h1><p id="welcome-story">The flood spared your neighbors’ homes. Their ripe harvest is stranded across the river.</p><p id="welcome-task"><strong>Eight portions remain.</strong> Repair the crossing, or grow food on this bank. Your neighbors do the work automatically.</p><p class="muted">Drag to explore · pinch to zoom · tap to inspect.<br>Play pauses when you leave. Actions and your game view are recorded locally so we can review confusing moments.</p><button id="begin" class="primary">Help the village</button></dialog>
-  <dialog id="tools"><div class="dialog-heading"><h2>Your village</h2><button id="tools-close" aria-label="Close village menu">×</button></div><div id="people"></div><p class="muted">Your playtest is saved on this laptop. “Mark moment” saves a bookmark with the view you were looking at.</p><button id="replay">Review this session</button><button id="sound">Sound: off</button><button id="restart">Start a fresh village</button><a href="/?scenario=willow-home">Play Home again at Les Saules</a><a href="/?scenario=harvest-relief">Play A harvest to share</a><a href="/?scenario=river-home">Play A home on the river</a><details id="earlier-playtests"><summary>Earlier playtests</summary><a href="/?scenario=crossing">The broken crossing</a><a href="/?scenario=room-by-river">Try Room by the river</a><a id="other-scenario" href="/?scenario=river-closing">Try the longer river settlement</a><a href="/?scenario=timber-trade">Try The price of provisions</a><a id="ripe-start" hidden href="/?scenario=timber-trade-ripe">Try the nearly ripe crop</a></details><p id="build" class="muted"></p></dialog>
+  <dialog id="tools"><div class="dialog-heading"><h2>Your village</h2><button id="tools-close" aria-label="Close village menu">×</button></div><div id="people"></div><p class="muted">Your playtest is saved on this laptop. “Mark moment” saves a bookmark with the view you were looking at.</p><button id="replay">Review this session</button><button id="sound">Sound: off</button><button id="restart">Start a fresh village</button><a href="/?scenario=gathering-home">Play A living from the land</a><a href="/?scenario=willow-home">Play Home again at Les Saules</a><a href="/?scenario=harvest-relief">Play A harvest to share</a><a href="/?scenario=river-home">Play A home on the river</a><details id="earlier-playtests"><summary>Earlier playtests</summary><a href="/?scenario=crossing">The broken crossing</a><a href="/?scenario=room-by-river">Try Room by the river</a><a id="other-scenario" href="/?scenario=river-closing">Try the longer river settlement</a><a href="/?scenario=timber-trade">Try The price of provisions</a><a id="ripe-start" hidden href="/?scenario=timber-trade-ripe">Try the nearly ripe crop</a></details><p id="build" class="muted"></p></dialog>
   <dialog id="shipment-dialog" aria-labelledby="shipment-heading"><div class="dialog-heading"><h2 id="shipment-heading">Send help upriver</h2><button id="shipment-close" aria-label="Close cargo details">×</button></div><p id="shipment-explanation"></p><div id="shipment-options"></div><div id="shipment-progress" hidden><p id="shipment-packed"></p><p id="shipment-local" class="muted"></p><button id="shipment-send" class="primary">Send the boat</button><p id="shipment-blocker" role="status"></p><button id="shipment-cancel">Cancel · return supplies</button></div><details id="shipment-help"><summary>How packing works</summary><p id="shipment-safety" class="muted"></p><p id="shipment-supply" class="muted"></p></details></dialog>
   <dialog id="story-ending" aria-labelledby="ending-heading"><p id="ending-eyebrow" class="eyebrow">A home on the river</p><h1 id="ending-heading">A village that can give back</h1><p id="ending-description">Your neighbors have made a home here. The boat carries help to another beginning upriver.</p><ul id="ending-summary"></ul><button id="ending-continue" class="primary">Keep tending this village</button></dialog>
   <section id="replay-bar" hidden><strong>Recorded session · read only</strong><input id="timeline" type="range" min="0" max="0" value="0" aria-label="Replay timeline"><div><button id="previous-mark">Previous bookmark</button><span id="frame-description"></span><button id="next-mark">Next bookmark</button><button id="leave-replay">Back to village</button></div></section>`;
@@ -22,7 +22,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
 const replayId = params.get('replay'), watchId = params.get('watch');
-const requestedScenario = ['willow-home', 'harvest-relief', 'river-home', 'crossing', 'room-by-river', 'room-by-river-far', 'river-closing', 'timber-trade', 'timber-trade-ripe', 'timber-control'].includes(params.get('scenario') ?? '') ? params.get('scenario')! : 'willow-home';
+const requestedScenario = ['gathering-home', 'willow-home', 'harvest-relief', 'river-home', 'crossing', 'room-by-river', 'room-by-river-far', 'river-closing', 'timber-trade', 'timber-trade-ripe', 'timber-control'].includes(params.get('scenario') ?? '') ? params.get('scenario')! : 'gathering-home';
 const sessionKey = `inlanders-browser-${requestedScenario}`;
 const readonly = !!(replayId || watchId);
 let state: State | undefined, sessionId = '', mode = '', rotation = 0, firstCorner: Cell | null = null, chosen: Cell | null = null;
@@ -45,7 +45,7 @@ function tell(message: string) { el('order-help').textContent = message; message
 function renderScenario(s: State) {
   const river = s.river, trade = s.trade, settlement = !!(river || trade || s.riverside);
   el('app').classList.toggle('riverside',!!s.riverside);
-  el('app').classList.toggle('story',!!s.story); el('app').classList.toggle('willow',!!s.willow);
+  el('app').classList.toggle('story',!!s.story); el('app').classList.toggle('willow',!!s.willow || !!s.gathering);
   el('welcome-eyebrow').textContent=s.story?'A village story':'A small browser playtest';
   el('welcome-title').textContent=s.title;
   el('room-actions').hidden=!s.riverside || !!s.willow || s.scenario==='harvest-relief' || readonly || !!mode;
@@ -92,7 +92,7 @@ function renderScenario(s: State) {
   const link = el<HTMLAnchorElement>('other-scenario');
   link.href = river ? '/?scenario=crossing' : '/?scenario=river-closing';
   link.textContent = river ? 'Play the short crossing recovery' : 'Try the longer river settlement';
-  renderStory(s); if(s.willow)renderWillow(s);
+  renderStory(s); if(s.willow)renderWillow(s);if(s.gathering)renderGathering(s);
 }
 function renderStory(s: State) {
   const story=s.story;
@@ -186,6 +186,21 @@ function renderWillow(s: State) {
   el('ending-summary').replaceChildren(...[`${s.resources.housed} neighbors at home`,...(w.restored?[`${w.restored} old sites brought back to life`]:[]),`${s.resources.food} food kept for tomorrow`].map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));
   el('ending-continue').textContent='Stay with the village';
 }
+function renderGathering(s:State){
+  const g=s.gathering!,story=s.story!;
+  el('gathering-house').hidden=false;el('story-chapters').hidden=true;
+  el('home').hidden=s.resources.housed>=8;
+  el('shortcut').hidden=story.chapter===1;
+  el('neighbors').textContent=`Homes ${s.resources.housed}/${s.resources.population}`;
+  el('welcome-eyebrow').textContent='A living from the land';
+  el('welcome-story').textContent='Four neighbors, four portions. The berry patches are ripe, but someone must decide what to gather.';
+  el('welcome-task').textContent='Tap a patch for a one-time gathering job. A gathering house takes over repeated collection; gardens and fishing are alternatives. Make room for four more neighbors, then send help upriver.';
+  el('begin').textContent='Make a beginning';
+  el('willow-progress').hidden=false;
+  const active=g.active.filter(o=>!o.cancelled || o.picked>o.delivered);
+  el('willow-progress').textContent=s.complete?'Your village can feed itself and help another.':active.length?`Gathering · ${active.reduce((n,o)=>n+o.delivered,0)}/${active.reduce((n,o)=>n+(o.cancelled?o.picked:o.target),0)} food home`:story.chapter===1?(g.organized?'Gathering house working · food arrives without new orders.':'Tap a ripe patch to gather food for today.'):story.chapter===2?`Make room · ${s.resources.beds}/8 beds · ${s.resources.food} food at home`:g.organized?`Gathering house · ${g.delivered} food delivered automatically`:'Your food workplaces keep supplying the village.';
+  el('food-choice').innerHTML='Food sources <small>gathering, gardens & fishing</small>';
+}
 el('willow-supper').onclick=async()=>{
   const result=await command({type:'willow-supper'});
   if(result?.accepted){selection=null;el('selection').hidden=true;village.showJourney([]);village.focus({x:-2,z:3},7.5);}
@@ -254,8 +269,8 @@ function startMode(type: string) {
   if (readonly) return;
   village.showJourney([]); el('shipment-panel').hidden=true; el('room-actions').hidden=true; el('food-options').hidden = true; mode = type; rotation = 0; el('rotate').textContent='Rotate ↻'; firstCorner = null; chosen = null; selection = null; el('selection').hidden = true;
   preview = null; village.showPreview(null); el('choices').hidden = true; el('placement').hidden = false;
-  el('rotate').hidden = !['garden', 'field', 'home', 'dock'].includes(type); el<HTMLButtonElement>('confirm').disabled = true;
-  tell(state?.riverside && ['home','garden','field'].includes(type) ? 'Choose clear or wooded ground. The preview explains any clearing; neighbors do both jobs automatically.' : type === 'grove' ? 'Tap two corners around a grove on your bank. Dragging still moves the map.' : ['garden', 'field', 'home', 'dock'].includes(type) ? 'Tap clear ground. Preview the footprint, then confirm. Neighbors build automatically.' : 'Repair this crossing to reach the ripe harvest.');
+  el('rotate').hidden = !['garden', 'field', 'home', 'dock', 'gathering-house'].includes(type); el<HTMLButtonElement>('confirm').disabled = true;
+  tell(state?.riverside && ['home','garden','field'].includes(type) ? 'Choose clear or wooded ground. The preview explains any clearing; neighbors do both jobs automatically.' : type === 'grove' ? 'Tap two corners around a grove on your bank. Dragging still moves the map.' : ['garden', 'field', 'home', 'dock', 'gathering-house'].includes(type) ? 'Tap clear ground. Preview the footprint, then confirm. Neighbors build automatically.' : 'Repair this crossing to reach the ripe harvest.');
   if (type === 'dock') { village.showFishingGrounds(true); village.focus({x:8,z:0}); tell('Tap the dry riverbank, then Rotate until the blue launch faces water. Fish stocks are shared by all docks.'); }
   if(type === 'garden-entrance'){void previewOrder();return;}
   if (type === 'shortcut' && state?.riverside) { chosen=state.riverside.shortcut; village.focus(chosen); void previewOrder(); return; }
@@ -265,7 +280,7 @@ function currentOrder(): Order | null {
   if(mode === 'garden-entrance')return {type:'garden-entrance',siteId:entranceSiteId};
   if (mode === 'shortcut') return { type: 'shortcut' };
   if (mode === 'repair') return { type: 'repair' };
-  if (['garden', 'field', 'home', 'dock'].includes(mode) && chosen) return { type: mode, ...chosen, rotation };
+  if (['garden', 'field', 'home', 'dock', 'gathering-house'].includes(mode) && chosen) return { type: mode, ...chosen, rotation };
   if (mode === 'grove' && firstCorner && chosen) return { type: 'grove', ...firstCorner, x2: chosen.x, z2: chosen.z };
   return null;
 }
@@ -284,6 +299,18 @@ function renderSelection() {
   if (!selection || !state) return;
   const box = el('selection'); box.hidden = false;
   const [kind, id] = selection.split(':');
+  if(kind==='bush' && state.gathering){
+    const bush=state.bushes.find(b=>b.id===Number(id));if(!bush){selection=null;box.hidden=true;return;}
+    const order=state.gathering.active.find(o=>o.bushId===bush.id);
+    const key=`bush:${id}:${bush.ripe}:${order?.id}:${order?.cancelled}:${!!bush.gatheringProblem}:${busy}`;
+    const description=order?`Gathering · ${order.delivered}/${order.cancelled?order.picked:order.target} food home${order.picked>order.delivered?` · ${order.picked-order.delivered} coming`:''}`:`Berry patch · ${bush.ripe} ripe food${state.gathering.organized?' · gathering house collects automatically':''}`;
+    if(box.dataset.selection===key && box.firstElementChild){box.firstElementChild.textContent=description;return;}
+    box.dataset.selection=key;box.replaceChildren();const label=document.createElement('span');label.textContent=description;box.append(label);
+    const action=document.createElement('button');action.className='primary';action.textContent=order?'Stop gathering':`Gather ${bush.ripe} food once`;
+    action.disabled=readonly || busy || (order?order.cancelled:!!bush.gatheringProblem);action.title=bush.gatheringProblem??'';
+    action.onclick=()=>{void command({type:order?'gather-cancel':'gather',siteId:bush.id});};box.append(action);
+    const close=document.createElement('button');close.textContent='×';close.ariaLabel='Close inspection';close.onclick=()=>{selection=null;box.hidden=true;void recordView();};box.append(close);return;
+  }
   const selected = kind === 'person' ? state.people.find(p => p.id === Number(id)) : state.buildings.find(b => b.id === Number(id));
   if (!selected) { village.showJourney([]); selection = null; box.hidden = true; village.showFishingGrounds(false); return; }
   village.showFishingGrounds(kind === 'building' && 'kind' in selected && selected.kind === 'FishingDock');
@@ -308,10 +335,11 @@ function renderSelection() {
 village.onPick = c => {
   if (!state || readonly) return;
   if (mode === 'grove') { if (!firstCorner || chosen) { firstCorner = c; chosen = null; preview = { valid: false, problem: null, cells: [c], logs: 0, label: 'First corner' }; village.showPreview(preview); el<HTMLButtonElement>('confirm').disabled = true; tell('First corner set. Tap the opposite corner to include your trees.'); void recordView(); } else { chosen = c; void previewOrder(); } return; }
-  if (['garden', 'field', 'home', 'dock'].includes(mode)) { chosen = c; void previewOrder(); return; }
+  if (['garden', 'field', 'home', 'dock', 'gathering-house'].includes(mode)) { chosen = c; void previewOrder(); return; }
   if (mode) return;
   const p = state.people.find(p => Math.hypot(p.x - c.x, p.z - c.z) < .75), b = state.buildings.find(b => b.footprint.some(f => f.x === c.x && f.z === c.z));
-  selection = p ? `person:${p.id}` : b ? `building:${b.id}` : null;
+  const bush = state.gathering && state.bushes.find(b=>b.x===c.x && b.z===c.z);
+  selection = bush ? `bush:${bush.id}` : p ? `person:${p.id}` : b ? `building:${b.id}` : null;
   if (selection) renderSelection(); else { village.showJourney([]); el('selection').hidden = true; const tree = state.trees.find(t => t.x === c.x && t.z === c.z); if (tree) tell(tree.managed ? 'This grove is being harvested and renewed automatically.' : 'This tree is protected. Choose Work a grove to harvest and renew an area.'); }
   void recordView();
 };
@@ -320,6 +348,7 @@ village.onSitePick=id=>{
   if(!state || readonly || mode)return false;
   selection=`building:${id}`;renderSelection();void recordView();return true;
 };
+village.onBushPick=id=>{if(!state?.gathering || readonly || mode)return false;selection=`bush:${id}`;renderSelection();void recordView();return true;};
 el('shortcut').onclick=()=>startMode('shortcut');
 el('welcome-neighbors').onclick=()=>{void command({type:state?.story?'story-welcome':'welcome'});};
 function openShipment() {
@@ -333,9 +362,10 @@ el('shipment-send').onclick=async()=>{const result=await command({type:'shipment
 el('shipment-cancel').onclick=async()=>{const result=await command({type:'shipment-cancel'});if(result?.accepted)el<HTMLDialogElement>('shipment-dialog').close();};
 el('ending-continue').onclick=async()=>{el<HTMLDialogElement>('story-ending').close();if(state?.willow)await command({type:'resume',speed:state.speed});void recordView();};
 el('home').onclick = () => startMode('home');
-el('food-choice').onclick = () => { el('shipment-panel').hidden=true; mode = 'food'; el('room-actions').hidden=true; el('choices').hidden = true; el('food-options').hidden = false; tell('Fields yield large crops after growing. Docks bring small catches sooner, but share a limited river supply.'); void recordView(); };
+el('food-choice').onclick = () => { el('shipment-panel').hidden=true; mode = 'food'; el('room-actions').hidden=true; el('choices').hidden = true; el('food-options').hidden = false; tell(state?.gathering ? 'A gathering house collects regrowth without new orders. All food sources use available neighbors automatically.' : 'Fields yield large crops after growing. Docks bring small catches sooner, but share a limited river supply.'); void recordView(); };
 el('fishing-dock').onclick = () => startMode('dock');
 el('small-garden').onclick = () => startMode('garden'); el('large-field').onclick = () => startMode('field');
+el('gathering-house').onclick=()=>startMode('gathering-house');
 el('food-back').onclick = () => { clearMode(); void recordView(); };
 el('trade-buy').onclick = () => { void command({ type: 'trade-buy' }); };
 el('trade-decline').onclick = () => { void command({ type: state?.trade?.decision === 'ordered' ? 'trade-cancel' : 'trade-decline' }); };

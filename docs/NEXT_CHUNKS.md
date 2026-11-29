@@ -1,6 +1,6 @@
 # Active question — earning organized food supply
 
-November29,2026. Proposed complete-level comparison after the owner's earned-automation observation. This is an audit/design decision only: no new behavior has shipped, no new playable outcome is counted, and the server remains on266. Source baseline9aaa276 / browser7FA6196EBDD4. [Audit](EARNED_AUTOMATION_AUDIT_266.md); [archived Les Saules card](WILLOW_266_CARD.md).
+November29,2026. Owner authorized implementation with “go go go”. Active complete-level comparison: **A living from the land** (`gathering-home`), under construction. The shipped baseline remains266 until integration is verified. Source baseline9aaa276 / browser7FA6196EBDD4. [Audit](EARNED_AUTOMATION_AUDIT_266.md); [archived Les Saules card](WILLOW_266_CARD.md).
 
 ## Experience hypothesis
 
@@ -14,7 +14,7 @@ Finite orders could become a toll before reaching the same game. The deeper miss
 
 ## One bounded comparison
 
-Use one complete A home on the river variant: finite gathering while establishing a livelihood, an optional organized gathering place, then meaningful housing/contribution using that reliable supply. Preserve the shipped levels; no universal retrofit. Budget one focused session up to half a day before reassessing scope. No implementation is performed in the audit turn.
+Use one complete A home on the river variant: finite gathering while establishing a livelihood, an optional organized gathering place, then meaningful housing/contribution using that reliable supply. Preserve the shipped levels; no universal retrofit. Budget one focused session up to half a day before reassessing scope. The audit was read-only; this follow-up implements its selected comparison. Four neighbors start with four portions and four reachable ripe patches. An order freezes one patch's ripe quantity (up to eight); a four-log gathering house provides two automatic foraging slots. Garden, field, dock, home and shipment choices remain available.
 
 - Expose one finite marked-patch or batch gathering intent. One order creates real saved work and deliveries; no individual worker or plant clicking.
 - Author reachable food patches. Current browser patches are often deliberately beyond an access obstacle, and foraging currently requires a hut; this is new behavior, not a renamed button.

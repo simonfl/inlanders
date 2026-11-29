@@ -21,7 +21,7 @@ public sealed partial class World
 {
     public FirstHomeObjectives ReadFirstHomeObjectives()
     {
-        if(VillageStory!=null){var report=ReadVillageStory();return new(report.Objectives[0],report.Objectives[1],report.Objectives[2],report.Hint,report.Phase,null,VillageStory.Complete?3:report.Chapter-1);}
+        if(VillageStory!=null){var report=ReadVillageStory();return new(report.Objectives[0],report.Objectives[1],report.Objectives.ElementAtOrDefault(2)??"",report.Hint,report.Phase,null,VillageStory.Complete?3:report.Chapter-1);}
         if(Riverside!=null){var r=ReadRiverside();return new(r.Objectives[0],r.Objectives[1],r.Objectives[2],r.Hint,r.Phase,null,Riverside.Complete?3:0);}
         var story = Founding!.FirstHome!;
         if (story.Trade!=null) return ReadTimberTradeObjectives();
@@ -123,7 +123,7 @@ public sealed partial class World
 
     private void RecordFirstHomeMeal(Villager person, MealRequest meal)
     {
-        if(VillageStory is {} storyState){if(person.HomeId!=null && meal.Kind!=Resource.Berries)storyState.FreshMeals.Add(person.Id);return;}
+        if(VillageStory is {} storyState){if(person.HomeId!=null && (IsGatheringHome ? GatheringSupply!.FirstDeliveryAt>=0 && Food.Time>=GatheringSupply.FirstDeliveryAt : meal.Kind!=Resource.Berries))storyState.FreshMeals.Add(person.Id);return;}
         if(Riverside is {} r){if(r.Arrived && person.Id>=4 && person.HomeId!=null && meal.Kind!=Resource.Berries)r.Served.Add(person.Id);return;}
         if (Founding?.FirstHome is not {} story || !story.Recovery && person.Id < 2 || person.HomeId is not int homeId ||
             !story.Recovery && Founding.StartingBuildings.Any(start => start.Id == homeId) ||

@@ -8,6 +8,8 @@ public sealed partial class VillageSessions
     static string BuildingStatus(World w,Cottage site)
     {
         if(site.Id<0)return "Clearing ground, then building automatically";
+        if(w.IsGatheringHome && site.Kind==BuildingKind.ForagerHut && site.Complete)
+            return !w.FoodWorkNeeded ? "Food reserve ready · collection resumes as food is used" : "Collects ripe patches automatically · up to 2 available neighbors";
         if(site.Complete)return site.Kind==BuildingKind.Cottage ? "Home" :
             site.Kind==BuildingKind.Bridge ? "Crossing open" : w.ReadWorkplace(site).State;
         if(site.ConstructionPaused)return w.IsWillowRuin(site)?$"Restore · {site.Required-site.Delivered} logs":"Construction paused";

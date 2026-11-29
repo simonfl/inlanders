@@ -88,6 +88,7 @@ public sealed partial class World
     }
     private void ReleaseFoodClaims(Villager v)
     {
+        if(v.Carried==0)v.GatheringOrderId=null;
         if (v.BushId is int id) Bushes.Single(b => b.Id == id).Owner = null;
         v.BushId = null; v.WorkplaceId = null; v.FoodReserved = 0;v.GrainSourceId=null;v.GrainDestinationId=null;
     }
@@ -100,9 +101,10 @@ public sealed partial class World
     {
         if (v.Role == Role.Forager)
         {
+            if(ClaimGathering(v))return;
             var huts=Cottages.Where(c=>c.Complete && !c.WorkPaused && !c.DemolitionRequested && c.Kind==BuildingKind.ForagerHut && CanClaimWorkplace(v,c) && FreeStation(c) && BelowOutputTarget(c)).ToArray();
             if(huts.Length==0){v.Status=ProductionWait(v);return;}
-            var berries=Bushes.Where(b=>b.Ripe>0 && b.Owner==null && Accessible(b.Access)).ToArray();
+            var berries=Bushes.Where(b=>b.Ripe>0 && b.Owner==null && Accessible(b.Access) && (ActiveGathering(b.Id)?.Remaining??0)==0).ToArray();
             var trip=huts.SelectMany(h=>berries.Select(b=>new{Hut=h,Bush=b,Cost=TravelCost(At(v),b.Access)+TravelCost(b.Access,h.Entrance)}))
                 .OrderBy(t=>t.Cost).ThenBy(t=>t.Hut.Id).ThenBy(t=>t.Bush.Id).FirstOrDefault();
             if(trip==null){v.Status="Waiting for ripe reachable berries or another forager; a bridge may open more patches";return;}
@@ -150,6 +152,7 @@ public sealed partial class World
             case Work.Foraging:
                 if (v.Timer < 2) break;
                 var bush = Bushes.Single(b => b.Id == v.BushId); int picked = Math.Min(2, bush.Ripe);
+                if(v.GatheringOrderId is int gatheringId){var order=GatheringSupply!.Orders.Single(o=>o.Id==gatheringId);picked=Math.Min(picked,order.Remaining);order.Picked+=picked;}
                 bush.Ripe -= picked; bush.Owner = null; v.BushId = null; Food.GatheredBerries += picked; CarryFood(Resource.Berries, picked); break;
             case Work.ToFarm:
                 v.Task = Station().Harvest > 0 ? Work.Harvesting : Work.Planting; v.Timer = 0;
@@ -185,6 +188,7 @@ public sealed partial class World
                 }
                 if(!v.FoodTransfer)
                 {
+                    RecordGatheringDelivery(v,v.Carried);
                     RecordFoodDelivery(v.Cargo, v.Carried,v.WorkplaceId);
                     if(v.Carried>0 && v.WorkplaceId is int sourceId && Cottages.FirstOrDefault(c=>c.Id==sourceId) is {Kind:BuildingKind.ForagerHut or BuildingKind.HuntingLodge} gathering)
                         gathering.EstablishmentPending=false;
@@ -274,6 +278,7 @@ public sealed partial class World
     }
     private void ValidateFood()
     {
+        ValidateGatheringSupply();
         ValidateLocalGrain();
         ValidateNeighborhood();ValidateFounding();
         void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

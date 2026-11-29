@@ -35,6 +35,7 @@ public sealed class Villager
     public string Name { get; init; } = "";
     [JsonInclude]    public Role Role { get; internal set; }
     [JsonInclude]    public bool SharedWorker { get; internal set; }
+    public int? GatheringOrderId {get;set;}
     [JsonInclude]    public Vector2 Position { get; internal set; }
     [JsonInclude]    public Work Task { get; internal set; }
     [JsonInclude]    public string Status { get; internal set; } = "Looking for work";

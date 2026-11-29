@@ -10,6 +10,7 @@ export type Story = {
   summary: string[]; supply: string; options: { id: 'building' | 'food'; label: string; logs: number; food: number; description: string }[];
 };
 export type State = {
+  gathering: {organized: boolean;delivered: number;batches: number;active: {id:number;bushId:number;target:number;picked:number;delivered:number;remaining:number;cancelled:boolean}[]} | null;
   id: string; build: string; serverRun: string; sequence: number; step: number; seconds: number; paused: boolean; speed: number; title: string; goalTitle: string; scenario: string; notice: string; complete: boolean;
   willow: { focus: string; progress: string; supperProblem: string | null; gathering: boolean; gathered: number; restored: number; repairs: number; mealCost: number; keepFood: number } | null;
   story: Story | null;
@@ -20,7 +21,7 @@ export type State = {
   objectives: string[]; hint: string; nextAction: string;
   map: { minX: number; minZ: number; width: number; depth: number; water: Cell[]; excluded: Cell[]; stockpile: Cell; fishing: (Cell & { id: number; name: string; available: number; capacity: number; renewal: number })[]; stone: (Cell & { access: Cell })[]; clearings: Cell[] };
   trees: (Cell & { id: number; logs: number; felled: boolean; growth: number; managed: boolean; preserved: boolean })[];
-  bushes: (Cell & { id: number })[]; buildings: Building[]; people: Person[]; events: string[]; view: View;
+  bushes: (Cell & { id: number; ripe:number;gatheringProblem:string|null })[]; buildings: Building[]; people: Person[]; events: string[]; view: View;
 };
 export type Order = { type: string; x?: number; z?: number; x2?: number; z2?: number; rotation?: number; siteId?: number; seconds?: number; untilEvent?: boolean; speed?: number; note?: string; view?: View };
 export type Preview = { route?: Cell[]; shortcutRoute?: Cell[]; valid: boolean; problem: string | null; cells: Cell[]; entrance?: Cell; launch?: Cell; logs: number; label: string };

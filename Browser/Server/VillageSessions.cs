@@ -69,7 +69,7 @@ public sealed partial class VillageSessions
         lock (gate)
         {
             if (sessions.Count >= 32) throw new ArgumentException("There are already 32 open villages. Restart the local service to release inactive villages.");
-            var world = scenario switch { "willow-home" => World.NewWillowHome(), "harvest-relief" => World.NewHarvestRelief(), "river-home" => World.NewVillageStory(), "room-by-river" => World.NewRiverside(), "room-by-river-far" => World.NewRiverside(true), "crossing" => World.NewCrossingRecovery(), "river-closing" => World.NewBrowserRiverClosing(), "timber-trade" => World.NewTimberTrade(), "timber-trade-ripe" => World.NewTimberTrade(true), "timber-control" => World.NewTimberTrade(false, false), _ => throw new ArgumentException("Choose harvest-relief, river-home, crossing, room-by-river, river-closing or timber-trade.") };
+            var world = scenario switch { "gathering-home" => World.NewGatheringHome(), "willow-home" => World.NewWillowHome(), "harvest-relief" => World.NewHarvestRelief(), "river-home" => World.NewVillageStory(), "room-by-river" => World.NewRiverside(), "room-by-river-far" => World.NewRiverside(true), "crossing" => World.NewCrossingRecovery(), "river-closing" => World.NewBrowserRiverClosing(), "timber-trade" => World.NewTimberTrade(), "timber-trade-ripe" => World.NewTimberTrade(true), "timber-control" => World.NewTimberTrade(false, false), _ => throw new ArgumentException("Choose harvest-relief, river-home, crossing, room-by-river, river-closing or timber-trade.") };
             var s = new Session(Guid.NewGuid().ToString("N"), world);
             sessions[s.Id] = s;
             Directory.CreateDirectory(Folder(s.Id));
@@ -85,15 +85,15 @@ public sealed partial class VillageSessions
         return new
         {
             id = s.Id, build = Build, sequence = s.Sequence, step = s.Step, seconds = Math.Round(s.Step / 10d, 1), s.Paused, s.Speed,
-            serverRun=ServerRun, scenario = Scenario(w), title = Title(w), goalTitle = GoalTitle(w), complete = Complete(w), willow = w.ReadWillowHomeProgress(), story = w.VillageStory==null?null:w.ReadVillageStory(), riverside = w.Riverside==null?null:w.ReadRiverside(), river = River(w), trade = Trade(w), notice = s.Notice,
+            serverRun=ServerRun, scenario = Scenario(w), title = Title(w), goalTitle = GoalTitle(w), complete = Complete(w), willow = w.ReadWillowHomeProgress(), gathering = w.GatheringSupply==null?null:new { organized=w.GatheringOrganized, delivered=w.GatheringSupply.OrganizedDeliveries, batches=w.GatheringSupply.Orders.Count, active=w.GatheringSupply.Orders.Where(o=>o.Remaining>0 || o.Picked>o.Delivered).Select(o=>new{o.Id,o.BushId,o.Target,o.Picked,o.Delivered,o.Remaining,o.Cancelled}) }, story = w.VillageStory==null?null:w.ReadVillageStory(), riverside = w.Riverside==null?null:w.ReadRiverside(), river = River(w), trade = Trade(w), notice = s.Notice,
             resources = new { food = w.ReachableEdibleStored, logs = w.Available, population = w.Population, fed = w.People.Count(p => p.Fed), housed = w.Housed, beds = w.Beds },
             objectives = ObjectiveLines(w), hint = Hint(w), nextAction = goals.Action,
             map = new { w.Map.MinX, w.Map.MinZ, w.Map.Width, w.Map.Depth, water = w.Map.Water, excluded = w.Map.Excluded, stockpile = w.Stockpile,
                 fishing = w.Map.FishingGrounds.Select(g => new { g.Id, g.Name, g.Cell.X, g.Cell.Z, available = w.AvailableFish(g), g.Capacity, renewal = g.RegrowthPerSecond * 60 }),
                 stone = w.Map.StoneDeposits.Select(d => new { d.Cell.X, d.Cell.Z, access = d.Access }), clearings = w.Map.Wildlife.Select(h => h.Cell) },
             trees = w.Trees.Select(t => new { t.Id, t.Cell.X, t.Cell.Z, t.Logs, t.Felled, t.Growth, managed = w.ManagedWoodland.Contains(t.Cell), t.Preserved }),
-            bushes = w.Bushes.Select(b => new { b.Id, b.Cell.X, b.Cell.Z }),
-            buildings = VisibleBuildings(w).ToArray().Select(c => new { c.Id, kind = c.Kind.ToString(), name = Buildings.Get(c.Kind).Name, c.Cell.X, c.Cell.Z, c.Rotation, c.Complete,
+            bushes = w.Bushes.Select(b => new { b.Id, b.Cell.X, b.Cell.Z, b.Ripe, gatheringProblem=w.IsGatheringHome?w.GatherProblem(b.Id):null }),
+            buildings = VisibleBuildings(w).ToArray().Select(c => new { c.Id, kind = c.Kind.ToString(), name = w.IsGatheringHome && c.Kind==BuildingKind.ForagerHut?"Gathering house":Buildings.Get(c.Kind).Name, c.Cell.X, c.Cell.Z, c.Rotation, c.Complete,
                 salvageCrop = w.IsWillowHome && c.Id==w.VillageStory!.SalvageField && !w.VillageStory.SalvageExhausted, restoration = w.IsWillowRuin(c) ? new { reachable=w.WillowSiteAccessible(c), paused=c.ConstructionPaused, logs=c.Required-c.Delivered, problem=w.RestoreWillowProblem(c.Id) } : null, c.Construction, c.Delivered, c.Required, c.Growth, c.Harvest, entranceChange = w.ReadGardenEntrance(c.Id),
                 launch = c.Kind == BuildingKind.FishingDock ? (Cell?)c.Launch : null,
                 fishing = c.Kind == BuildingKind.FishingDock ? w.FishingSurvey(c.Cell, c.Rotation) + " All docks share these stocks." : null,
@@ -101,7 +101,7 @@ public sealed partial class VillageSessions
                 status = BuildingStatus(w,c) }).ToArray(),
             people = w.People.Select(p => new { p.Id, p.Name, x = w.PassengerBoat(p)?.Position.X ?? p.Position.X, z = w.PassengerBoat(p)?.Position.Y ?? p.Position.Y, aboard = p.Task == Work.Aboard, heading = w.PassengerBoat(p)?.Heading ?? 0, p.Status, task = p.Task.ToString(), p.Fed, p.Carried, cargo = p.Cargo.ToString(), freshMeal = w.VillageStory?.FreshMeals.Contains(p.Id) ?? w.Riverside?.Served.Contains(p.Id) ?? w.Founding!.FirstHome!.Served.Contains(p.Id), homeId=p.HomeId, route=p.Route.ToArray() }).ToArray(),
             events = w.History.TakeLast(6).ToArray(), view = s.View,
-            actions = w.IsWillowHome ? new[]{"home","garden","field","dock","grove","garden-entrance","restore-site","pause-restoration","willow-supper"} : w.IsHarvestRelief ? new[]{"home","garden","field","dock","grove","garden-entrance","shipment-food","shipment-cancel","shipment-send"} : w.VillageStory!=null ? new[]{"home","garden","field","dock","grove","shortcut","garden-entrance","story-welcome","shipment-building","shipment-food","shipment-cancel","shipment-send"} : w.Riverside!=null ? new[]{"home","garden","field","dock","grove","shortcut","welcome","garden-entrance"} : (Scenario(w) == "crossing" ? new[] { "repair", "garden", "grove" } : w.Founding!.FirstHome!.Trade != null ? new[] { "home", "garden", "field", "dock", "grove" } : new[] { "home", "garden", "field", "dock", "grove", "next-season" }).Concat(w.Founding!.FirstHome!.Trade != null ? new[] { "trade-buy", "trade-decline", "trade-cancel" } : Array.Empty<string>())
+            actions = w.IsGatheringHome ? new[]{"gather","gather-cancel","gathering-house","home","garden","field","dock","grove","garden-entrance","shortcut","story-welcome","shipment-building","shipment-food","shipment-cancel","shipment-send"} : w.IsWillowHome ? new[]{"home","garden","field","dock","grove","garden-entrance","restore-site","pause-restoration","willow-supper"} : w.IsHarvestRelief ? new[]{"home","garden","field","dock","grove","garden-entrance","shipment-food","shipment-cancel","shipment-send"} : w.VillageStory!=null ? new[]{"home","garden","field","dock","grove","shortcut","garden-entrance","story-welcome","shipment-building","shipment-food","shipment-cancel","shipment-send"} : w.Riverside!=null ? new[]{"home","garden","field","dock","grove","shortcut","welcome","garden-entrance"} : (Scenario(w) == "crossing" ? new[] { "repair", "garden", "grove" } : w.Founding!.FirstHome!.Trade != null ? new[] { "home", "garden", "field", "dock", "grove" } : new[] { "home", "garden", "field", "dock", "grove", "next-season" }).Concat(w.Founding!.FirstHome!.Trade != null ? new[] { "trade-buy", "trade-decline", "trade-cancel" } : Array.Empty<string>())
         };
     }
     public object Preview(string id, Order order) { var s = Get(id); lock (s) return Preview(s, order); }
@@ -126,11 +126,12 @@ public sealed partial class VillageSessions
         var clearing = w.Riverside!=null ? w.PreviewGroundPreparation(cell,rotation,kind) : null;
         if (problem?.Contains("[C]") == true) problem = "A tree or stump occupies this site. Choose clear ground for this prototype.";
         return new { valid = problem == null, problem, cells = World.Footprint(cell, rotation, kind), entrance = kind == BuildingKind.FishingDock ? w.DockEntrance(cell, rotation) : World.Door(cell, rotation), launch = kind == BuildingKind.FishingDock ? (Cell?)w.DockLaunch(cell, rotation) : null, logs = Buildings.Get(kind).Cost,
-            route = o.Type=="shortcut" ? w.RiversideRoute(false) : null, shortcutRoute = o.Type=="shortcut" ? w.RiversideRoute(true) : null, clearing = clearing?.Trees.Length ?? 0, label = (o.Type=="shortcut" ? $"Optional shortcut · 6 logs. Yard to far clearing: {w.ReadRiverside().WalkNow} → {w.ReadRiverside().WalkWithShortcut} steps. Existing crossing stays open. " : clearing!=null ? $"Clear {clearing.Trees.Length} tree {(clearing.Trees.Length==1?"spot":"spots")} ({clearing.Logs} logs recovered), then build. Grove spots here will not regrow. " : "") + $"{Buildings.Get(kind).Name} · {Buildings.Get(kind).Cost} logs" + (kind == BuildingKind.FishingDock && problem == null ? ". Up to 4 fish per trip. " + w.FishingSurvey(cell, rotation).Replace("\n", " ") + " Shared by all docks." : "") };
+            route = o.Type=="shortcut" ? w.RiversideRoute(false) : null, shortcutRoute = o.Type=="shortcut" ? w.RiversideRoute(true) : null, clearing = clearing?.Trees.Length ?? 0, label = (o.Type=="shortcut" ? $"Optional shortcut · 6 logs. Yard to far clearing: {w.ReadRiverside().WalkNow} → {w.ReadRiverside().WalkWithShortcut} steps. Existing crossing stays open. " : clearing!=null ? $"Clear {clearing.Trees.Length} tree {(clearing.Trees.Length==1?"spot":"spots")} ({clearing.Logs} logs recovered), then build. Grove spots here will not regrow. " : "") + $"{(kind==BuildingKind.ForagerHut && w.IsGatheringHome ? "Gathering house" : Buildings.Get(kind).Name)} · {Buildings.Get(kind).Cost} logs" + (kind==BuildingKind.ForagerHut && w.IsGatheringHome ? ". Up to two available neighbors collect regrowth automatically." : "") + (kind == BuildingKind.FishingDock && problem == null ? ". Up to 4 fish per trip. " + w.FishingSurvey(cell, rotation).Replace("\n", " ") + " Shared by all docks." : "") };
     }
     static void CheckCell(World w, int x, int z) { if (!w.Map.Contains(new(x, z))) throw new ArgumentException("Choose a location inside the village map."); }
     static (Cell, BuildingKind, int) Site(Order o) => o.Type switch
     {
+        "gathering-house" when o.Rotation is >= 0 and <= 3 => (new(o.X,o.Z),BuildingKind.ForagerHut,o.Rotation),
         "shortcut" => (World.RiversideShortcut, BuildingKind.Bridge, 0),
         "repair" => (World.RecoveryCrossing, BuildingKind.Bridge, 0),
         "garden" when o.Rotation is >= 0 and <= 3 => (new(o.X, o.Z), BuildingKind.VegetableGarden, o.Rotation),
@@ -141,6 +142,7 @@ public sealed partial class VillageSessions
     };
     static void CheckAction(World w, string type)
     {
+        if(type is "gather" or "gather-cancel" or "gathering-house" && !w.IsGatheringHome)throw new ArgumentException("Gathering orders belong to A living from the land.");
         if(type is "restore-site" or "pause-restoration" or "willow-supper" && !w.IsWillowHome)throw new ArgumentException("That action belongs to Les Saules.");
         if(w.IsWillowHome && (type.StartsWith("shipment-") || type is "story-welcome" or "welcome" or "shortcut"))throw new ArgumentException("Restore the existing sites, build nearby, or prepare supper.");
         if((type=="story-welcome" || type.StartsWith("shipment-")) && w.VillageStory==null)throw new ArgumentException("That action belongs to A home on the river.");
@@ -161,6 +163,10 @@ public sealed partial class VillageSessions
             s.LastSeen = DateTime.UtcNow;
             switch (o.Type)
             {
+                case "gather":
+                    problem=w.OrderGathering(o.SiteId);if(problem==null)message=$"Gathering {w.GatheringSupply!.Orders.Last().Target} food once. Neighbors bring it home.";break;
+                case "gather-cancel":
+                    problem=w.CancelGathering(o.SiteId);if(problem==null)message="Gathering stopped; picked food will still come home.";break;
                 case "restore-site":
                     problem=w.RestoreWillow(o.SiteId);if(problem==null){s.Notice="";message="Restoration ordered. Neighbors will do the work.";}break;
                 case "pause-restoration":
@@ -179,7 +185,7 @@ public sealed partial class VillageSessions
                 case "garden-entrance":
                     problem=w.ReadGardenEntrance(o.SiteId)?.Problem;
                     if(problem==null){if(!w.ChangeGardenEntrance(o.SiteId))problem="Choose a completed garden with an open new entrance.";else message=w.History.Last();}break;
-                case "shortcut": case "repair": case "garden": case "home": case "field": case "dock":
+                case "gathering-house": case "shortcut": case "repair": case "garden": case "home": case "field": case "dock":
                     var (cell, kind, rotation) = Site(o);
                     if(w.Riverside!=null){problem=w.RiversideSiteProblem(cell,rotation,kind);if(problem==null){if(!w.PlanRiverside(cell,rotation,kind))problem="That ground is no longer available.";else message="Work ordered. Neighbors clear any trees, then build automatically.";}break;}
                     problem = w.PlacementProblem(cell, rotation, kind);
