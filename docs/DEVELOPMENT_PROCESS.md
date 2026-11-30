@@ -40,6 +40,10 @@ Keep Godot/C# and existing fixtures provisionally because they already produce p
 
 ## Reviews and records
 
+### Generated artifact retention
+
+Owner decision, November29,2026: keep generated screenshots and review artifacts only for the latest playable outcome. After its review is complete, remove older captures, recordings, disposable fixtures and archived builds from `artifacts/`; remove temporary review-browser profiles once their reconnect checks are done. Keep the latest outcome's evidence, current-build browser saves/journals and live service files. Written findings, decisions and source history remain in Git; historical artifact paths in older reports record provenance, not a promise of permanent storage. Verify resolved cleanup paths stay inside this repository's artifact directory and never delete live browser profiles, game assets or unrelated files. This housekeeping does not advance the playable count.
+
 One builder and one independent runtime evaluator are sufficient for a normal experiment. Request another specialist only for a named question. Full game designer, UX, playtest, development lead and visual/audio review occurs when choosing a substantially new direction, promoting a prototype into production, or assessing a substantial integrated release. These reviewers remain independent and read-only on a fixed build. They assess the whole game, name unobserved areas and may recommend cuts or replacement. A design review must conclude with a decision and the evidence that could overturn it.
 
 Use fresh observation to resolve uncertainty. Repeated discussion of an unchanged build reuses its existing review and states the remaining uncertainty.

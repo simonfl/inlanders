@@ -17,6 +17,8 @@ Open `http://127.0.0.1:5180` or `/?scenario=gathering-home` for the gathering co
 
 `node Browser/checks.mjs --openings` checks all named starts through the public create/observe boundary without playing them. `dotnet run --project Tests -- --gathering-home` checks finite orders, cancellation, reserves, saves and complete alternative routes. `Browser/render.mjs` captures isolated local phone-sized UI; a `motion` step records current time and does not resume a paused game—explicitly click Resume first when checking motion.
 
+Generated evidence is temporary: keep only the latest playable outcome's captures/reports. Remove isolated review-browser profiles when finished, and older artifact runs/build archives after the next delivery. Preserve current-build session saves/journals and the running service's files. Historical artifact paths in older documents may have been retired; committed findings remain the durable record. See [retention policy](../docs/DEVELOPMENT_PROCESS.md#generated-artifact-retention).
+
 Client dependencies are pinned in `client/package-lock.json`. Standard Node installations can use `npm ci` and `npm run build` in `Browser/client`. This laptop has Node without npm on PATH; the project-local npm bootstrap is `.tools/npm/package/bin/npm-cli.js`. The launcher currently uses that local installation. No global packages are required.
 
 ## Private iPhone access
