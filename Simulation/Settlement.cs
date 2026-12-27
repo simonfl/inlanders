@@ -9,7 +9,7 @@ namespace Inlanders.Simulation;
 public readonly record struct Cell(int X, int Z) { public Vector2 Point => new(X, Z); }
 public enum Role { Unassigned, Logger, Builder, Forager, Farmer, Baker, Sawyer, Hauler, Fisher, Quarrier, Hunter, Carpenter }
 public enum Resource { Logs, Berries, Grain, Bread, Planks, Vegetables, Fish, Stone, Game, Fruit }
-public enum BuildingKind { Cottage, ForagerHut, Farm, Bakery, Sawmill, Lodge, Square, Bridge, Stockpile, VegetableGarden, FishingDock, Quarry, GatheringHall, HuntingLodge, SeatingGarden, Pantry, Carpenter, Orchard, VegetableField }
+public enum BuildingKind { Cottage, ForagerHut, Farm, Bakery, Sawmill, Lodge, Square, Bridge, Stockpile, VegetableGarden, FishingDock, Quarry, GatheringHall, HuntingLodge, SeatingGarden, Pantry, Carpenter, Orchard, VegetableField, WoodcuttersYard }
 public enum Work { Waiting, ToArrival, ToTree, Chopping, ToStockpile, ToMaterials, ToCottage, ToBuild, Building,
     ToBush, Foraging, ToFarm, Planting, Harvesting, ToGrain, ToOven, Baking, ToBread, ToPantry, ToSupper, Supper,
     ToSapling, PlantingTree, ToSawLogs, ToSawmill, Sawing, ToPlanks, ToClearStump, ClearingStump, ToHaulPickup, ToHaulDrop, ToLeisure, Leisure, ToDemolish, Demolishing, ToRest, Resting, ToDock, Aboard, ToQuarry, Quarrying, ToHunt, Hunting, ToMealSupply, ToMealSeat, EatingMeal, ReturnMeal, ToFoodPickup, ToComfortPlanks, ToComfortHome, ToComfortInstall, InstallingComfort, ToComfortRecovery }
@@ -508,7 +508,7 @@ public sealed partial class World
         ValidateComfort();
         foreach (var site in Cottages)
         {
-            Check(site.RestorationCost==0 || IsWillowHome && site.Id==VillageStory!.SalvageField && VillageStory.SalvageExhausted && site.Kind==BuildingKind.VegetableField && site.RestorationCost==16,"Invalid restoration cost");
+            Check(site.RestorationCost==0 || IsCamp && site.Kind==BuildingKind.Lodge && site.Cell==CampFrame && site.RestorationCost==8 || IsWillowHome && site.Id==VillageStory!.SalvageField && VillageStory.SalvageExhausted && site.Kind==BuildingKind.VegetableField && site.RestorationCost==16,"Invalid restoration cost");
             Check(Enum.IsDefined(site.Finish) && (site.Kind==BuildingKind.Cottage || site.Finish==CottageFinish.Automatic),"Invalid cottage finish");
             Check(Enum.IsDefined(site.Identity) && (site.Kind==BuildingKind.GatheringHall || site.Identity==CivicIdentity.Hall),"Invalid civic identity");
             Check(!site.ConstructionPaused || !site.Complete && site.Builder==null && site.Incoming==0 && site.IncomingStone==0,"Paused construction still owns work");

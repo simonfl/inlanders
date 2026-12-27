@@ -45,13 +45,14 @@ public sealed partial class World
     };
     public bool IsHarvestRelief => VillageStory?.Situation=="harvest-relief";
     public bool IsWillowHome => VillageStory?.Situation=="willow-home";
-    public ShipmentOption[] CurrentStoryShipments => IsWillowHome ? Array.Empty<ShipmentOption>() : IsHarvestRelief ? ReliefShipments : StoryShipments;
+    public ShipmentOption[] CurrentStoryShipments => IsCamp || IsWillowHome ? Array.Empty<ShipmentOption>() : IsHarvestRelief ? ReliefShipments : StoryShipments;
     private ShipmentOption? StoryManifest => CurrentStoryShipments.FirstOrDefault(o=>o.Id==VillageStory?.Manifest);
     public int StoryFoodAway(Resource kind) => VillageStory is {} s ? s.PackedFood.GetValueOrDefault(kind)+s.ExportedFood.GetValueOrDefault(kind) : 0;
     public int StoryLogsAway => VillageStory is {} s ? s.PackedLogs+s.ExportedLogs : 0;
     public int StoryFoodFloor => Population*2;
 
-    public static World NewVillageStory()
+    public static World NewVillageStory() => NewRiverHolding();
+    private static World NewRiverHolding()
     {
         var w=NewRiverside();
         w.VillageStory=new();
@@ -68,11 +69,12 @@ public sealed partial class World
     {
         VillageStory!.Event++;VillageStory.Notice=notice;History.Add(notice);
     }
-    public string? StoryWelcomeProblem() => IsWillowHome ? "Everyone already lives here." : VillageStory is not {Arrived:false} ? "The neighbors have already arrived." :
+    public string? StoryWelcomeProblem() => IsCamp ? CampWelcomeProblem() : IsWillowHome ? "Everyone already lives here." : VillageStory is not {Arrived:false} ? "The neighbors have already arrived." :
         !VillageStory.Established ? "First bring home local food and serve a fresh meal." : Beds<8 ? "Finish eight beds before welcoming the neighbors early." :
         ReachableEdibleStored<12 ? "Keep twelve food portions for the arrival." : null;
     public string? WelcomeStory()
     {
+        if(IsCamp)return WelcomeCamp();
         if(StoryWelcomeProblem() is {} problem)return problem;
         ArriveStory();return null;
     }
@@ -86,7 +88,7 @@ public sealed partial class World
         {s.Settled=true;StoryEvent("The newcomers have arrived and found homes. Choose how your eight-person village will help upriver.");}
         else StoryEvent("Four neighbors have arrived. Finish their homes and food supply, then choose what to send upriver.");
     }
-    public string? StoryOrderProblem() => IsWillowHome ? "This village needs rebuilding, not another shipment." : VillageStory is not {} s ? "This shipment belongs to A home on the river." :
+    public string? StoryOrderProblem() => IsCamp ? "The family is coming here." : IsWillowHome ? "This village needs rebuilding, not another shipment." : VillageStory is not {} s ? "This shipment belongs to A home on the river." :
         s.Departed ? "Your supply boat has already departed." : !s.Settled ? "First give all eight neighbors homes and enough to eat." :
         s.Manifest!="none" ? "Cancel the current cargo order before choosing another." : null;
     public string? OrderStoryShipment(string manifest)
@@ -140,6 +142,7 @@ public sealed partial class World
     private void AdvanceVillageStory()
     {
         if(VillageStory is not {} s)return;
+        if(IsCamp){AdvanceCamp();return;}
         if(IsWillowHome){AdvanceWillowHome();return;}
         if(s.Complete)return;
         if(!s.Established && DeliveredEdible>=4 && s.FreshMeals.Any(id=>id<4))
@@ -151,8 +154,14 @@ public sealed partial class World
         if(s.Departed && Food.Time-s.DepartedAt>=StoryBoatJourney)
         {s.Complete=true;StoryEvent(IsHarvestRelief?"Help is on its way to Anse aux Saules. Your fishing hamlet grew enough to share while keeping its own people fed. Stay and tend the village if you wish.":"Your boat is on its way. From a few provisions, you made a home for eight and helped another holding begin. This village is yours to keep tending.");}
     }
+    private string StoryFoodWorkplaces()
+    {
+        int n=Cottages.Count(c=>c.Complete && (c.Kind is BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock || IsGatheringHome && c.Kind==BuildingKind.ForagerHut));
+        return $"{n} food {(n==1?"workplace":"workplaces")}";
+    }
     public VillageStoryReport ReadVillageStory()
     {
+        if(IsCamp)return ReadCamp();
         if(IsWillowHome)return ReadWillowHome();
         if(IsHarvestRelief)return ReadHarvestRelief();
         var s=VillageStory!;var manifest=StoryManifest;
@@ -202,7 +211,7 @@ public sealed partial class World
         return new(phase,title,objectives,hint,chapter,new[]{"Find a livelihood","Welcome neighbors","Send help upriver"},s.Notice,s.Event,arrival,StoryWelcomeProblem(),s.Manifest,
             manifest?.Logs??0,manifest?.Food??0,packedLogs,packedFood,StoryFoodFloor,StoryOrderProblem(),StorySendProblem(),s.Departed,
             s.Departed?Math.Clamp((Food.Time-s.DepartedAt)/StoryBoatJourney,0,1):0,
-            new[]{"Eight neighbors made their home here",$"{s.ExportedLogs} logs and {s.ExportedFood.Values.Sum()} food sent upriver",$"{Cottages.Count(c=>c.Complete && (c.Kind is BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock || IsGatheringHome && c.Kind==BuildingKind.ForagerHut))} food workplaces · {ManagedWoodland.Count} renewing tree spots"},StoryShipments,StorySupplyText());
+            new[]{"Eight neighbors made their home here",$"{s.ExportedLogs} logs and {s.ExportedFood.Values.Sum()} food sent upriver",$"{StoryFoodWorkplaces()} · {ManagedWoodland.Count} renewing tree {(ManagedWoodland.Count==1?"spot":"spots")}"},StoryShipments,StorySupplyText());
     }
     private string StorySupplyText()
     {
@@ -213,6 +222,7 @@ public sealed partial class World
     private void ValidateVillageStory()
     {
         if(VillageStory is not {} s)return;
+        if(IsCamp){ValidateCamp();return;}
         if(IsWillowHome){ValidateWillowHome();return;}
         var manifest=StoryManifest;
         if(s.Situation is not ("river-home" or "harvest-relief" or "gathering-home") || IsHarvestRelief && (!s.Arrived || !s.Established || !s.Settled) || Riverside==null || Population!=(s.Arrived?8:4) || s.FreshMeals==null || s.FreshMeals.Any(id=>id<0 || id>=Population) ||

@@ -34,7 +34,7 @@ public sealed partial class World
         if(Map.StoneDeposits.Any(d=>footprint.Contains(d.Cell) || footprint.Contains(d.Access))) return "Keep the stone outcrop and its working access clear.";
         // Report permanent building overlap before trees that could otherwise be cleared.
         var site = Cottages.FirstOrDefault(c => Footprint(c).Any(footprint.Contains));
-        if (site != null) return $"This overlaps {site.Kind} {site.Id}{(site.Complete ? "" : " (under construction)")}.";
+        if (site != null) return $"This overlaps the {(site.Kind==BuildingKind.ForagerHut && IsGatheringHome ? "gathering house" : site.Kind==BuildingKind.Square && IsCamp ? "hearth" : Buildings.Get(site.Kind).Name.ToLowerInvariant())}{(site.Complete ? "" : " site")}.";
         var tree = Trees.FirstOrDefault(t => t != reusableStump && !Removed(t) && footprint.Contains(t.Cell));
         if (tree != null) return tree.Salvage ? "A salvage pile occupies this spot; let loggers collect it." : tree.ClearRequested ? "Loggers must finish clearing this spot before you can build." : tree.Felled ? "A stump occupies this spot. Use Clear trees & stumps [C] to make it buildable, or replant it." : "A tree or planting spot occupies this footprint.";
         if (Bushes.Any(b => footprint.Contains(b.Cell))) return "Berry bushes occupy this footprint.";

@@ -76,6 +76,6 @@ public sealed partial class World
         return new(phase,title,objectives,hint,chapter,new[]{"Plan the relief","Grow a surplus","Send help upriver"},s.Notice,s.Event,0,"Everyone already lives here.",s.Manifest,
             request.Logs,request.Food,logs,food,StoryFoodFloor,StoryOrderProblem(),StorySendProblem(),s.Departed,
             s.Departed?Math.Clamp((Food.Time-s.DepartedAt)/StoryBoatJourney,0,1):0,
-            new[]{"Anse aux Saules can eat while they replant",$"{s.ExportedFood.Values.Sum()} food and {s.ExportedLogs} repair logs sent upriver",$"Your eight neighbors kept their home · {Cottages.Count(c=>c.Complete && c.Kind is BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock)} food workplaces"},ReliefShipments,StorySupplyText());
+            new[]{"Anse aux Saules can eat while they replant",$"{s.ExportedFood.Values.Sum()} food and {s.ExportedLogs} repair logs sent upriver",$"Your eight neighbors kept their home · {StoryFoodWorkplaces()}"},ReliefShipments,StorySupplyText());
     }
 }

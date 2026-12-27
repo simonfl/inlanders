@@ -85,10 +85,15 @@ public sealed partial class World
     public string? BeginWillowSupper()
     {
         if(WillowSupperProblem() is {} problem)return problem;
+        BeginSharedSupper(EdibleKinds.Where(k=>k!=Resource.Berries));
+        History.Add("Eight portions are set out. Sixteen remain for tomorrow. The neighbors are coming to supper.");return null;
+    }
+    private void BeginSharedSupper(System.Collections.Generic.IEnumerable<Resource> menu)
+    {
         MeetingSpots.Clear();MeetingSpots.AddRange(SupperSpots());
         VillageStory!.SupperFood.Clear();
         int remaining=Population;
-        foreach(var kind in EdibleKinds.Where(k=>k!=Resource.Berries))
+        foreach(var kind in menu)
         {
             int count=Math.Min(remaining,CentralFoodAvailable(kind));if(count==0)continue;
             ChangeCentralFood(kind,-count);remaining-=count;
@@ -97,9 +102,8 @@ public sealed partial class World
         }
         foreach(var p in People)Interrupt(p);
         Food.Celebrating=true;Food.MeetingClock=0;_retry=0;
-        History.Add("Eight portions are set out. Sixteen remain for tomorrow. The neighbors are coming to supper.");return null;
     }
-    private void FinishWillowSupper()
+    private void FinishSharedSupper()
     {
         // The portions were paid once when the table was set. Ordinary meal
         // cargo has been returned before anybody can reach their supper seat.
@@ -144,7 +148,7 @@ public sealed partial class World
         return new(s.Complete?"complete":Food.Celebrating?"gathering":chapter==1?"livelihood":chapter==2?"homes":"supper",r.Focus,
             new[]{$"{Mark(WillowLivelihood)} Fresh food · {(WillowLivelihood?"reaching home":"restore a route or choose a food source")}",$"{Mark(Housed==Population)} Homes · {Housed}/{Population}",$"{Mark(Food.SupperComplete)} Supper · {(Food.SupperComplete?"shared":$"{WillowAvailableFood}/{Population*3} food")}"},
             r.Progress,chapter,new[]{"Food flowing","Homes restored","Supper together"},s.Notice,s.Event,0,StoryWelcomeProblem(),"none",0,0,0,0,Population*2,StoryOrderProblem(),"This level has no outbound shipment.",false,0,
-            new[]{"Eight neighbors have a home again",$"{r.Restored} old sites restored · {Cottages.Count(c=>c.Complete && c.Kind is BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock)} food workplaces",$"Eight portions shared · {ReachableEdibleStored} food at home"},Array.Empty<ShipmentOption>(),StorySupplyText());
+            new[]{"Eight neighbors have a home again",$"{r.Restored} old sites restored · {StoryFoodWorkplaces()}",$"Eight portions shared · {ReachableEdibleStored} food at home"},Array.Empty<ShipmentOption>(),StorySupplyText());
     }
     private void ValidateWillowHome()
     {

@@ -218,9 +218,10 @@ public sealed partial class World
         RecentFood.RemoveAll(e => e.Time <= Food.Time - FoodFlowWindow);
         foreach (var bush in Bushes)
         {
-            if (bush.Ripe == 8) { bush.Regrowth = 0; continue; }
+            int capacity=IsCamp?(bush.Cell.Z<0?6:5):8;
+            if (bush.Ripe >= capacity) { bush.Regrowth = 0; continue; }
             bush.Regrowth += dt;
-            while (bush.Regrowth >= 8 && bush.Ripe < 8) { bush.Regrowth -= 8; bush.Ripe++; }
+            while (bush.Regrowth >= 8 && bush.Ripe < capacity) { bush.Regrowth -= 8; bush.Ripe++; }
         }
         foreach(var orchard in Cottages.Where(c=>c.Kind==BuildingKind.Orchard && c.Complete && !c.DemolitionRequested && c.OrchardMature && !c.Planted && !c.WorkPaused && BelowOutputTarget(c)))
         {orchard.Planted=true;orchard.Growth=0;}
@@ -241,7 +242,7 @@ public sealed partial class World
             if (People.All(v => v.Task == Work.Supper)) Food.MeetingClock += dt;
             if (Food.MeetingClock >= 6)
             {
-                if(IsWillowHome)FinishWillowSupper();
+                if(IsWillowHome || IsCamp)FinishSharedSupper();
                 Food.Celebrating = false; Food.SupperComplete = true; History.Add("The first village supper");
                 foreach (var person in People) Finish(person);
                 // Gathering destinations reserve access only while supper is active.
@@ -258,13 +259,13 @@ public sealed partial class World
             SnapshotMeals();
         }
     }
-    private List<Cell> SupperSpots()
+    private List<Cell> SupperSpots(int? seats=null)
     {
         var square = Cottages.FirstOrDefault(c => c.Kind == BuildingKind.Square && c.Complete && !c.DemolitionRequested);
         var center = square?.Entrance ?? YardAccess;
         var reachable = Reachable(YardAccess, Blocked);
         return reachable.Where(c => square == null || (c.Point - center.Point).LengthSquared() <= 16)
-            .OrderBy(c => (c.Point - center.Point).LengthSquared()).ThenBy(c => c.Z).ThenBy(c => c.X).Take(Population).ToList();
+            .OrderBy(c => (c.Point - center.Point).LengthSquared()).ThenBy(c => c.Z).ThenBy(c => c.X).Take(seats??Population).ToList();
     }
     public bool BeginSupper()
     {

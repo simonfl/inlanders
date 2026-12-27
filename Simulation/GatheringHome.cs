@@ -23,11 +23,11 @@ public sealed class GatheringProgress
 }
 public sealed partial class World
 {
-    public bool IsGatheringHome=>VillageStory?.Situation=="gathering-home";
+    public bool IsGatheringHome=>VillageStory?.Situation is "gathering-home" or "camp-home";
     public GatheringProgress? GatheringSupply=>VillageStory?.GatheringSupply;
     public static World NewGatheringHome()
     {
-        var w=NewVillageStory();
+        var w=NewRiverHolding();
         w.VillageStory!.Situation="gathering-home";w.VillageStory.GatheringSupply=new();
         w.Map.Name="Vivre de la terre · A living from the land";
         w.Bushes.Clear();

@@ -1,0 +1,43 @@
+#camp-actions { display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+#camp-actions button { font-size:12px; padding:6px 3px; min-height:46px }
+#camp-actions small { font-size:10px; display:block; margin-top:3px; font-weight:400 }
+#camp-actions button:only-child { grid-column:1/-1 }
+#camp-actions:has(button:nth-child(6)) { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.camp #selection { bottom:8px; right:8px }
+.camp #world { min-height:95px }
+.camp #status { font-size:11px; gap:9px; padding:6px 8px }
+.camp #willow-progress { font-size:11px; margin-top:3px; line-height:1.5 }
+.camp #goal-details #checklist { display:none }
+.camp .world-labels .alder { background:#e3ecd3ed; color:#234832; font-weight:600 }
+@media(max-width:420px) {
+  .camp #orders { padding:6px 10px }
+  .camp #status { gap:6px }
+  .camp #selection { grid-template-columns:1fr auto auto; gap:4px; padding:6px }
+  .camp #selection button:not([aria-label]) { grid-column:2; grid-row:1; max-width:140px }
+  .camp #selection button[aria-label] { grid-column:3 }
+}
+.camp #order-help { font-size:11px; line-height:1.35; min-height:2.7em }
+.camp #goal-title { font-size:14px }
+.camp .world-labels .site-label { min-height:25px; font-size:10px; padding:3px 6px; border-radius:12px }
+.camp .patch { color:#793a35; background:#fff5d9e8 }
+.world-labels .delivery { background:#25483c; color:#fff3cc; animation:float-up 1.4s ease-out forwards; pointer-events:none; z-index:3 }
+@keyframes float-up { from {transform:translate(-50%,-130%)} to {transform:translate(-50%,-280%);opacity:0} }
+@media(min-width:960px) and (min-height:620px) {
+  #app { position:relative; max-width:none; width:100% }
+  #app #world { position:absolute; inset:0; width:100%; height:100% }
+  #app header, #app #status, #app #goals, #app #orders, #app footer, #app #trade-offer, #app #river-status { position:relative; z-index:4; margin:0 16px; width:clamp(294px,25vw,360px); box-shadow:0 6px 25px #172c301c }
+  #app header { margin-top:16px; border-radius:15px 15px 0 0 }
+  #app #status {justify-content:space-between;gap:4px;font-size:11px}
+  #app #goals { border-radius:0 0 15px 15px; max-height:30vh; overflow:auto }
+  #app #orders { margin-top:auto; border-radius:15px 15px 0 0; width:min(43vw,550px); padding:10px 14px }
+  #app footer { margin-bottom:16px; border-radius:0 0 15px 15px; width:min(43vw,550px) }
+  #app #order-help { min-height:0; font-size:13px }
+  #app #selection { left:auto; right:16px; bottom:16px; width:clamp(275px,26vw,370px) }
+  #app #room-actions { left:auto; right:16px; bottom:165px }
+  #app .map-tools { top:16px; right:16px }
+  #app #story-ending { margin-right:0 }
+  #camp-actions button { font-size:14px; padding:9px }
+  #camp-actions small { font-size:12px }
+  .camp #willow-progress { font-size:12px }
+  .camp .world-labels .site-label { font-size:12px; min-height:31px; padding:5px 9px }
+}

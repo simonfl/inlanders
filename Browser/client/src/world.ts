@@ -65,7 +65,7 @@ export class VillageView {
     this.zoom = Math.max(7, Math.min(26, value));
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     // Keep a usable horizontal view in portrait, instead of cropping both shores.
-    const halfWidth = this.zoom * (this.state?.story ? Math.max(1.25,aspect*.75) : Math.max(.7,aspect));
+    const halfWidth = this.zoom * (this.state?.story ? Math.max(1.2,aspect*.93) : Math.max(.7,aspect));
     this.camera.orthoLeft = -halfWidth; this.camera.orthoRight = halfWidth;
     const halfHeight=this.state?.story?halfWidth/aspect:this.zoom;
     this.camera.orthoTop = halfHeight; this.camera.orthoBottom = -halfHeight;
@@ -90,26 +90,54 @@ export class VillageView {
   }
   update(state: State) {
     const changedStory=!!this.state?.story!==!!state.story;
+    if(state.camp && this.state?.id===state.id && !state.paused && state.speed<6){
+      for(const b of state.buildings){
+        const prev=this.state.buildings.find(t=>t.id===b.id);
+        if(prev && prev.delivered<b.delivered)this.delivery(b,'+'+(b.delivered-prev.delivered)+' '+b.material.toLowerCase());
+      }
+      const logs=state.resources.logs-this.state.resources.logs,food=state.resources.food-this.state.resources.food;
+      if(logs>0 || food>0)this.delivery(state.map.stockpile,logs>0?'+'+logs+' logs':'+'+food+' food');
+    }
     this.state = state;
     if(changedStory)this.setZoom(this.zoom);
     if (this.mapKey !== state.id) {
-      this.camera.alpha=state.willow?Math.PI*.58:Math.PI/2;this.camera.beta=state.willow?.72:.63;
+      this.camera.alpha=Math.PI*.58;this.camera.beta=.72;
       this.fishingBoats.clear();
       this.mapKey = state.id; this.terrain.dispose(false, false); this.terrain = new TransformNode('terrain', this.scene);
       const water = new Set(state.map.water.map(c => `${c.x},${c.z}`)), excluded = new Set(state.map.excluded.map(c => `${c.x},${c.z}`));
       for (let x = state.map.minX; x < state.map.minX + state.map.width; x++) for (let z = state.map.minZ; z < state.map.minZ + state.map.depth; z++) {
         if (excluded.has(`${x},${z}`)) continue;
         const wet = water.has(`${x},${z}`), shore=!wet && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>water.has(`${x+dx},${z+dz}`));
-        const colors = state.willow ? wet?['#77aaa8','#7bafac']:shore?['#c4bc95','#c6be98']:['#a8b58a','#aab78c','#a7b48a','#adb98e'] : wet ? ['#70aeb2', '#75b1b4'] : ['#a7b77c', '#a2b378', '#acba81', '#a8b67d'];
+        const colors = state.story ? wet?['#79acab','#79acab']:shore?['#c4bc95','#c6be98']:['#a8b58a','#aab78c','#a7b48a','#adb98e'] : wet ? ['#70aeb2', '#75b1b4'] : ['#a7b77c', '#a2b378', '#acba81', '#a8b67d'];
         // Adjacent box sides produced dotted coplanar seams at oblique angles.
         // Render a single top per cell; only exposed banks need vertical sides.
         const top=wet?-.14:state.willow?.02:.02;
         const tile=MeshBuilder.CreateGround('ground',{width:1,height:1},this.scene);
-        tile.position.set(x,top,z);tile.parent=this.terrain;tile.material=this.material(colors[Math.abs(x*7+z*13)%colors.length]);tile.isPickable=false;tile.receiveShadows=true;
+        tile.position.set(x,top,z);tile.parent=this.terrain;tile.material=this.material(colors[Math.abs((x*7+z*13+x*z*19)^(x+z*5>>2))%colors.length]);tile.isPickable=false;tile.receiveShadows=true;
         if(!wet)for(const [dx,dz]of [[1,0],[-1,0],[0,1],[0,-1]]){
           const nx=x+dx,nz=z+dz,key=`${nx},${nz}`;
           if(water.has(key)||excluded.has(key)||nx<state.map.minX||nx>=state.map.minX+state.map.width||nz<state.map.minZ||nz>=state.map.minZ+state.map.depth)
             this.box('exposed-bank',x+dx*.495,-.13,z+dz*.495,dx?.01:1,.3,dz?.01:1,'#8c9572',this.terrain,false);
+        }
+      }
+      if(state.story){
+        // Render scenery beyond the playable shore in the same static draw batch.
+        this.box('river',0,-.23,0,112,.12,112,'#79acab',this.terrain,false);
+        for(let i=0;i<62;i++){
+          const x=12+Math.sin(i*5.2)*4+(i%9),z=Math.cos(i*3.6)*17;
+          this.box('ripple',x,-.101,z,.35+i%7*.21,.025,.056,'#9ec7ba',this.terrain,false);
+        }
+        for(let i=0;i<32;i++){
+          const x=i<18?i*1.75-21:-14-Math.sin(i)*1.4,z=i<18?-15-Math.cos(i)*1.8:(i-18)*1.93-12;
+          const hill=MeshBuilder.CreateSphere('bluff',{diameter:6,segments:4},this.scene);
+          hill.scaling.y=.45+.14*Math.sin(i);hill.parent=this.terrain;hill.position.set(x,-.46,z);
+          hill.material=this.material(i%2?'#879e74':'#839d78');
+          for(let n=0;n<4;n++){
+            const height=1.9+Math.sin(i*7+n);
+            const fir=MeshBuilder.CreateCylinder('fir',{diameterBottom:1.25,diameterTop:.08,height,tessellation:6},this.scene);
+            fir.position.set(x+Math.sin(i+n)*1.45,height/2+.55,z+Math.cos(n*7)*1.7);
+            fir.material=this.material(['#487368','#5a8069','#618a70'][(n+i)%3]);fir.parent=this.terrain;
+          }
         }
       }
       const merged = Mesh.MergeMeshes(this.terrain.getChildMeshes() as Mesh[], true, true, undefined, false, true);
@@ -121,18 +149,18 @@ export class VillageView {
       for (const clearing of state.map.clearings) this.box('woodland-clearing', clearing.x, .04, clearing.z, .9, .12, .9, '#c5be90', this.terrain, false);
       const ground = MeshBuilder.CreateGround('picking-ground', { width: 100, height: 100 }, this.scene); ground.visibility = 0; ground.isPickable = true; ground.parent = this.terrain;
       this.boat = undefined; this.cargoBoat=undefined;
-      if(state.willow){
+      if(state.story){
         for(const c of state.map.water)if((c.x*7+c.z*3)%4===0 && state.map.water.some(n=>n.x===c.x && n.z===c.z+1) && c.x===8){
           for(const dx of [-.24,0,.22])this.cone('shore-reed',c.x-.42+dx,.15,c.z+dx,.1,.65,'#a2a471',this.terrain,.035);
           this.cone('shore-stone',c.x-.6,.04,c.z+.35,.45,.25,'#929d8e',this.terrain,.2);
         }
         // Authored remnants belong to the damaged farmstead, not a decoration menu.
-        for(const x of [-4.6,-1.4])for(const z of [-8.6,-7.6,-6.6,-5.6,-4.6]){
+        if(state.willow)for(const x of [-4.6,-1.4])for(const z of [-8.6,-7.6,-6.6,-5.6,-4.6]){
           this.box('old-field-post',x,.3,z,.1,.65,.1,'#8d8061',this.terrain);
           if(z!==-6.6)this.box('split-rail',x,.4,z+.35,.08,.09,.8,'#a49372',this.terrain);
         }
       }
-      if(state.story && !state.willow){
+      if(state.story && !state.willow && !state.camp){
         // A broad working barge is visually distinct from the small fishing canoes.
         const node=new TransformNode('upriver-cargo-boat',this.scene);node.parent=this.terrain;
         this.box('cargo-hull',0,.1,0,1.65,.35,3.4,'#664b37',node);
@@ -150,9 +178,9 @@ export class VillageView {
         }
         node.position.set(10,0,4);this.cargoBoat={node,logs,food,last:node.position.clone(),goal:node.position.clone(),arrived:performance.now()};
       }
-      if (state.river || state.trade) {
+      if (state.river || state.trade || state.camp) {
         // The landing and boat explain the timed arrivals; they add no building rules.
-        this.box('landing', 8, .15, -1.6, 1.2, .18, 1.5, '#9b7955', this.terrain);
+        this.box('landing', 8, .15, state.camp?3:-1.6, 1.2, .18, 1.5, '#9b7955', this.terrain);
         this.boat = new TransformNode('arrival-boat', this.scene); this.boat.parent = this.terrain;
         this.box('hull', 0, .12, 0, 2.8, .38, .85, '#69513b', this.boat);
         this.box('deck', 0, .34, 0, 2.4, .08, .66, '#b1986c', this.boat);
@@ -165,6 +193,11 @@ export class VillageView {
         this.box('sail', .4, 1.45, -.2, .75, 1, .04, '#e1d9be', this.boat);
       }
       this.signature = '';
+    }
+    if(this.boat && state.camp){
+      const c=state.camp;
+      this.boat.position.set(c.landed || !c.welcomeProblem?9.45:13,0,3);
+      for(const part of this.boat.getChildMeshes())if(part.name.startsWith('passenger'))part.setEnabled(!c.landed);
     }
     if (this.boat && state.river) {
       const arriving = !state.river.closed && state.river.boats < 2 && state.river.untilEvent <= 45;
@@ -188,13 +221,13 @@ export class VillageView {
       boat.logs.scaling.y=story.departed?1:Math.max(.35,Math.min(1,story.packedLogs/Math.max(1,story.logTarget)));
       boat.food.scaling.y=story.departed?1:Math.max(.35,Math.min(1,story.packedFood/Math.max(1,story.foodTarget)));
     }
-    const sig = JSON.stringify([!!state.willow?.gathering,state.complete,state.gathering?state.bushes.map(b=>[b.id,b.ripe]):null,state.trees.map(t => [t.id, t.felled, Math.round(t.growth * 5), t.managed]), state.buildings.map(b => [b.id, b.rotation, b.complete, b.restoration?.paused,b.delivered, Math.floor(b.construction * 4), Math.floor(b.growth * 5), b.harvest])]);
+    const sig = JSON.stringify([state.camp?.hearth,state.camp?.homeReached,state.camp?.landed,state.camp && Math.min(4,state.resources.logs),!!state.willow?.gathering,state.complete,state.gathering?state.bushes.map(b=>[b.id,b.ripe]):null,state.trees.map(t => [t.id, t.felled, Math.round(t.growth * 5), t.managed]), state.buildings.map(b => [b.id, b.rotation, b.complete, b.restoration?.paused,b.delivered, Math.floor(b.construction * 4), Math.floor(b.growth * 5), b.harvest])]);
     if (sig !== this.signature) {
-      this.signature = sig; this.fixtures.dispose(false, false); this.fixtures = new TransformNode('fixtures', this.scene);
+      this.signature = sig; this.smoke=[];this.blade=undefined; this.fixtures.dispose(false, false); this.fixtures = new TransformNode('fixtures', this.scene);
       for (const t of state.trees) {
         this.cone('trunk', t.x, .35, t.z, .25, .7, '#795d42', this.fixtures, .19);
         if (!t.felled) {
-          if(state.willow && t.x>=4){
+          if(state.story && t.x>=4){
             for(const [dx,dz,y] of [[-.45,0,1.6],[.4,.2,1.8],[0,-.35,2.2]]){
               const crown=MeshBuilder.CreateSphere('willow-crown',{diameter:1.35*Math.max(.4,t.growth),segments:4},this.scene);
               crown.position.set(t.x+dx,y*Math.max(.5,t.growth),t.z+dz);crown.scaling.y=1.2;crown.parent=this.fixtures;crown.material=this.material(t.managed?'#829666':'#71875e');crown.isPickable=false;this.shadows.addShadowCaster(crown);
@@ -208,12 +241,14 @@ export class VillageView {
       }
       const yard = state.map.stockpile;
       this.box('timber-yard', yard.x, .04, yard.z, 1.5, .1, 1.5, '#99876b', this.fixtures);
-      if(!state.willow?.gathering && !(state.willow && state.complete))for (let i = 0; i < 4; i++) this.box('logs', yard.x, .18 + (i % 2) * .2, yard.z + Math.floor(i / 2) * .3 - .3, 1.2, .19, .23, '#916747', this.fixtures);
-      if(state.willow?.gathering || state.willow && state.complete){
+      if(!state.willow?.gathering && !(state.willow && state.complete))for (let i = 0; i < (state.camp?Math.min(4,state.resources.logs):4); i++) this.box('logs', yard.x, .18 + (i % 2) * .2, yard.z + Math.floor(i / 2) * .3 - .3, 1.2, .19, .23, '#916747', this.fixtures);
+      if(state.camp?.landed || state.willow?.gathering || state.willow && state.complete){
+        const fire=state.buildings.find(b=>b.kind==='Square');
+        const yard=fire?{x:fire.x,z:fire.z+.36}:state.map.stockpile;
         this.box('supper-table',yard.x,.62,yard.z,1.5,.14,.95,'#a37e52',this.fixtures);
         for(const x of [-.55,.55])for(const z of [-.32,.32])this.box('table-leg',yard.x+x,.3,yard.z+z,.1,.6,.1,'#7e6447',this.fixtures);
         this.box('table-linen',yard.x,.7,yard.z,1.35,.03,.54,'#e8dec1',this.fixtures,false);
-        for(const x of [-.45,0,.45])for(const z of [-.2,.2])this.cone('supper-bowl',yard.x+x,.75,yard.z+z,.16,.07,'#b78851',this.fixtures,.2);
+        for(const x of [-.54,-.18,.18,.54])for(const z of [-.2,.2])this.cone('supper-bowl',yard.x+x,.75,yard.z+z,.16,.07,'#b78851',this.fixtures,.2);
       }
       for (const b of state.buildings) {
         const cx = b.footprint.reduce((n, c) => n + c.x, 0) / b.footprint.length, cz = b.footprint.reduce((n, c) => n + c.z, 0) / b.footprint.length;
@@ -224,7 +259,49 @@ export class VillageView {
           if(b.complete || b.construction>.55){const roof=this.box('gathering-awning',0,1.75,0,3.15,.18,2.2,'#697a62',root);roof.rotation.x=.14;}
           if(b.complete){this.box('sorting-bench',0,.6,.35,2,.13,.65,'#9d7a4e',root);for(const x of [-.7,0,.7])this.cone('food-basket',x,.83,.35,.42,.36,'#bb955f',root,.5);this.box('gathering-crate',-.8,.4,-.5,.55,.6,.5,'#8c6747',root);}
         }
-        if (b.kind === 'Cottage') {
+        else if(b.kind==='Square'){
+          for(let i=0;i<10;i++)this.cone('firestone',Math.cos(i*.628)*.55,.17,Math.sin(i*.628)*.55,.37,.34,'#8c8871',root,.28);
+          if(b.complete){
+            this.cone('embers',0,.34,0,.79,.73,'#ee8536',root,.07);
+            this.cone('flame',-.14,.35,.19,.36,.65,'#ffd479',root);
+            for(const side of [-1,1])this.box('bench',side*1.08,.23,0,.32,.44,1.7,'#865134',root);
+          }
+        }else if(b.kind==='WoodcuttersYard' || b.kind==='Sawmill'){
+          const saw=b.kind==='Sawmill';
+          this.box('floor',0,.08,0,2.88,.16,1.85,'#b39267',root);
+          for(const x of [-1.27,1.27])for(const z of [-.72,.72])
+            this.box('support',x,b.complete?.85:.33,z,.15,b.complete?1.7:.66,.15,'#715136',root);
+          if(b.complete || b.construction>.6){
+            this.box('shed',0,1.76,-.36,3.22,.17,1.71,saw?'#994e37':'#78644c',root).rotation.x=.25;
+            for(let i=0;i<8;i++)this.box('stave',-1.15+i*.33,.9,-.77,.3,1.48,.12,'#b08053',root);
+            for(let i=0;i<(saw?3:7);i++)
+              this.cone('sawlog',-.5,.29+Math.floor(i/3)*.29,.18+i%3*.34,.32,1.49,i%2?'#845735':'#976845',root,.32).rotation.z=Math.PI/2;
+            if(saw){
+              this.box('saw-bench',.7,.53,.56,1.1,.22,.57,'#d5b075',root);
+              this.blade=this.box('saw-blade',.65,.84,.6,.91,.23,.05,'#c1c5ba',root);
+              this.blade.rotation.z=.25;
+            }else this.cone('stump',.9,.39,.5,.62,.72,'#855535',root,.58);
+          }
+        }else if(b.kind==='Cottage' && state.camp && !state.camp.hearth){
+          for(const side of [-1,1]){
+            this.box('canvas',side*.61,.82,0,.1,1.99,2.13,side===1?'#f6e3b9':'#e5cc97',root).rotation.z=side*.66;
+            this.box('ridgepole',0,.9,side*.96,.1,1.8,.11,'#725839',root);
+            this.box('flap',side*.49,.52,.91,.34,.99,.07,'#d7b175',root).rotation.z=side*.46;
+          }
+          this.box('ridge',0,1.61,0,.1,.13,2.46,'#825b39',root);
+          this.box('bedroll',0,.15,.05,1.12,.25,1.56,'#855143',root);
+        }else if(b.kind==='Lodge' && !b.complete){
+          this.box('sill',0,.14,0,3,.28,2,'#857963',root);
+          for(const x of [-1.33,0,1.33]){
+            for(const side of [-1,1]){
+              this.box('post',x,.9,side*.88,.14,1.58,.14,'#82593f',root);
+              this.box('rafter',x,1.92,side*.5,.13,.15,1.48,'#896749',root).rotation.x=side*.65;
+            }
+          }
+          this.box('ridge',0,2.34,0,3,.13,.13,'#775138',root);
+          for(let i=0;i<b.delivered;i++)
+            this.box('cladding',0,.37+Math.floor(i/2)*2.3/b.required,i%2?.9:-.9,2.85,2.15/b.required,.09,i%4<2?'#deb57c':'#d8a86a',root);
+        }else if (b.kind === 'Cottage' || b.kind==='Lodge') {
           if (!b.complete) {
             if(b.restoration){
               this.box('old-stone-foundation',0,.15,0,3.1,.4,2.1,'#929482',root);
@@ -266,9 +343,22 @@ export class VillageView {
           this.box('plaster', 0, .83, 0, 2.85, 1.25, 1.9, '#e0d2ac', root);
           for (const side of [-1, 1]) { const roof = this.box('steep-roof', 0, 1.8, side * .52, 3.3, .13, 1.55, '#66534b', root); roof.rotation.x = side * .63; }
           this.box('door', -.45, .55, .97, .42, 1, .07, '#6b5142', root);
-          this.box('window', .65, .88, .98, .43, .44, .08, '#e6b86f', root);
+          const lit=b.kind==='Cottage' || state.camp?.homeReached;
+          const pane=this.box('window', .65, .88, .98, .43, .44, .08, lit?'#ffbf58':'#57696a', root);
+          if(lit)this.material('#ffbf58').emissiveColor.set(.55,.28,.04);
+          if(state.camp && lit){
+            if(b.kind==='Lodge'){
+              const lantern=pane.clone('lantern',root);lantern.position.x=-1;
+              for(const side of [-1,1])this.box('red-shutter',side*1.45,.88,0,.08,.6,.55,'#954733',root);
+            }
+            for(let i=0;i<4;i++){
+              const puff=MeshBuilder.CreateSphere('smoke',{diameter:.39,segments:3},this.scene);
+              puff.parent=root;puff.material=this.material('#ffebd1');puff.isPickable=false;
+              this.smoke.push(puff);
+            }
+          }
           this.box('chimney', 1, 2, -.3, .35, .85, .4, '#aaa08b', root);
-          if(state.willow){
+          {
             for(const side of [-1,1]){
               const gable=new Mesh('plaster-gable',this.scene);gable.parent=root;
               gable.setVerticesData('position',[side*1.43,1.43,-.94,side*1.43,1.43,.94,side*1.43,2.25,0]);
@@ -356,28 +446,36 @@ export class VillageView {
       v.person = p; v.cargo.setEnabled(p.carried > 0);
     }
     // Keep the actionable caption mounted so updates do not steal keyboard focus.
-    for(const label of [...this.labels.children])if(label!==this.cargoLabel && ![...this.siteLabels.values(),...this.bushLabels.values()].includes(label as HTMLButtonElement))label.remove();
+    for(const label of [...this.labels.children])if(!label.classList.contains("delivery") && label!==this.cargoLabel && ![...this.siteLabels.values(),...this.bushLabels.values()].includes(label as HTMLButtonElement))label.remove();
     if(!state.gathering){for(const label of this.bushLabels.values())label.remove();this.bushLabels.clear();}
     else for(const b of state.bushes){
       let label=this.bushLabels.get(b.id);
       if(!label){label=document.createElement('button');label.className='site-label';label.dataset.bush=String(b.id);label.onclick=e=>{if(e.detail===0)this.onBushPick(b.id);};this.bushLabels.set(b.id,label);this.labels.append(label);}
       const order=state.gathering.active.find(o=>o.bushId===b.id);
-      label.textContent=order?`${order.delivered}/${order.cancelled?order.picked:order.target} home`:state.gathering.organized?`${b.ripe} berries`:b.ripe?`Gather ${b.ripe} food`:'Regrowing';
+      if(state.camp)label.classList.add('patch');
+      label.textContent=state.camp && !order?(b.ripe?'● '+b.ripe+' food':'Regrowing'):order?`${order.delivered}/${order.cancelled?order.picked:order.target} home`:state.gathering.organized?`${b.ripe} ${b.ripe===1?"berry":"berries"}`:b.ripe?`Gather ${b.ripe} food`:'Regrowing';
       label.dataset.x=String(b.x);label.dataset.z=String(b.z);label.setAttribute('aria-label',`Inspect berry patch: ${label.textContent}`);
     }
-    const activeSites=new Set(state.willow?state.buildings.filter(b=>b.restoration?.paused || b.salvageCrop).map(b=>b.id):[]);
+    const activeSites=new Set(state.camp?state.buildings.filter(b=>b.constructionPaused && (b.kind!=='Lodge'||state.camp!.house==null)).map(b=>b.id):state.willow?state.buildings.filter(b=>b.restoration?.paused || b.salvageCrop).map(b=>b.id):[]);
     for(const [id,label]of this.siteLabels)if(!activeSites.has(id)){label.remove();this.siteLabels.delete(id);}
     for(const b of state.buildings.filter(b=>activeSites.has(b.id))){
       let label=this.siteLabels.get(b.id);
       if(!label){label=document.createElement('button');label.className='site-label';label.dataset.site=String(b.id);label.onclick=e=>{if(e.detail===0)this.onSitePick(b.id);};this.siteLabels.set(b.id,label);this.labels.append(label);}
-      label.textContent=b.salvageCrop?'Last crop':b.kind==='Cottage'?'Rebuild home':b.kind==='Bridge'?'Broken crossing':b.kind==='VegetableField'?'Restore field':'Repair landing';
-      label.dataset.x=String(b.x);label.dataset.z=String(b.z+(b.salvageCrop?-2.4:b.kind==='Cottage'?1.3:0));label.setAttribute('aria-label',`Inspect ${label.textContent.toLowerCase()}`);
+      label.textContent=state.camp?(b.kind==='Lodge'?'Old frame':'Hearth'):b.salvageCrop?'Last crop':b.kind==='Cottage'?'Rebuild home':b.kind==='Bridge'?'Broken crossing':b.kind==='VegetableField'?'Restore field':'Repair landing';
+      label.dataset.x=String(b.x);label.dataset.z=String(b.z+(state.camp && b.kind==='Lodge'?-1.85:b.salvageCrop?-2.4:b.kind==='Cottage'?1.3:0));label.setAttribute('aria-label',`Inspect ${label.textContent.toLowerCase()}`);
+    }
+    if(state.camp){
+      const stand=state.camp.stands[0];
+      if(stand.logs && !stand.managed){
+        const marker=document.createElement('span');marker.className='alder';marker.dataset.x='-7';marker.dataset.z='4.2';
+        marker.textContent=stand.ordered?'Cutting':'Alder poles';this.labels.append(marker);
+      }
     }
     if(!state.story || state.story.departureProgress>=1)this.cargoLabel.remove();
     if (this.fishingVisible) for (const g of state.map.fishing ?? []) {
       const label=document.createElement("span"); label.textContent=`${g.name} · ${g.available} fish · +${g.renewal.toFixed(0)}/min`; label.dataset.x=String(g.x);label.dataset.z=String(g.z);this.labels.append(label);
     }
-    if(state.story && !state.willow && state.story.departureProgress<1){
+    if(state.story && !state.willow && !state.camp && state.story.departureProgress<1){
       const label=this.cargoLabel;label.textContent=shipmentStatus(state).caption;
       label.disabled=state.story.departed || (state.scenario!=='harvest-relief' && state.story.chapter<3);
       label.setAttribute('aria-label',label.disabled?label.textContent:`${label.textContent} · review cargo`);
@@ -388,7 +486,17 @@ export class VillageView {
       const label = document.createElement('span'); label.textContent = item.label; label.dataset.x = String(item.x); label.dataset.z = String(item.z); this.labels.append(label);
     }
   }
+  private smoke: Mesh[]=[];
+  private blade?: Mesh;
+  private breeze=0;
   private animate() {
+    if(!this.state?.paused)this.breeze+=Math.min(100,this.engine.getDeltaTime())*.001;
+    for(const [i,puff] of this.smoke.entries()){
+      const p=(this.breeze*.3+i*.25)%1;
+      puff.position.set(1+p*p*.95,2.4+p*1.9,-.3+Math.sin(p*5)*.13);
+      puff.scaling.setAll(.4+p);puff.visibility=.56*(1-p);
+    }
+    if(this.blade && this.state?.people.some(p=>p.task==='Sawing'))this.blade.position.x=.63+.3*Math.sin(this.breeze*8);
     if(this.cargoBoat)Vector3.LerpToRef(this.cargoBoat.last,this.cargoBoat.goal,Math.min(1,(performance.now()-this.cargoBoat.arrived)/400),this.cargoBoat.node.position);
     for (const b of this.fishingBoats.values()) {
       Vector3.LerpToRef(b.last,b.goal,Math.min(1,(performance.now()-b.arrived)/400),b.node.position);
@@ -405,7 +513,7 @@ export class VillageView {
       v.legs[0].rotation.x = v.person.aboard ? -1.1 : swing; v.legs[1].rotation.x = v.person.aboard ? -1.1 : -swing;
       v.arms[0].rotation.x = v.person.carried ? -.9 : -swing; v.arms[1].rotation.x = v.person.carried ? -.9 : swing;
       if (!this.state?.paused && ['Chopping', 'Building', 'Foraging', 'Harvesting', 'Planting'].includes(v.person.task)) v.arms[0].rotation.x = -1 + Math.sin(phase) * .6;
-      if(this.state?.willow && v.person.task==='Supper'){
+      if((this.state?.camp || this.state?.willow) && v.person.task==='Supper'){
         v.node.rotation.y=Math.atan2(-3-v.node.position.x,3-v.node.position.z);
         v.arms[0].rotation.x=-.7+(!this.state.paused?Math.sin(phase*.35)*.18:0);v.arms[1].rotation.x=-.5;
       }
@@ -424,6 +532,11 @@ export class VillageView {
     for (const c of p.cells) this.box('preview-tile', c.x, .2, c.z, .95, .08, .95, p.valid ? '#eed27b' : '#ca7562', this.preview, false);
     if (p.launch) this.box('launch', p.launch.x, .21, p.launch.z, .6, .1, .6, '#67c4cf', this.preview, false);
     if (p.entrance) this.box('entrance', p.entrance.x, .21, p.entrance.z, .5, .1, .5, '#f8f1d6', this.preview, false);
+  }
+  private delivery(at:Cell,text:string){
+    const label=document.createElement('span');label.className='delivery';label.textContent=text;
+    label.dataset.x=String(at.x);label.dataset.z=String(at.z);this.labels.append(label);
+    setTimeout(()=>label.remove(),1400);
   }
   private placeLabels() {
     for (const label of this.labels.children) {
@@ -460,7 +573,9 @@ export class VillageView {
         const onBoat=this.cargoBoat?.node.isEnabled() && Math.abs(point.x-this.cargoBoat.node.position.x)<1.1 && Math.abs(point.z-this.cargoBoat.node.position.z)<1.9;
         const site=[...this.siteLabels].find(([,el])=>{const r=el.getBoundingClientRect();return e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom;});
         const bush=[...this.bushLabels].find(([,el])=>{const r=el.getBoundingClientRect();return e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom;});
-        if(!(bush && this.onBushPick(bush[0])) && !(site && this.onSitePick(site[0])) && (!(onLabel || onBoat) || !this.onCargoPick()))this.onPick({ x: Math.round(point.x), z: Math.round(point.z) });
+        const alder=this.labels.querySelector('.alder')?.getBoundingClientRect();
+        if(alder && e.clientX>=alder.left && e.clientX<=alder.right && e.clientY>=alder.top && e.clientY<=alder.bottom)this.onPick({x:-7,z:4});
+        else if(!(bush && this.onBushPick(bush[0])) && !(site && this.onSitePick(site[0])) && (!(onLabel || onBoat) || !this.onCargoPick()))this.onPick({ x: Math.round(point.x), z: Math.round(point.z) });
       }
       if (!this.pointers.size) { this.down = undefined; this.onViewChange(); }
     });

@@ -21,7 +21,7 @@ public sealed partial class World
     private void ClaimSawWork(Villager v)
     {
         var mill = FoodSite(v,BuildingKind.Sawmill, c => c.OutputPlanks > 0) ?? FoodSite(v,BuildingKind.Sawmill, c => c.InputLogs > 0);
-        if (mill == null && Available >= 2)
+        if (mill == null && Available >= 2 && (!IsCamp || CampNeedsPlanks))
             mill = FoodSite(v,BuildingKind.Sawmill, c => BelowOutputTarget(c) && TryLogSource(c.Entrance, 2, out _));
         if (mill == null)
         {

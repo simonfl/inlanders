@@ -87,6 +87,7 @@ public sealed partial class World
     public string? RiversideSiteProblem(Cell at,int rotation,BuildingKind kind)
     {
         if(Riverside==null)return "This plan belongs to Room by the river.";
+        if(IsCamp)return CampSiteProblem(at,rotation,kind);
         if(kind is not (BuildingKind.Cottage or BuildingKind.VegetableGarden or BuildingKind.VegetableField or BuildingKind.FishingDock or BuildingKind.Bridge) && !(IsGatheringHome && kind==BuildingKind.ForagerHut))return "Choose a home, food source or shortcut.";
         if(kind==BuildingKind.Bridge && IsHarvestRelief)return "The inland path is open. This bay has no marked shortcut.";
         if(kind==BuildingKind.Bridge && at!=RiversideShortcut)return "Use the marked shortcut; the old crossing already works.";
@@ -97,6 +98,7 @@ public sealed partial class World
     public bool PlanRiverside(Cell at,int rotation,BuildingKind kind)
     {
         if(RiversideSiteProblem(at,rotation,kind)!=null)return false;
+        if(IsCamp)return Place(at,rotation,kind)!=null;
         var preparation=PreviewGroundPreparation(at,rotation,kind);
         if(preparation==null)return Place(at,rotation,kind)!=null;
         var preserved=preparation.Trees.Where(c=>Trees.Any(t=>t.Cell==c && t.Preserved)).ToArray();

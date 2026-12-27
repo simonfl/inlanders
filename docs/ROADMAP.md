@@ -1,6 +1,8 @@
 # Les Habitants — roadmap
 
-Current direction, November29,2026. **267 — A living from the land**, browser build `586DD3B5804E`: finite food gathering, optional organized collection, homes for newcomers and an upriver shipment. Delivered after the owner's authorization of the [earned-automation audit](EARNED_AUTOMATION_AUDIT_266.md). [267 evidence and five-role review](GATHERING_HOME_267.md). Older situations remain available. Internal revisions count as one complete deliverable, not separate owner handoffs. The new convenience is usable; whether earning it is satisfying remains unaccepted.
+**December 27, 2026 — Camp → Village.** Simon selected earned relief from both food and wood orders, then physical production chains and an active finish. Test [A roof before nightfall](NEXT_CHUNKS.md) in the browser first. A sawmill supplies one of two real homes. A welcome meal replaces the final export bar. Measure the time after the last meaningful choice and try to beat both organized workplaces by hand. Bread and a communal oven come next only if the extra steps offer a consequential decision. The Critic pass precedes any promotion or new outcome count.
+
+Previous delivery, November 29, 2026. **267 — A living from the land**, browser build `586DD3B5804E`: finite food gathering, optional organized collection, homes for newcomers and an upriver shipment. Delivered after the owner's authorization of the [earned-automation audit](EARNED_AUTOMATION_AUDIT_266.md). [267 evidence and five-role review](GATHERING_HOME_267.md). Older situations remain available. Internal revisions count as one complete deliverable, not separate owner handoffs. The new convenience is usable; whether earning it is satisfying remains unaccepted.
 
 ## The game we are building toward
 

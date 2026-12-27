@@ -8,9 +8,51 @@ async function api(path, body) {
 const create = () => api('/api/sessions', {});
 const order = (id, body) => api(`/api/sessions/${id}/command`, body);
 const observe = id => api(`/api/sessions/${id}`);
+if (process.argv.includes('--camp-home')) {
+  const start='/api/sessions?scenario=camp-home&requestId='+crypto.randomUUID();
+  const {id,build}=await api(start,{});
+  assert.equal((await api(start,{})).id,id,'Retry after lost response created a second camp');
+  let s=await observe(id);
+  const send=async(type,fields={})=>{
+    const result=await order(id,{type,...fields});
+    assert(result.accepted,type+' '+result.message);
+    s=result.state;
+  };
+  const until=async(test)=>{
+    for(let i=0;i<40 && !test();i++)await send('advance',{seconds:15,untilEvent:false});
+    assert(test(),'Stalled at '+s.seconds+'s · '+s.goalTitle);
+  };
+  assert.equal(s.resources.logs,0);
+  assert.equal(s.resources.food,4);
+  await send('cut-stand',{siteId:0});
+  await send('gather',{siteId:0});
+  await until(()=>s.resources.logs===6);
+  const site=await api('/api/sessions/'+id+'/preview',{type:'wood-yard',suggest:true});
+  assert(site.valid && site.route.length && site.logs===6);
+  await send('wood-yard',site.cell);
+  await send('gather',{siteId:1});
+  await until(()=>s.camp.yard);
+  await send('gathering-house',{x:4,z:-9});
+  await send('shortcut');
+  await send('sawmill',{x:1,z:5});
+  await send('frame');
+  await send('hearth');
+  await until(()=>s.camp.welcomeProblem===null);
+  const ready=s.seconds;
+  assert.equal(s.camp.sawn,8);
+  const food=s.resources.food;
+  await send('camp-welcome');
+  assert.equal(s.resources.population,8);
+  assert.equal(s.resources.food,food-8);
+  await send('pause');
+  await until(()=>s.complete);
+  assert(s.camp.homeReached && s.paused);
+  console.log({build,id,ready,complete:s.seconds,planks:s.camp.sawn,residents:s.resources.population});
+  process.exit(0);
+}
 if (process.argv.includes('--openings')) {
   const results=[];
-  for(const scenario of ['gathering-home','willow-home','harvest-relief','river-home','room-by-river','room-by-river-far','crossing','river-closing','timber-trade','timber-trade-ripe','timber-control']) {
+  for(const scenario of ['camp-home','gathering-home','willow-home','harvest-relief','river-home','room-by-river','room-by-river-far','crossing','river-closing','timber-trade','timber-trade-ripe','timber-control']) {
     const opened=await api(`/api/sessions?scenario=${scenario}`,{}), state=await observe(opened.id);
     assert(state.paused);assert.equal(state.scenario,scenario);assert(state.objectives.length>=2);
     assert(state.objectives.every(line=>typeof line==='string' && line.length>0));

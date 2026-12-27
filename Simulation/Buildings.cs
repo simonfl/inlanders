@@ -32,7 +32,8 @@ public static class Buildings
         new("Neighborhood pantry", 6, Resource.Logs, Worker:Role.Hauler),
         new("Carpenter workshop",6,Resource.Logs,Worker:Role.Carpenter,Slots:1),
         new("Orchard",4,Resource.Logs,Worker:Role.Farmer,Slots:1),
-        new("Vegetable field",10,Resource.Logs,Worker:Role.Farmer,Slots:1,Depth:5)
+        new("Vegetable field",10,Resource.Logs,Worker:Role.Farmer,Slots:1,Depth:5),
+        new("Woodcutter’s yard",6,Resource.Logs)
     };
     public static BuildingDefinition Get(BuildingKind kind) => (uint)kind < Definitions.Length
         ? Definitions[(int)kind] : throw new ArgumentOutOfRangeException(nameof(kind));
