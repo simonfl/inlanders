@@ -34,7 +34,16 @@ if (process.argv.includes('--camp-home')) {
   await until(()=>s.camp.yard);
   await send('gathering-house',{x:4,z:-9});
   await send('shortcut');
-  await send('sawmill',{x:1,z:5});
+  // The exact tick can put a hauler on the mill footprint. Check the real
+  // preview and wait only for a moving person, never ignore a blocked site.
+  const mill={type:'sawmill',x:1,z:5};
+  for(let i=0;i<15;i++){
+    const p=await api('/api/sessions/'+id+'/preview',mill);
+    if(p.valid)break;
+    assert.match(p.problem,/standing here or stepping/);
+    await send('advance',{seconds:1,untilEvent:false});
+  }
+  await send(mill.type,mill);
   await send('frame');
   await send('hearth');
   await until(()=>s.camp.welcomeProblem===null);
