@@ -1,4 +1,26 @@
-# Active question — A roof before nightfall
+# Direction review — can helping someone change the next decision?
+
+**Hold for the direction decision.** The only proposed challenger is *The other bank*. The comparison is *A roof before nightfall*, commit `44d0e17`, browser `6EB82C7CE09D`. It remains available. No new playable outcome has been counted.
+
+## What failed in the camp
+
+In the independent browser recording, seven wood orders were in by 0:33 and all four berry orders by 0:49. The last building decision was at 3:19. Five further berry orders kept the player busy. The first invitation around 7:17 vanished less than nine seconds later when a meal was claimed. The player finished with 20 logs, skipping both organized workplaces and the bridge. The ability to finish manually is fine. The problem is that nothing changes the value of the opening plan.
+
+An empty store and a hungry worker are different. In the second recording the four founders were still fed at 0:51. By 2:41 all four had missed meals. The simulation halves activity speed at full hunger, yet the bridge went up and logs accumulated. The penalty was hard to see and easy to wait out. Animation advances largely by clock time. Stopping everyone would strand the workers who could bring food home.
+
+The five independent disciplines reviewed this candidate using recorded play, source, development stills and prior whole-game evidence. Preserve campaign geography, public autonomous labor, Relaxed play and Creative freedom as references. Leave repetitive recipe objectives, new needs and the full catalogue out of the comparison. Keep reversible orders, clear progress, homes that light on occupation and physical hauling. A new camera alone will not fix a scene where labels dominate the people. No fresh native run, physical phone, audio audition or owner preference was observed in this review.
+
+## Proposed comparison — The other bank
+
+Four founders, one canoe, a damaged landing and a household stranded across a winding river. No free crossing. The player wants to see a village able to care for both households. The first boat can carry provisions or tools outward. Food lets people across the water help repair their landing. Bringing people back adds hands and mouths here while reducing the crew over there. Build a regular ferry to free the player from dispatching individual loads, at the cost of a worker and wood that could have sheltered the newcomers. Let both shores change visibly. End on the last household safely housed and fed, with continued tending available.
+
+Use an explicit reversible food pledge so a ready departure stays ready. Show a hungry hauler breaking off for food and the job left behind. Always preserve emergency food work. Try map selection with one trip preview, visible cargo, distance-driven movement, audible oars and a clear silent equivalent. Keep the ordinary speed controls through the homecoming. No seasonal system, inheritance, compulsory countdown or endless campaign.
+
+**Falsifier.** Try ordering everything immediately, leaving everyone hungry, evacuating every worker first and hoarding until a single final dispatch. Reject if the same opening dominates both shores, or if the player only repeats taps until the ferry removes them. Look for someone changing their second trip because of what the first accomplished, then wanting to try a different opening. The competing explanation is that the satisfying part is composing a village at leisure, and rescue logistics get in the way. Budget one focused session before reassessing.
+
+**Technical comparison.** Recommend a small client-only TypeScript rules module under Vite, keeping Babylon and Web Audio. Test the same commands in Node and the browser. Retain a seed, rule version, checkpoint, ordered inputs with simulation ticks, view and menu events, bookmarks and a final checksum. Test offline relaunch after first load, interrupted save recovery, phone placement and exact headless replay. Review a marked moment on the laptop after reconnecting. Live remote watching requires a connection. Keep the C# build as a baseline until those capabilities work. Measure time to first action, placement feedback and trace size against the current browser. Do not port unrelated modes or change renderers on speculation.
+
+## Previous experiment card — A roof before nightfall
 
 Simon chose Camp → Village. The previous [gathering comparison](GATHERING_267_CARD.md) allowed a repeating food source before the first useful manual delivery. Critic's full browser run also found a long solved interval before the cargo boat. Replace that finish for this comparison.
 
