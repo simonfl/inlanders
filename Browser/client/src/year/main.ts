@@ -1,0 +1,307 @@
+import './style.css'
+import {Bend} from './bend.ts'
+import {sites,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
+  options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
+import {VillageSound} from '../workSound.ts'
+
+const root=document.querySelector('#app')!
+root.innerHTML=`
+<header><div><strong>Les Habitants</strong><small id="date"></small></div>
+<button id="menu">Village ☰</button></header>
+<section id="stores"></section>
+<section id="season"><div><b id="aim"></b><button id="ledger">Winter plan</button></div>
+<div id="forecast"></div><div id="track"><i></i></div></section>
+<aside id="activity"></aside><main><canvas aria-label="Village on the St. Lawrence. Drag to explore and pinch to zoom."></canvas>
+<div id="snow"></div><div id="pins"></div>
+<div id="zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Center village">⌂</button></div>
+<div id="news"></div></main>
+<section id="orders"><div id="title"></div><div id="actions"></div></section>
+<footer><button id="play"></button><button id="speed"></button><button id="next">Next event</button><button id="mark">⚑ Mark</button></footer>
+<dialog><div id="sheet"></div></dialog>`
+const el=(id:string)=>document.getElementById(id)!
+const modal=document.querySelector('dialog')!
+const view=new Bend(document.querySelector('canvas')!)
+const storage='inlanders-year-2'
+type ViewEvent={time:number,view:string,zoom:number,x:number,z:number}
+type RecordData={id:string,revision:number,trace:Trace,time:number,events:ViewEvent[],marks:number[],sum:string}
+let game=fresh()
+const newRun=():RecordData=>({id:crypto.randomUUID(),revision:0,trace:{version:1,base:fresh(),orders:[]},time:0,events:[],marks:[],sum:''})
+let run=newRun()
+let restored=false,resetting=false
+function checksum(g:Game){
+  let h=17
+  for(const c of JSON.stringify(g))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0
+  return h.toString(16)
+}
+for(const key of [storage,storage+'-old']){
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||'null') as RecordData|null
+    if(saved){
+      const candidate=replay(saved.trace,saved.time)
+      if(checksum(candidate)===saved.sum){run=saved;game=candidate;restored=true;break}
+    }
+  }catch{/* Try the last completed checkpoint. */}
+}
+let savedOk=true,synced=false
+function save(sync=false){
+  if(resetting)return
+  run.revision++
+  run.time=game.time
+  run.sum=checksum(game)
+  if(run.events.length>80)run.events=run.events.slice(-80)
+  if(run.trace.orders.length>190 || game.time-run.trace.base.time>=2160){
+    run.trace={version:1,base:structuredClone(game),orders:[]}
+    run.events=[];run.marks=[]
+  }
+  const payload=JSON.stringify(run)
+  try{
+    const old=localStorage.getItem(storage)
+    if(old)localStorage.setItem(storage+'-old',old)
+    localStorage.setItem(storage,payload);savedOk=true
+  }catch{savedOk=false}
+  if(run.marks.length>60)run.marks=run.marks.slice(-60)
+  if(sync && navigator.onLine && !location.search.includes('test') && payload.length<31000){
+    void fetch('/api/year/'+run.id,{method:'POST',headers:{'Content-Type':'application/json'},body:payload,keepalive:true})
+      .then(r=>synced=r.ok).catch(()=>synced=false)
+  }
+}
+let paused=true,speed=1,selected=-1,building:Plan|null=null,confirmRemove=false,offline=false
+let clock=0,part=0,last=performance.now(),message='',hideAt=0
+let audio:AudioContext|undefined,sounds:VillageSound|undefined
+let enabled=localStorage.getItem('year-audio')!=='off'
+function unlock(){
+  if(!enabled)return
+  audio??=new AudioContext()
+  sounds??=new VillageSound(audio)
+  if(audio.state!=='running')void audio.resume()
+}
+function record(label:string){
+  const {x,z}=view.camera.target
+  run.events.push({time:game.time,view:label,zoom:view.zoom,x,z})
+  if(run.events.length>120)run.events.shift()
+}
+function say(s:string){
+  message=s;hideAt=performance.now()+3400
+}
+const fmt=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+const resources=(goods:object)=>Object.entries(goods).map(([k,n])=>n+' '+k).join(' + ')
+function button(label:string,sub:string,handler:()=>void,disabled=false){
+  const b=document.createElement('button')
+  b.textContent=label
+  if(sub){const detail=document.createElement('small');detail.textContent=sub;b.append(detail)}
+  b.disabled=disabled;b.onclick=handler
+  return b
+}
+function sheet(title:string,text:string,buttons:HTMLButtonElement[]){
+  record('sheet '+title)
+  el('sheet').innerHTML='<small>LES HABITANTS   /   '+seasons[season(game)].toUpperCase()+'</small><h1>'+title+'</h1>'+text
+  el('sheet').append(...buttons)
+  if(!modal.open)modal.showModal()
+}
+const back=()=>button('Back to the river','',()=>modal.close())
+const menu=()=>sheet('Your village',
+  '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+game.winters+' winters</p>'+
+  '<p>'+names.slice(0,game.population).map((n,i)=>n+' · '+(game.jobs.find(j=>j.id===i)?.what||'Available')).join('<br>')+'</p>'+
+  '<p>'+(savedOk?'Saved here':'Storage full, save unavailable')+' · '+(offline?'Ready offline':'Offline copy pending')+
+  (synced?' · Review synced':'')+'</p><p>Orders, camera and marks are saved here and shared with the playtest laptop when connected.</p>',
+  [back(),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
+    enabled=!enabled;localStorage.setItem('year-audio',enabled?'on':'off')
+    if(enabled)unlock();else void audio?.suspend()
+    menu()
+  }),button('Start over','',()=>sheet('Start over?','<p>Replace this village on this device.</p>',[back(),button('Make a fresh camp','',()=>{
+    resetting=true;localStorage.removeItem(storage);localStorage.removeItem(storage+'-old');location.reload()
+  })])),button('Earlier villages','Online',()=>location.assign('/?scenario=camp-home'))])
+function directory(){
+  sheet('Along the river','', [back(),...sites.map((s,i)=>button(s.name,caption(i),()=>{modal.close();select(i)}))])
+}
+function report(){
+  const n=needs(game)
+  sheet('Winter plan','<p>'+n.tonight+' nights · '+game.population+' food and '+n.fuel+' logs each. Two beds save two logs each night. Even years bring harsher winters.</p>'+
+    '<p>In store / needed for winter<br><b>Food '+game.stock.food+' / '+n.food+' · Logs '+game.stock.logs+' / '+n.logs+'</b></p>'+
+    (frozen(game)?'':'<p>Before winter, neighbors also eat '+(9-Math.floor(day(game)/45))*game.population/2+' more food. The pier and wood yard stop at the freeze.</p>')+
+    '<p>Wheat ripens in 60s. The oven turns grain into food, even during winter. If supplies run out, free neighbors find emergency food or fuel.</p>'+
+    '<p>'+game.log.slice(0,3).join('<br>')+'</p>',[back(),button('Check the hearth','',()=>{modal.close();select(0)})])
+}
+function milestone(){
+  paused=true
+  const d=day(game),n=needs(game)
+  const title=!d?(game.lastHard?'The river thaws':'Four warm nights'):d===420?'The river freezes':d===280?'Autumn stores':'The summer run'
+  const detail=!d?(game.lastHard?game.lastHard+' difficult nights. Your neighbors made it through.':'Everyone ate and slept warm.')+
+    ' You supplied '+game.lastHelped+' of four island households. '+(year(game)%2===0?'Expect a colder winter. ':'')+(game.population===4?'With six beds you can invite Anne and Jacques at the hearth.':'The six of you can plant again.'):
+    d===420?'Fishing and logging stop. The oven can still bake. For the next four nights you need '+n.food+' food and '+n.logs+' logs. Share spare supplies with the island over the ice, or fish through it.':
+    d===280?'Bring in the last fish. Island families need help this winter. Save an extra 2 food and 2 logs for each family you want to help.':
+    'Fresh fish have arrived. Plant your last wheat and start baking. A sawmill can supply planks for warmer houses.'
+  sheet(title,'<p>'+detail+'</p>',[button('Continue','',()=>{modal.close();paused=false;render()}),button('Look around','Stay paused',()=>modal.close())])
+}
+function caption(i:number){
+  const p=game.plots[i],s=sites[i],j=busy(game,i)
+  if(!accessible(game,i))return 'Build a bridge to reach this bank'
+  if(j)return j.what+' · '+(j.work+j.walk*2-j.age)+'s'
+  if(i===2&&frozen(game))return 'Cut through the ice for 2 food'
+  if(p.building){
+    if(p.rest)return 'Paused'
+    if(p.building==='field')return p.ripe && !frozen(game)?'Wheat · '+Math.max(0,p.ripe-game.time)+'s to harvest':'New crop in spring'
+    if(p.building==='oven')return '2 grain + 1 log → 6 food'+(nearWheat(game,i)?' · near wheat':'')
+    if(p.building==='dock'||p.building==='yard')return frozen(game)?'Closed for winter':p.building==='dock'?game.catchLeft+' fish left this season':'Automatic · stores up to 18 logs'
+    return plans[p.building].info
+  }
+  if(!i && frozen(game))return 'Island households helped · '+game.helped+'/4'
+  if(!i)return beds(game)+' beds · '+game.population+' neighbors'
+  if(s.terrain==='trees')return p.stock+' logs standing · '+walk(i)+'s walk'
+  if(s.terrain==='fish')return frozen(game)?'Frozen until spring':game.catchLeft+' fish left this season'
+  if(s.terrain==='water')return 'Bridge to cedar and fertile soil'
+  return s.far?'Rich soil · 12 grain':walk(i)+'s from the hearth'
+}
+function select(i:number){
+  selected=i;confirmRemove=false;building=null;record('site '+i)
+  render()
+}
+function execute(o:Order){
+  if(!apply(game,o)){say(issue(game,o)||'Unavailable');render();return false}
+  run.trace.orders.push({...o,time:game.time})
+  if(enabled)sounds?.cue('place')
+  say(o.action==='cancel'?'Order withdrawn':o.action==='invite'?'Welcome, Anne and Jacques':o.action==='share'?game.log[0]:caption(o.at))
+  selected=o.action==='share'?0:-1;building=null;save(true);render();return true
+}
+function action(i:number,a:Action){
+  const p=game.plots[i],o={at:i,action:a},why=issue(game,o)
+  const title=a in plans?plans[a as Plan].name:
+    a==='share'?'Help one family':a==='ice'?'Ice fish':a==='cut'?'Cut once':a==='fish'?'Fish once':a==='pause'?(p.rest?'Resume':'Pause'):
+    a==='cancel'?'Cancel order':a==='saw'?'Saw 4 planks':a==='invite'?'Invite two':confirmRemove?'Confirm removal':'Dismantle'
+  const detail=why || (a==='cut'?Math.min(p.stock,sites[i].far?5:3)+' logs':
+    a==='fish'?Math.min(game.catchLeft,3)+' food':
+    a==='ice'?'2 food · 27s':a==='pause'?'After this trip':a==='remove'?'Recover half':resources(price(a)))
+  const b=button(title,detail,()=>{
+    if(a==='remove'&&!confirmRemove){confirmRemove=true;render();return}
+    if(a in plans && building!==a){building=a as Plan;render();return}
+    execute(o)
+  },!!why && !(a in plans && !building))
+  b.dataset.action=a
+  if(building===a){b.className='primary';b.firstChild!.textContent='Build '+title}
+  return b
+}
+function guide(){
+  const g=game,n=needs(game)
+  if(g.hunger||g.cold)return 'Emergency work · short '+g.hunger+' food, '+g.cold+' logs'
+  if(frozen(g))return n.tonight+' nights left · '+g.helped+'/4 island families helped'
+  if(g.winters && g.population===4 && beds(g)>=6)return 'Invite Anne and Jacques at the hearth'
+  if(g.time<45 && !g.jobs.length&&!g.stock.logs)return 'Cut a grove and fish at the bend'
+  if(!built(g,'dock')&&!built(g,'yard')&&day(g)<140)return 'Spend 5 logs on steady food or wood'
+  if(day(g)<280&&!built(g,'field'))return 'Plant wheat or save logs for a warmer home'
+  if(g.stock.grain && !built(g,'oven'))return 'Build an oven to bake the grain'
+  if(day(g)<280 && !beds(g))return 'Saw planks for a warmer home'
+  if(day(g)>=280 && n.logs>g.stock.logs && beds(g)<g.population)return 'Build warm houses or cut more wood'
+  return n.logs>g.stock.logs||n.food>g.stock.food?'Fill the winter stores':'Save extra food and logs for the island'
+}
+let key=''
+function orders(){
+  const i=selected,p=game.plots[i]
+  const bonus=building==='field'&&sites[i].far?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
+  el('title').textContent=i<0?guide():building?plans[building].info+bonus:
+    (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
+  const actions=i<0&&frozen(game)?[button('Help island',game.helped+'/4 supplied',()=>select(0)),
+    button('Ice fish','2 food',()=>select(2)),button('Places','All sites',directory)]:
+    i<0?[button('Wood',built(game,'yard')?'Yard':'Cut a grove',()=>select(game.plots[1].stock||game.plots[1].building?1:3)),
+    button('Food',built(game,'dock')?'Pier':'Fish the bend',()=>select(2)),
+    button('Build','Choose land',()=>{
+      const spot=sites.findIndex((s,k)=>s.terrain==='land' && !s.far && !game.plots[k].building&&!busy(game,k))
+      if(spot<0)directory();else select(spot)
+    }),
+    button('Places','Map list',directory)]:
+    [...(!accessible(game,i)?[button('See crossing','6 logs',()=>select(9))]:
+      (building?[building]:options(game,i)).map(a=>action(i,a))),
+      button('Back','',()=>building?select(i):select(-1))]
+  const stamp=[i,building,actions.map(a=>a.outerHTML)].join()
+  if(stamp!==key){el('actions').replaceChildren(...actions);key=stamp}
+}
+
+const pins=sites.map((s,i)=>{
+  const pin=button('','',()=>select(i));pin.dataset.site=String(i)
+  el('pins').append(pin);return pin
+})
+function render(){
+  const g=game,n=needs(g),k=season(g)
+  root.setAttribute('data-time',String(g.time))
+  root.setAttribute('data-season',seasons[k])
+  el('date').textContent='Year '+year(g)+'   ·   '+seasons[k]
+  el('stores').innerHTML=Object.entries(g.stock).map(([k,v])=>'<span>'+k+' <b>'+v+'</b></span>').join('')
+  el('aim').textContent=frozen(g)?'Next night in '+fmt(n.until):'Freeze in '+fmt(n.until)
+  el('forecast').innerHTML='Winter &nbsp; · &nbsp; <b class="'+(g.stock.food>=n.food?'ready':'')+'">Food '+g.stock.food+'/'+n.food+'</b> &nbsp; · &nbsp; <b class="'+(g.stock.logs>=n.logs?'ready':'')+'">Logs '+g.stock.logs+'/'+n.logs+'</b> &nbsp; · &nbsp; '+beds(g)+' beds'
+  el('track').firstElementChild!.setAttribute('style','width:'+(day(g)/540*100)+'%')
+  el('play').textContent=paused?'▶ Play':'Ⅱ Pause'
+  el('speed').textContent=speed+'×'
+  el('activity').replaceChildren(...names.slice(0,g.population).map((n,i)=>{
+    const j=g.jobs.find(job=>job.id===i)
+    return button(n,j?j.what+' · '+(j.work+j.walk*2-j.age)+'s':'At the hearth',()=>select(j?.at??0))
+  }))
+  pins.forEach((pin,i)=>{
+    const s=sites[i],b=g.plots[i].building,j=busy(g,i)
+    const choosing=selected>=0 && sites[selected].terrain==='land'
+    const quiet=(!!b || i===0 || (s.terrain==='land' && !choosing)) && !j && selected!==i
+    pin.className=(quiet?'quiet ':'')+(selected===i?'active ':'')+(j?'working ':'')+(!accessible(g,i)?'locked':'')
+    const symbol=j?'•':b?({field:'W',house:'⌂',yard:'♠',dock:'≈',bridge:'=',oven:'♨',mill:'▤'})[b]:
+      ({trees:'♠',land:'+',fish:'≈',water:'=',camp:'⌂'})[s.terrain]
+    pin.textContent=symbol
+    pin.setAttribute('aria-label',s.name+' · '+caption(i))
+    pin.title=pin.ariaLabel||s.name
+  })
+  orders()
+}
+function progress(n:number,stop:boolean){
+  for(let i=0;i<n;i++){
+    const before=game.log[0],jobs=game.jobs.length
+    tick(game)
+    if([0,140,280,420].includes(day(game))){save(true);milestone();break}
+    if(stop && (before!==game.log[0]||jobs!==game.jobs.length || frozen(game)&&day(game)%30===0))break
+  }
+  render()
+}
+el('menu').onclick=menu;el('ledger').onclick=report
+el('mark').onclick=()=>{run.marks.push(game.time);record('mark');save(true);say('Marked for review · '+fmt(game.time))}
+el('play').onclick=()=>{unlock();paused=!paused;record(paused?'pause':'play');render();save(true)}
+el('speed').onclick=()=>{unlock();speed=speed===1?3:speed===3?6:1;paused=false;record('speed '+speed);render()}
+el('next').onclick=()=>{paused=true;progress(150,true);save(true)}
+Array.from(el('zoom').children).forEach((b,i)=>(b as HTMLElement).onclick=()=>{if(i===2)view.home();else view.scale(i===0?1.22:1/1.22);record('camera')})
+view.canvas.addEventListener('pointerup',()=>record('camera'))
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){paused=true;save(true);void audio?.suspend();render()}
+})
+window.addEventListener('pagehide',()=>save(true))
+window.addEventListener('online',()=>save(true))
+if('serviceWorker' in navigator && import.meta.env.PROD){
+  navigator.serviceWorker.register('/seasons/sw.js',{scope:'/seasons/'}).then(()=>navigator.serviceWorker.ready).then(()=>offline=true).catch(()=>{})
+}
+// Small, replayable public surface. Inspection always returns a copy.
+Object.assign(window,{inlandersYear:{
+  observe:()=>structuredClone(game),trace:()=>structuredClone(run),
+  preview:(o:Order)=>issue(game,o),order:execute,
+  advance:(seconds:number)=>{if(!Number.isInteger(seconds)||seconds<0||seconds>540)return;paused=true;progress(seconds,false);save()},
+}})
+render()
+if(restored)save(true)
+if(!restored)sheet('The first winter','<p>Keep four neighbors warm and fed through four winter nights. When the river freezes, the pier and wood yard close.</p><p>Cut a grove. Fish at the bend. Choose which job your village should take over first.</p><p class="fine">Your orders, view and marks are saved here and shared with your laptop when connected.</p>',
+  [button('Make camp','',()=>{unlock();modal.close();paused=false;save(true);render()})])
+else say('Village restored · paused')
+let lastSave=0,lastCue=0
+view.engine.runRenderLoop(()=>{
+  const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now
+  if(!paused&&!modal.open&&!document.hidden){
+    clock+=dt;part+=dt*speed
+    if(part>=1){
+      const n=Math.floor(part);part-=n
+      progress(n,false)
+      if(now-lastSave>5000){save(true);lastSave=now}
+      if(enabled&&game.jobs.length&&now-lastCue>1150){
+        const j=game.jobs.find(j=>j.age>=j.walk && j.age<j.walk+j.work)
+        if(j){sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'?'wood':'soil');lastCue=now}
+      }
+    }
+  }
+  view.render(game,part,clock)
+  pins.forEach((pin,i)=>{
+    const p=view.project(sites[i],pin.classList.contains('quiet')?.48:i===0?1.1:game.plots[i].building||sites[i].terrain==='trees'?1.72:.48)
+    pin.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)'
+  })
+  const news=now<hideAt?message:game.log[0]||''
+  if(el('news').textContent!==news)el('news').textContent=news
+})

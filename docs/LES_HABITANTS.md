@@ -12,7 +12,7 @@ Use a fictional rural settlement along the St. Lawrence as the first reference d
 
 Keep Inlanders for repository/project names, namespaces, assemblies, scripts, internal identifiers and save paths. Public title, menu/HUD branding and runtime window title now use Les Habitants. Keep functional UI labels understandable; a French title does not require translating every control or renaming every existing file. [F34a](REFERENCE_PALETTE_F34A.md) records delivery and the provisional 1670–1680 palette.
 
-F13 seasons remains removed. The setting is not authorization for a seasonal simulation, winter countdown, exposure meter or new survival catastrophe. Keep recoverable shortages and ordinary construction consequences. Combat, colonial conquest mechanics and detailed tax/tenure simulation are outside the proposed game. All buildings remain available; teaching order is not an unlock tree.
+On December 27 Simon restored seasons for the recurring winter experiment. Show the cost of hunger and cold through the work and the village. Keep recoverable shortages and ordinary construction consequences. Combat, colonial conquest mechanics and detailed tax/tenure simulation are outside the proposed game. All buildings remain available; teaching order is not an unlock tree.
 
 ## The experience to test
 

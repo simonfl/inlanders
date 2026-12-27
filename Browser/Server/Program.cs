@@ -17,6 +17,8 @@ app.Use(async (context, next) =>
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
     context.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+    if (context.Request.Path == "/" || context.Request.Path.StartsWithSegments("/seasons"))
+        context.Response.Headers.CacheControl = "no-cache";
     if (context.Request.Path.StartsWithSegments("/api"))
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -42,12 +44,38 @@ app.MapGet("/api/guide", () => new {
     example = new { type = "home", x = 1, z = 6, rotation = 0 },
     commands = new[] { "camp-home: cut-stand / stop-cut (siteId), hearth / frame (existing sites), wood-yard / sawmill / lodge / garden / gathering-house (x,z,rotation), shortcut, camp-welcome (when camp.welcomeProblem is null)", "gather (gathering-home; siteId from bushes.id; current ripe food once, no repeating regrowth)", "gather-cancel (siteId; stop unpicked work, carried food still delivered)", "gathering-house (gathering-home; x,z,rotation; four logs; up to two available neighbors collect regrowth automatically)", "restore-site (willow-home; siteId from buildings.restoration; activate ordinary construction at an existing damaged site)", "pause-restoration (willow-home; siteId; release uncollected materials, keep delivered materials)", "willow-supper (willow-home; when willow.supperProblem is null; consume eight local portions and gather the neighbors)", "story-welcome (river-home; welcome neighbors early when story.welcomeProblem is null)", "shipment-building / shipment-food (river-home; choose the corresponding story.options manifest after settling eight neighbors; no resources required upfront)", "shipment-cancel (return all packed logs/food, choose differently)", "shipment-send (send cargo when story.sendProblem is null; starts departure automatically)", "garden-entrance (Room by the river only; siteId of completed vegetable garden; preview opposite entrance on same ground and actual food-store walk; crop retained, no logs needed)", "shortcut (Room by the river only; authored optional six-log crossing; preview gives route comparison)", "welcome (Room by the river only; bring expected neighbors early when visible readiness allows)", "dock (x,z,rotation; 12 logs; shore with dry entrance and water launch; settlement scenarios only; automatic fishing, shared renewing grounds)", "trade-buy (trade scenarios: agree to pack 12 logs automatically for 16 food; accepts zero available logs; provisions only after full shipment; accepted orders have no deadline)", "trade-decline (keep logs and dismiss offer)", "trade-cancel (cancel an unfinished shipment and return packed logs)", "repair (short crossing only)", "garden (x,z,rotation; 4 logs)", "home (x,z,rotation; 6 logs, two beds; river only)", "field (x,z,rotation; 10 logs, larger harvest; river only)", "grove (x,z,x2,z2)", "next-season (river only; gated by visible readiness, brings next event early)", "cancel (siteId; unfinished plans only)", "pause", "resume (speed:1,3,6)", "advance (seconds:1..30, untilEvent:true|false)", "bookmark (note)", "view (view: camera/selection/panel/viewport)" }
 });
+// Optional, write-only playtest mirror. Client play and saves never depend on it.
+var traces = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "../../artifacts/browser/years"));
+var traceLock = new object();
+app.MapPost("/api/year/{id:guid}", (Guid id, JsonElement trace) =>
+{
+    if (trace.ValueKind!=JsonValueKind.Object || !trace.TryGetProperty("id",out var session) ||
+        session.ValueKind!=JsonValueKind.String || session.GetString()!=id.ToString("D") ||
+        !trace.TryGetProperty("revision",out var rev) || rev.ValueKind!=JsonValueKind.Number ||
+        !rev.TryGetInt64(out var revision) || revision<1 || !trace.TryGetProperty("trace",out _))
+        return Results.BadRequest();
+    lock(traceLock)
+    {
+        Directory.CreateDirectory(traces);
+        var file=Path.Combine(traces,id.ToString("N")+".json");
+        if(File.Exists(file))
+        {
+            using var old=JsonDocument.Parse(File.ReadAllText(file));
+            if(old.RootElement.GetProperty("revision").GetInt64()>=revision)return Results.NoContent();
+        }
+        File.WriteAllText(file+".tmp",trace.GetRawText());
+        File.Move(file+".tmp",file,true);
+    }
+    return Results.NoContent();
+});
 var client = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "../client/dist"));
 if (Directory.Exists(client))
 {
     var files = new PhysicalFileProvider(client);
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
+    var types=new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+    types.Mappings[".webmanifest"]="application/manifest+json";
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = files, ContentTypeProvider = types });
 }
 app.Run();
 

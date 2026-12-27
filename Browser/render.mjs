@@ -31,6 +31,9 @@ try{
   session=(await call('Target.attachToTarget',{targetId:target.targetId,flatten:true},null)).sessionId;
   await call('Page.enable');await call('Runtime.enable');
   await call('Emulation.setDeviceMetricsOverride',{width:Number(arg('--width','402')),height:Number(arg('--height','740')),deviceScaleFactor:1,mobile:true});
+  if(url.pathname==='/seasons/'){
+    await (await import('./season-render.mjs')).check({url,call,value,folder,sleep})
+  }else{
   await call('Page.navigate',{url:url.href});
   for(let i=0;i<100;i++){if(await value('document.querySelector("#loading")?.hidden===true'))break;await sleep(100);}
   const buildText=await value('document.querySelector("#build")?.textContent');
@@ -55,6 +58,7 @@ try{
   }
   await capture('final');
   console.log(JSON.stringify({gameId,folder,viewport:await value('({width:innerWidth,height:innerHeight,mapHeight:document.querySelector("#world").clientHeight})')}));
+  }
 }finally{
   if(gameId&&!url.searchParams.has('watch')&&!url.searchParams.has('replay'))await fetch(`${url.origin}/api/sessions/${gameId}/command`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"pause"}'}).catch(()=>{});
   if(socket?.readyState===1){await call('Browser.close',{},null).catch(()=>{});socket.close();}else browser.kill();

@@ -1,0 +1,321 @@
+import { Engine } from '@babylonjs/core/Engines/engine'
+import { Scene } from '@babylonjs/core/scene'
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
+import { Camera } from '@babylonjs/core/Cameras/camera'
+import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import {sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+
+const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
+const rand=(i:number)=>Math.abs(Math.sin(i*478.13+16.7)*1943.88)%1
+const leaf=['#82ab63','#739342','#d07936','#96b3af']
+const grass=['#aabe78','#b3b866','#c9a45f','#ecf2f4']
+const spruce=['#326753','#2b5e4e','#3e6551','#437073']
+const clay='#ae4e33', timber='#734830', straw='#edc37a'
+export class Bend {
+  engine:Engine
+  scene:Scene
+  camera:ArcRotateCamera
+  mats=new Map<string,StandardMaterial>()
+  ground?:TransformNode
+  plots:TransformNode[]=[]
+  keys:string[]=[]
+  actors:TransformNode[]=[]
+  smoke:Mesh[]=[]
+  colors=-1
+  island?:TransformNode
+  lanterns=-1
+  zoom=1
+  constructor(public canvas:HTMLCanvasElement){
+    this.engine=new Engine(canvas,true,{stencil:true},true)
+    this.engine.setHardwareScalingLevel(1/Math.min(window.devicePixelRatio||1,1.75))
+    this.scene=new Scene(this.engine)
+    this.scene.clearColor=Color4.FromHexString('#79a6a9ff')
+    this.camera=new ArcRotateCamera('overlook',-Math.PI*.48,.76,48,new Vector3(-.7,0,0),this.scene)
+    this.camera.mode=Camera.ORTHOGRAPHIC_CAMERA
+    const sky=new HemisphericLight('day',new Vector3(0,1,0),this.scene)
+    sky.intensity=.74;sky.groundColor=Color3.FromHexString('#c8997a')
+    const sun=new DirectionalLight('sun',new Vector3(-.6,-1,.65),this.scene)
+    sun.intensity=.64
+    new ResizeObserver(()=>this.resize()).observe(canvas)
+    this.resize()
+    this.inputs()
+    for(let i=0;i<6;i++)this.actors.push(this.person(i))
+    for(let i=0;i<7;i++)this.smoke.push(this.ball(this.actors[0],0,0,0,.27,.26,.24,'#fff8da'))
+    for(const m of this.smoke)m.parent=null
+  }
+  resize(){
+    this.engine.resize()
+    const a=this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight)
+    const w=Math.max(12.65,6.45*a)/this.zoom
+    this.camera.orthoLeft=-w;this.camera.orthoRight=w
+    this.camera.orthoTop=w/a;this.camera.orthoBottom=-w/a
+  }
+  scale(f:number){this.zoom=Math.min(2.75,Math.max(.85,this.zoom*f));this.resize()}
+  home(){this.zoom=1;this.camera.target.set(-.7,0,0);this.resize()}
+  inputs(){
+    const c=this.canvas, pts=new Map<number,Point>()
+    let pinch=0
+    c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,z:e.clientY})}
+    c.onpointermove=e=>{
+      const prev=pts.get(e.pointerId)
+      if(!prev)return
+      const cur={x:e.clientX,z:e.clientY};pts.set(e.pointerId,cur)
+      if(pts.size===2){
+        const [a,b]=[...pts.values()],d=distance(a,b)
+        if(pinch>0)this.scale(d/pinch)
+        pinch=d
+      }else{
+        const factor=2*this.camera.orthoRight!/c.clientWidth,t=this.camera.target
+        t.x=Math.min(9,Math.max(-11,t.x-(cur.x-prev.x)*factor))
+        t.z=Math.min(6,Math.max(-6,t.z+(cur.z-prev.z)*factor/.72))
+      }
+    }
+    c.onpointerup=c.onpointercancel=e=>{pts.delete(e.pointerId);pinch=0}
+    c.onwheel=e=>{e.preventDefault();this.scale(e.deltaY>0?.91:1.1)}
+  }
+  project(p:Point,height=.25){
+    return Vector3.Project(new Vector3(p.x,height,p.z),Matrix.Identity(),this.scene.getTransformMatrix(),
+      this.camera.viewport.toGlobal(this.canvas.clientWidth,this.canvas.clientHeight))
+  }
+  paint(m:Mesh,parent:TransformNode,x:number,y:number,z:number,c:string){
+    let mat=this.mats.get(c)
+    if(!mat){
+      mat=new StandardMaterial(c,this.scene);mat.diffuseColor=Color3.FromHexString(c)
+      mat.specularColor.set(0,0,0)
+      if(c==='#ffc455'||c==='#ff8936')mat.emissiveColor.set(.63,.24,.02)
+      this.mats.set(c,mat)
+    }
+    m.material=mat;m.parent=parent;m.position.set(x,y,z);m.isPickable=false
+    return m
+  }
+  box(r:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,c:string){
+    return this.paint(MeshBuilder.CreateBox('beam',{width:w,height:h,depth:d},this.scene),r,x,y,z,c)
+  }
+  cone(r:TransformNode,x:number,y:number,z:number,w:number,h:number,c:string,top=0){
+    return this.paint(MeshBuilder.CreateCylinder('wood',{diameterBottom:w,diameterTop:top,height:h,tessellation:8},this.scene),r,x,y,z,c)
+  }
+  ball(r:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,c:string){
+    return this.paint(MeshBuilder.CreateSphere('crown',{diameterX:w,diameterY:h,diameterZ:d,segments:2},this.scene),r,x,y,z,c)
+  }
+  merge(r:TransformNode){
+    const children=r.getChildMeshes() as Mesh[]
+    if(children.length<2)return
+    const mesh=Mesh.MergeMeshes(children,true,true,undefined,false,true)
+    if(mesh){mesh.parent=r;mesh.isPickable=false}
+  }
+  tree(r:TransformNode,x:number,z:number,s:number,n:number){
+    const k=this.colors
+    this.ball(r,x-.24*s,.025,z+.25*s,1.53*s,.04,1.25*s,k===3?'#b5c8d3':'#717e48')
+    this.cone(r,x,.51*s,z,.22*s,1.08*s,timber,.12*s)
+    if(n%3){
+      this.cone(r,x,1.26*s,z,1.39*s,1.81*s,spruce[k])
+      this.cone(r,x,1.86*s,z,1.07*s,1.62*s,k===3?'#dcebee':'#46775b')
+    }else{
+      this.ball(r,x,1.41*s,z,1.55*s,1.86*s,1.5*s,leaf[k])
+      this.ball(r,x+.36*s,1.89*s,z-.08*s,1.17*s,1.22*s,1.13*s,['#a3c763','#9aad45','#eeaa39','#e1eff0'][k])
+    }
+  }
+  terrain(k:number){
+    this.ground?.dispose()
+    this.colors=k;this.keys=[]
+    const r=this.ground=new TransformNode('St Lawrence',this.scene)
+    this.box(r,0,-.29,0,90,.26,90,k===3?'#9ac6d7':'#388d99')
+    // Separate, meandering banks with continuous shoreline strips.
+    for(const side of [-1,1]){
+      const v=new VertexData(),pos:number[]=[],idx:number[]=[],cols:number[]=[]
+      for(let i=0;i<=100;i++){
+        const z=i*.5-25,coast=river(z)+side*(1.46+.11*Math.sin(z*1.7))
+        const vertices=[[0,-.22,'#a68b64'],[.23,-.02,k===3?'#d9e6e9':'#edd494'],[.56,0,grass[k]],[6,0,grass[k]],[25,0,grass[k]]] as const
+        for(const [off,y,c] of vertices){
+          pos.push(coast+off*side,y,z)
+          const color=Color3.FromHexString(c).scale(.96+.04*Math.cos(i*.38))
+          cols.push(color.r,color.g,color.b,1)
+        }
+        if(i)for(let j=0;j<4;j++){
+          const t=(i-1)*5+j
+          idx.push(t,t+1,t+5,t+1,t+6,t+5)
+        }
+      }
+      v.positions=pos;v.indices=idx;v.colors=cols;v.normals=pos.map((_,i)=>i%3===1?1:0)
+      const m=new Mesh('bank',this.scene);v.applyToMesh(m)
+      const mat=new StandardMaterial('turf',this.scene);mat.specularColor.set(0,0,0);mat.diffuseColor.set(.92,.92,.92);mat.backFaceCulling=false
+      m.material=mat;m.parent=r;m.isPickable=false;m.onDisposeObservable.add(()=>mat.dispose())
+    }
+    const edge=new TransformNode('edge',this.scene);edge.parent=r
+    for(let i=0;i<184;i++){
+      const x=rand(i)*36-18,z=rand(300+i)*24-12
+      if(Math.abs(x-river(z))<2.1 || (x>-11.65 && x<10.4 && Math.abs(z)<6.75))continue
+      this.tree(edge,x,z,.6+rand(700+i)*.86,i)
+    }
+    for(let i=0;i<76;i++){
+      const z=rand(920+i)*24-12,x=river(z)
+      this.box(edge,x+rand(i)*2.2-1.1,-.14,z,.06,.016,.27+rand(i)*.68,k===3?'#c3dfe6':'#7ac4c3').rotation.y=.4*Math.cos(z*.56)
+      const b=x+(i%2?-1:1)*1.6
+      if(Math.abs(z)>1)this.ball(edge,b,0,z,.25+rand(i)*.35,.28,.34,'#989485')
+    }
+    for(let i=0;i<75;i++){
+      const x=rand(i*2)*14-11,z=rand(20+i)*13-6.5
+      if(Math.abs(x-river(z))<2.1 || sites.some(t=>distance(t,{x,z})<1.6))continue
+      this.cone(edge,x,.12,z,.18,.24,k===3?'#c8d8dc':'#7a873d')
+      if(k!==3)this.ball(edge,x+.13,.14,z,.13,.12,.14,'#ffdc83')
+    }
+    this.merge(edge)
+  }
+
+  house(r:TransformNode,x:number,z:number,s:number,roof:string){
+    this.box(r,x,.52*s,z,2.12*s,1.04*s,1.48*s,'#efd6aa')
+    this.box(r,x,.12*s,z,2.22*s,.21*s,1.58*s,'#97856f')
+    for(const side of [-1,1]){
+      this.box(r,x,1.31*s,z+side*.44*s,2.47*s,.13*s,1.24*s,this.colors===3?'#ecf1ed':roof).rotation.x=side*.75
+      this.box(r,x+side*.67*s,.62*s,z-.76*s,.39*s,.43*s,.08*s,'#ffc455')
+      this.box(r,x+side*.67*s,.62*s,z-.81*s,.04*s,.45*s,.05*s,timber)
+      this.box(r,x+side*1.02*s,.62*s,z-.75*s,.11*s,1.1*s,.09*s,timber)
+    }
+    this.box(r,x,.44*s,z-.78*s,.48*s,.83*s,.1*s,'#4d6258')
+    this.box(r,x+.68*s,1.57*s,z+.24*s,.34*s,1.14*s,.37*s,'#ac8463')
+    this.box(r,x+.68*s,2.12*s,z+.24*s,.43*s,.13*s,.46*s,timber)
+    for(let i=0;i<5;i++)this.box(r,x,(1.05+.13*i)*s,z,2.1*s,.14*s,(1.4-i*.27)*s,'#c29765')
+  }
+  plot(g:Game,i:number){
+    const p=g.plots[i],site=sites[i],j=busy(g,i),b=p.building
+    const stage=j?.plan?Math.floor(j.age*3/(j.work+2*j.walk)):-1
+    const ripe=p.ripe && p.ripe<=g.time
+    const key=[p.stock,stage,b,ripe,i===0?beds(g)-g.population:0,i===0?g.cold:0].join('.')
+    if(key===this.keys[i])return
+    this.keys[i]=key;this.plots[i]?.dispose()
+    const r=this.plots[i]=new TransformNode(site.name,this.scene)
+    if(i && i!==9 && b!=='bridge'){
+      const length=distance(site,sites[0])
+      if((b||stage>=0)&& !site.far)this.box(r,(sites[0].x-site.x)/2,.015,-site.z/2,.37,.02,length,this.colors===3?'#bdced6':'#ceb17b').rotation.y=Math.atan2(sites[0].x-site.x,-site.z)
+      if(site.terrain==='land')this.ball(r,0,.026,0,3.02,.06,2.66,b?'#ab945f':this.colors===3?'#d8e5eb':'#c1b476')
+    }
+    if(i===0){
+      if(beds(g)<g.population)for(const side of (g.population-beds(g)<=2?[-1]:[-1,1])){
+        const x=side*1.04
+        this.box(r,x,.48,.57,1.14,.91,1,'#cda572')
+        for(const q of [-1,1])this.box(r,x+q*.39,.66,.57,.075,1.55,1.66,'#f6e1b1').rotation.z=q*.55
+        this.box(r,x,.5,-.04,.42,.95,.15,timber)
+      }
+      for(let u=0;u<9;u++)this.ball(r,.45*Math.cos(u*.7),.11,-.52+.45*Math.sin(u*.7),.31,.27,.3,'#8c8072')
+      if(!g.cold)this.cone(r,0,.39,-.52,.63,.8,'#ff8936',.05)
+      if(beds(g)>=g.population)this.box(r,0,.36,.68,1.85,.19,.9,'#9c643b')
+    }else if(stage>=0){
+      for(const x of [-1,1])for(const z of [-.74,.74])this.box(r,x,.24+stage*.2,z,.13,.48+stage*.4,.13,timber)
+      for(let v=0;v<=stage;v++)this.box(r,0,.13+.17*v,0,2,.16,.23,straw)
+    }else if(b==='bridge'){
+      for(let n=-8;n<=8;n++)this.box(r,n*.25,.14,0,.24,.17,1.18,n%2?'#97653b':'#b77f52')
+      for(const z of [-.55,.55]){
+        this.box(r,0,.64,z,4.3,.09,.09,timber)
+        for(const x of [-2,-1,0,1,2])this.box(r,x,.25,z,.11,1,.12,timber)
+      }
+    }else if(b==='house')this.house(r,0,0,1,clay)
+    else if(b==='field'){
+      this.box(r,0,.09,0,2.84,.13,2.28,'#876040')
+      for(let n=0;n<8;n++){
+        const h=p.ripe && !frozen(g)?ripe?.62:.3:.09
+        this.box(r,-1.17+n*.33,h/2+.15,0,.22,h,2.08,frozen(g)?'#dee7e6':ripe?'#efb237':'#849434')
+      }
+    }else if(b==='oven'){
+      this.ball(r,0,.47,0,2.05,1.86,1.88,'#c46b43')
+      this.box(r,0,.46,-.89,.71,.58,.18,timber)
+      this.box(r,0,.39,-1,.49,.31,.1,'#ff8936')
+      this.box(r,.36,1.24,.13,.34,1.26,.36,'#94513a')
+    }else if(b==='mill'||b==='yard'){
+      for(const x of [-1,1])for(const z of [-.63,.63])this.box(r,x,.69,z,.13,1.38,.13,timber)
+      this.box(r,0,1.44,0,2.48,.18,1.81,b==='mill'?clay:'#3d6864').rotation.x=-.14
+      for(let n=0;n<5;n++)this.cone(r,-.36,.2+Math.floor(n/3)*.29,n%3*.29-.52,.32,1.34,'#996239',.32).rotation.z=Math.PI/2
+      if(b==='mill')this.cone(r,.57,.68,-.58,.92,.12,'#bec4be',.92).rotation.x=Math.PI/2
+      if(b==='yard')this.tree(r,-1.05,.92,.92,2)
+    }else if(site.terrain==='trees'){
+      for(let n=0;n<5;n++){
+        const x=Math.sin(n*1.35),z=Math.cos(n*1.35)*.91
+        if(n<Math.ceil(p.stock/(site.far?3:1.3)))this.tree(r,x,z,.77+n*.074,n+i)
+        else this.cone(r,x,.17,z,.36,.34,timber,.34)
+      }
+    }else if(site.terrain==='fish'){
+      if(frozen(g))this.ball(r,.98,-.12,0,1.05,.14,1.05,'#2b5d6d')
+      else this.cone(r,.98,.03,0,.65,2.05,'#835134',.52).rotation.x=Math.PI/2
+      if(!frozen(g))this.box(r,.98,.33,0,.45,.1,1.67,straw)
+      if(b==='dock'){
+        this.box(r,0,.23,0,2.4,.27,1.38,timber)
+        this.house(r,-.65,.22,.63,'#295958')
+      }
+    }
+    this.merge(r);r.position.set(site.x,0,site.z)
+  }
+  person(i:number){
+    const root=new TransformNode('neighbor',this.scene)
+    const coat=['#bb4831','#355477','#a04e29','#415744','#653f69','#c19337'][i]
+    this.cone(root,0,.52,0,.44,.48,coat,.34)
+    this.ball(root,0,.91,0,.34,.39,.34,'#dcaa7a')
+    this.cone(root,0,1.11,0,.43,.21,i%2?'#733a2c':'#fff2d7',.24)
+    for(const q of [-1,1]){
+      this.box(root,.1*q,.17,0,.145,.34,.16,'#432f2c')
+      this.box(root,.23*q,.58,0,.125,.41,.13,coat)
+    }
+    this.box(root,0,.51,.31,.55,.24,.23,'#d39249')
+    return root
+  }
+  render(g:Game,fraction:number,clock:number){
+    if(season(g)!==this.colors)this.terrain(season(g))
+    if(this.lanterns!==g.helped){
+      this.lanterns=g.helped
+      this.island?.dispose()
+      const shore=this.island=new TransformNode('island lanterns',this.scene)
+      for(let n=0;n<4;n++){
+        const x=6.6+n*1.16,z=-.92-Math.sin(n)*.35
+        this.box(shore,x,.48,z,.09,.92,.09,timber)
+        this.box(shore,x,1,z,.37,.46,.37,n<g.helped?'#ffc455':'#554437')
+        this.cone(shore,x,1.32,z,.64,.33,n<g.helped?clay:timber)
+        if(n<g.helped)this.ball(shore,x,.05,z,.99,.06,.96,'#ffc455')
+      }
+      this.merge(shore)
+    }
+    sites.forEach((_,i)=>this.plot(g,i))
+    this.actors.forEach((r,i)=>{
+      r.setEnabled(i<g.population)
+      const j=g.jobs.find(t=>t.id===i)
+      const origin={x:sites[0].x+(i%3-1)*.65,z:-(1.5+Math.floor(i/3)*.57)}
+      let x=origin.x,z=origin.z,step=0,chop=0,loaded=false
+      if(j){
+        const age=j.age+fraction,back=age>=j.walk+j.work
+        const pct=back?1-(age-j.walk-j.work)/j.walk:Math.min(1,age/j.walk)
+        const route=path(j.at);route[0]=origin
+        let d=route.slice(1).reduce((s,p,k)=>s+distance(p,route[k]),0)*pct
+        const working=pct===1
+        if(working)chop=Math.sin(age*6)
+        else step=Math.sin(d*6)
+        for(let n=1;n<route.length;n++){
+          const a=route[n-1],b=route[n],l=distance(a,b)
+          if(d<=l+.001){
+            const t=d/Math.max(.01,l)
+            x=a.x+t*(b.x-a.x);z=a.z+t*(b.z-a.z)
+            r.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)+(back?Math.PI:0);break
+          }
+          d-=l
+        }
+        loaded=back&&!j.plan
+      }else r.rotation.y=Math.atan2(sites[0].x-x,-z)
+      r.position.set(x,.06+Math.abs(step)*.055,z)
+      const parts=r.getChildMeshes()
+      parts[3].rotation.x=step*.61;parts[5].rotation.x=-step*.61
+      parts[4].rotation.x=loaded?-.93:-step*.54
+      parts[6].rotation.x=loaded?-.93:chop*.98+step*.54
+      parts[7].setEnabled(loaded)
+    })
+    this.smoke.forEach((m,i)=>{
+      const p=(clock*.24+i/7)%1
+      m.setEnabled(!g.cold)
+      m.position.set(-2+p*p,.73+p*2.54,-.52);m.visibility=.58*(1-p);m.scaling.setAll(.67+p)
+    })
+    this.scene.render()
+  }
+}

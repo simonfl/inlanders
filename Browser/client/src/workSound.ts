@@ -53,8 +53,8 @@ export class VillageSound {
       }));
     }catch{/* Optional art pass. Synthesized foley stays available offline. */}
   }
-  cue(kind:'place'|'welcome'){
-    const buffer=kind==='welcome'?this.welcome:this.buffer('place');
+  cue(kind:WorkSound|'welcome'){
+    const buffer=kind==='welcome'?this.welcome:this.buffer(kind);
     if(!buffer)return false;
     const source=this.context.createBufferSource(),gain=this.context.createGain();
     source.buffer=buffer;gain.gain.value=.36;

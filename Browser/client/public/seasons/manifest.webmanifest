@@ -1,0 +1,16 @@
+{
+  "name": "Les Habitants · The first winter",
+  "short_name": "Les Habitants",
+  "start_url": "/seasons/",
+  "scope": "/seasons/",
+  "display": "standalone",
+  "background_color": "#204638",
+  "theme_color": "#204638",
+  "icons": [
+    {
+      "src": "house.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

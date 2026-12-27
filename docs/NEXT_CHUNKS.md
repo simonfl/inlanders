@@ -1,3 +1,12 @@
+# Active experiment — The first winter
+
+Simon chose the seasonal settlement on December 27. This supersedes the river rescue proposal and restores seasons. Keep descendants in the story only.
+
+Can I feel the value of what I built when the river freezes, then want to spend spring changing my village? The risk is an opening script followed by waiting, as in the camp. Compare one recurring year with the existing camp. Manual work on a river bend leads to a choice of recurring food or logs, a crossing to richer land, grain baked into meals, and planks turned into warmer houses. Cold and hunger should produce visible recovery work. Never lock out the hands needed to recover.
+
+Budget one focused prototype and a fresh independent runtime evaluation. Try rushing every resource, skipping housing, running out of food, and continuing into a second spring. Reject if the same initial orders solve all seasons without attention or if recovery is opaque. Look for a voluntary change of plan and an inhabited payoff. Use an offline-capable local TypeScript simulation, the same commands in Node, and a browser scene where workers, crops, the freeze and warm houses read at phone scale. Retain the server camp as a comparison. Historical proposals below are inactive.
+
+---
 # Direction review — can helping someone change the next decision?
 
 **Hold for the direction decision.** The only proposed challenger is *The other bank*. The comparison is *A roof before nightfall*, commit `44d0e17`, browser `6EB82C7CE09D`. It remains available. No new playable outcome has been counted.

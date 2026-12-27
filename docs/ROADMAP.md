@@ -1,5 +1,8 @@
 # Les Habitants — roadmap
 
+**Current direction, December 27 — The Living Seigneury.** Simon chose a recurring seasonal village on a bend of the St. Lawrence. The [first winter](NEXT_CHUNKS.md) tests manual work, earned production, real travel, bread, warm housing and recovery under snow. Keep the C# camp as a comparison. Test client-only TypeScript, Babylon and offline resumption on the existing private URL. More years should be worth playing before we expand buildings, households or the campaign. Earlier exclusions of seasons and production tiers are superseded. Inheritance remains excluded.
+
+## Background to the decision
 **December 27, 2026 — Camp → Village under review.** Keep the change from canvas to an inhabited home. Drop the opening that lets the player queue most of the village before the first harvest. Independent play of *A roof before nightfall* bypassed both organized workplaces and the shortcut. [Findings and next proposal](NEXT_CHUNKS.md) cover a crossing where helping a household changes what the player can do next. Hold new production chains, a wholesale migration and any new outcome count pending the direction decision. The existing game stays playable.
 
 Previous delivery, November 29, 2026. **267 — A living from the land**, browser build `586DD3B5804E`: finite food gathering, optional organized collection, homes for newcomers and an upriver shipment. Delivered after the owner's authorization of the [earned-automation audit](EARNED_AUTOMATION_AUDIT_266.md). [267 evidence and five-role review](GATHERING_HOME_267.md). Older situations remain available. Internal revisions count as one complete deliverable, not separate owner handoffs. The new convenience is usable; whether earning it is satisfying remains unaccepted.
@@ -10,7 +13,7 @@ Previous delivery, November 29, 2026. **267 — A living from the land**, browse
 
 Aim for a complete story without enforced waiting: help people establish or recover a place, and leave a visible, inhabited result. Contribution can mean supplies sent upriver or sharing the restored holding with its residents. Real human duration is unmeasured; efficient accelerated routes can be short. Good preparation should pay off. Continued tending remains available after success.
 
-New France is expressed through the inhabited farmstead, river frontage, cultivated ground, retained woodland, practical timber buildings and daily work. Descendants are narrative only. Seasons and inheritance remain excluded.
+New France is expressed through the inhabited farmstead, river frontage, cultivated ground, retained woodland, practical timber buildings and daily work. Descendants are narrative only. Winter now tests the village. Inheritance remains excluded.
 
 ## Ordered path
 
@@ -34,7 +37,7 @@ If connected later work feels imposed, pivot to an anthology of shorter restorat
 
 **A village worth observing.** Preserve a substantial phone viewport as commitments accumulate. Compact persistent purpose/progress; detailed explanations on inspection. Compose homes, fields, woodlot and working routes as one inhabited place. Show clearing, delivered materials, construction, occupation and actual journeys. A small auditioned work/river sound layer belongs with the slice. No separate decoration backlog or large soundtrack project.
 
-**Scope.** Logs, food, homes, grove, gardens/fields, fishing and access remain the small core. The bounded267 addition is basic finite food gathering plus an organized gathering place, not a broader technology tree. Keep the praised grove renewal available; do not impose manual per-tree cutting to make an unlock look valuable. Native storage, processing chains, comfort, civic needs and Creative are references, not a porting checklist. No new needs or production tier is selected.
+**Previous scope through 267.** Logs, food, homes, grove, gardens/fields, fishing and access remain the small core. The bounded267 addition is basic finite food gathering plus an organized gathering place, not a broader technology tree. Keep the praised grove renewal available; do not impose manual per-tree cutting to make an unlock look valuable. Native storage, processing chains, comfort, civic needs and Creative are references, not a porting checklist. No new needs or production tier is selected.
 
 **Delivery.** Keep the browser client and shared C# simulation on Windows, private phone access, ordinary player/agent commands and recorded sessions. Rewrite or move hosting only when a measured bottleneck warrants it. Saves remain disposable across formats; current saves must work.
 
