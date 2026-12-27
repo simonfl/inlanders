@@ -61,6 +61,27 @@ for(const route of ['pier','bread','housing']){
   if(route==='housing')assert.equal(g.lastHard,0)
   assert.deepEqual(replay(trace,1080),g)
 }
+// Island support cannot be solved every year with four instant taps.
+// Later appeals compete with housing and baking for their actual inputs.
+for(const [winter,resource,cost] of [[1,'planks',2],[2,'grain',3]]){
+  const g=fresh()
+  g.time=winter*540+420
+  g.stock={food:32,logs:24,grain:0,planks:0}
+  assert(!order(g,0,'share'))
+  g.stock[resource]=4*cost
+  for(let i=0;i<4;i++){
+    assert(order(g,0,'share'))
+    assert(!order(g,0,'share'))
+    assert.equal(g.helped,i)
+    advance(g,19)
+    assert.equal(g.helped,i+1)
+    assert.equal(g.stock[resource],cost*(3-i))
+  }
+  assert(!order(g,0,'share'))
+}
+const late=fresh()
+late.time=521;late.stock.logs=20
+assert(!order(late,0,'share'))
 // Deterministic exploratory agent uses the player's legal orders only.
 for(let seed=1;seed<=10;seed++){
   let n=seed

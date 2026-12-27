@@ -288,7 +288,8 @@ export class Bend {
       if(j){
         const age=j.age+fraction,back=age>=j.walk+j.work
         const pct=back?1-(age-j.walk-j.work)/j.walk:Math.min(1,age/j.walk)
-        const route=path(j.at);route[0]=origin
+        const route=j.at===0?[origin,{x:6.6+g.helped*1.16,z:-.92-Math.sin(g.helped)*.35}]:path(j.at)
+        route[0]=origin
         let d=route.slice(1).reduce((s,p,k)=>s+distance(p,route[k]),0)*pct
         const working=pct===1
         if(working)chop=Math.sin(age*6)
@@ -302,7 +303,7 @@ export class Bend {
           }
           d-=l
         }
-        loaded=back&&!j.plan
+        loaded=j.at===0?!back:back&&!j.plan
       }else r.rotation.y=Math.atan2(sites[0].x-x,-z)
       r.position.set(x,.06+Math.abs(step)*.055,z)
       const parts=r.getChildMeshes()

@@ -82,8 +82,15 @@ export function options(g:Game,i:number):Action[]{
   return sites[i].far?['field','house']:['house','mill','field','oven']
 }
 export const nearWheat=(g:Game,i:number)=>g.plots.some((p,k)=>p.building==='field' && distance(sites[i],sites[k])<5.1)
-export function price(action:Action):Goods{
-  if(action==='share')return {food:2,logs:2}
+export function request(g:Game):{reason:string,cost:Goods}{
+  switch(year(g)%3){
+    case 2:return {reason:'Repair storm-damaged roofs',cost:{planks:2,logs:1}}
+    case 0:return {reason:'Save seed for spring',cost:{grain:3,food:1}}
+    default:return {reason:'Keep the island warm',cost:{food:2,logs:2}}
+  }
+}
+export function price(action:Action,g:Game):Goods{
+  if(action==='share')return request(g).cost
   if(action==='saw')return {logs:2}
   if(action==='invite')return {food:8}
   if(action==='house')return {planks:4}
@@ -96,6 +103,8 @@ export function issue(g:Game,o:Order):string|null{
   if(a==='remove')return null
   if(a==='share'){
     if(g.helped>=4)return 'All four households supplied'
+    if(busy(g,0))return 'Crossing the ice'
+    if(day(g)>520)return 'Too late to cross safely'
     if(g.cold || g.hunger)return 'Feed and warm your village first'
   }
   if(a==='invite'){
@@ -111,9 +120,9 @@ export function issue(g:Game,o:Order):string|null{
   if(a==='house' && !built(g,'mill') && g.stock.planks<4)return 'Build a sawmill first'
   if((a==='mill'||a==='oven') && (built(g,a)||g.jobs.some(j=>j.plan===a)))return 'Already in the village'
   if(a==='ice' && 540-day(g)<2*walk(2)+17)return 'Thaw approaching'
-  if(a!=='invite' && a!=='share' && available(g)===0)return 'Everyone is working'
+  if(a!=='invite' && available(g)===0)return 'Everyone is working'
   if(a==='house' && g.stock.planks<4)return 'Order planks at the sawmill'
-  for(const [k,n] of Object.entries(price(a)))if(g.stock[k as Resource]<n)return 'Need '+(n-g.stock[k as Resource])+' more '+k
+  for(const [k,n] of Object.entries(price(a,g)))if(g.stock[k as Resource]<n)return 'Need '+(n-g.stock[k as Resource])+' more '+k
   return null
 }
 function change(g:Game,goods:Goods,sign=1){
@@ -124,20 +133,20 @@ function start(g:Game,at:number,kind:Job['kind'],what:string,work:number,cost:Go
   const id=names.findIndex((_,i)=>i<g.population&&!g.jobs.some(j=>j.id===i))
   if(id<0)throw Error('No free worker')
   change(g,cost,-1)
-  g.jobs.push({id,at,kind,what,plan,work,walk:walk(at),age:0,cost,gain})
+  g.jobs.push({id,at,kind,what,plan,work,walk:at===0?8:walk(at),age:0,cost,gain})
 }
 export function apply(g:Game,o:Order):boolean{
   const {action:a,at:i}=o,p=g.plots[i]
   if(issue(g,o))return false
   if(a==='share'){
-    change(g,price(a),-1);g.helped++
-    note(g,'A lantern lit across the ice · '+g.helped+'/4 households supplied')
+    start(g,0,'manual','Crossing the ice',3,price(a,g),{})
+    note(g,'Taking supplies across the ice')
   }else if(a==='ice')start(g,i,'manual','Ice fishing',17,{},{food:2})
   else if(a==='cancel'){
     const j=busy(g,i)!
     change(g,j.cost)
     if(j.what==='Cutting')p.stock+=j.gain.logs!
-    if(j.what==='Fishing' && Math.floor((g.time-j.age)%540/140)===season(g))g.catchLeft+=j.gain.food!
+    if(j.what==='Fishing' && !frozen(g) && Math.floor((g.time-j.age)%540/140)===season(g))g.catchLeft+=j.gain.food!
     g.jobs.splice(g.jobs.indexOf(j),1)
   }else if(a==='pause')p.rest=!p.rest
   else if(a==='remove'){
@@ -147,7 +156,7 @@ export function apply(g:Game,o:Order):boolean{
     delete p.building;p.ripe=0;p.rest=false
     if(sites[i].terrain==='trees' && !p.stock)p.next=g.time+140
   }else if(a==='invite'){
-    change(g,price(a),-1);g.population=6
+    change(g,price(a,g),-1);g.population=6
     note(g,'Anne and Jacques join the village. Six at supper.')
   }else if(a==='saw')start(g,i,'manual','Sawing',17,{logs:2},{planks:4})
   else if(a==='cut'){
@@ -158,12 +167,17 @@ export function apply(g:Game,o:Order):boolean{
     const food=Math.min(3,g.catchLeft)
     g.catchLeft-=food;start(g,i,'manual','Fishing',11,{}, {food})
   }
-  else start(g,i,'build','Building '+plans[a].name.toLowerCase(),12+plans[a].cost,price(a),{},a)
+  else start(g,i,'build','Building '+plans[a].name.toLowerCase(),12+plans[a].cost,price(a,g),{},a)
   return true
 }
 
 function finish(g:Game,j:Job){
   const p=g.plots[j.at]
+  if(j.at===0){
+    g.helped++
+    note(g,'A lantern lit across the ice · '+g.helped+'/4 households supplied')
+    return
+  }
   change(g,j.gain)
   if(j.plan){
     p.building=j.plan;p.next=g.time
@@ -182,6 +196,7 @@ function finish(g:Game,j:Job){
 function settle(g:Game){
   const eat=Math.min(g.hunger,g.stock.food),burn=Math.min(g.cold,g.stock.logs)
   g.stock.food-=eat;g.hunger-=eat;g.stock.logs-=burn;g.cold-=burn
+  if(eat||burn)note(g,g.hunger||g.cold?'Supplies used for immediate relief':'Everyone fed and warm again')
 }
 function recover(g:Game){
   for(const k of ['food','logs'] as const){
@@ -237,7 +252,9 @@ export function tick(g:Game){
   if(g.time>=450 && (d===0||d===450||d===480||d===510)){
     g.hunger+=g.population;g.cold+=needs(g).fuel
     settle(g)
-    if(g.hunger||g.cold)g.hard++
+    if(g.hunger||g.cold){
+      g.hard++;note(g,'Difficult night · neighbors gathering emergency supplies')
+    }
     else note(g,'Everyone slept warm and fed.')
   }
   if(!d){
