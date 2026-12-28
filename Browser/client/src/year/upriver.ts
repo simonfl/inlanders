@@ -34,7 +34,6 @@ export function nextStep(g:Game,land:number,covered?:boolean){
     return site('House the next pair · '+houses+'/'+Math.min(g.population+2,10)+' beds',land)
   }
   if(g.population===4&&!frozen(g))return site('Welcome two · prepare a meal',0)
-  if(!built(g,'bridge'))return busy(g,9)?underway(busy(g,9)!):site('Bridge to the slate bluff',9)
   if(needsQuarry(g))return site(busy(g,quarrySite)?'Opening the quarry':'Open the quarry · 8 planks',quarrySite)
   if(!built(g,'quay'))return site(busy(g,quaySite)?'Building the stone quay':'Quay · '+materials(g,'quay'),quaySite)
   if(g.population<8||g.population===8&&g.hall){

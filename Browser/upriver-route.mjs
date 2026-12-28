@@ -22,7 +22,7 @@ export function buildVillage(brace=false){
   order(12,'clear');order(20,'clear');order(4,'field');order(5,'mill')
   order(5,'supply');order(3,'yard');order(12,'oven')
   order(6,'house');order(7,'house');order(8,'house')
-  order(9,'bridge');order(13,'pair');order(14,'pair')
+  order(13,'pair');order(14,'pair')
   order(0,'invite')
   order(19,'clear');order(17,'quarry');if(brace)order(17,'brace');order(11,'field');order(19,'house');order(20,'field')
   order(18,'quay');order(0,'inviteBread');order(24,'clear');order(24,'house')

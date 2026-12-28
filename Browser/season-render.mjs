@@ -56,7 +56,30 @@ export async function check({url,call,value,folder,sleep}){
     await click('#sheet button')
     await click('#play')
     await capture('upriver')
+    if(url.searchParams.has('motion')){
+      // Compare the actual composited map with the game clock paused.
+      // Sample the western woods and the water below the island separately.
+      const rect=await value("document.querySelector('canvas').getBoundingClientRect().toJSON()")
+      const frame=async (x,y,w,h)=>(await call('Page.captureScreenshot',{format:'png',clip:{
+        x:rect.x+x*rect.width,y:rect.y+y*rect.height,width:w*rect.width,height:h*rect.height,scale:1}})).data
+      const compare=async reduced=>{
+        await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]})
+        await sleep(900)
+        const photos=async()=>[await frame(.04,.21,.26,.37),await frame(.53,.82,.45,.17)]
+        const a=await photos()
+        await sleep(1250)
+        const b=await photos()
+        assert.equal(a[0]===b[0],reduced,'wind in crowns')
+        assert.equal(a[1]===b[1],reduced,'current along coast')
+      }
+      await compare(true)
+      await compare(false)
+      console.log('PASS moving canopy and water, still under reduced motion')
+    }
     await click('[data-site="19"]')
+    assert.match(await value('document.querySelector("#title").textContent'),/Pine yard · 5 → 4 logs/)
+    assert.equal(await value('document.querySelector("#pins .linked").dataset.site'),'3')
+    await capture('upriver-woods')
     await click('[data-action="clear"]')
     assert(await value("inlandersYear.observe().jobs.some(j=>j.what==='Clearing')"))
     await click('[data-site="19"]')
@@ -145,7 +168,7 @@ export async function check({url,call,value,folder,sleep}){
     await value(`(()=>{
       window.originalWrite=Storage.prototype.setItem
       Storage.prototype.setItem=function(k,v){
-        if(k==='inlanders-cap-2')throw new DOMException('Test quota','QuotaExceededError')
+        if(k.startsWith('inlanders-cap-'))throw new DOMException('Test quota','QuotaExceededError')
         window.originalWrite.call(this,k,v)
       }
     })()`)

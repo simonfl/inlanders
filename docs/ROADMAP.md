@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 · Give each level its own geography and a different opening decision.** Simon enjoyed growing Cap aux Pins but recognized Two shores under the expansion. He cleared all eleven woods before freeze. In the [revised cape](NEXT_CHUNKS.md), the island is for visits, the quarry is already on the mainland, and wood yards depend on the stands around them. Keep Level 1's bridge there. Before adding any further level, describe what the player sees, which familiar plan they must reconsider, and what the new terrain makes possible. Check that difference in play.
+
 **December 28 · [Review of both villages](CAP_AUX_PINS_REVIEW_269.md).** Keep the collective lift and the standing mill order. Watch for a prescribed middle once the mill runs itself. If Simon spends that stretch waiting, compare helping island families in return for hauling with spending the same planks on local quarry work. Hold a third level.
 
 **December 28 · Cap aux Pins.** Simon completed Two shores on his phone and enjoyed the manual work and automation. His village filled every building plot before winter and he placed nine separate saw orders. Keep that level. Test [a larger settlement](NEXT_CHUNKS.md) alongside it with clearable woodland, a standing saw order, a stone quay and a bell tower for ten neighbors.

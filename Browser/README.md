@@ -12,6 +12,8 @@ Use **Mark** to flag a moment. In PowerShell, pass the recording filename withou
 
 For isolated review, use a separate browser profile and `/seasons/?test` or `/seasons/?test&level=2` to suppress uploads. This query still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run `node Browser/season-checks.mjs`, `node Browser/upriver-checks.mjs` and `node Browser/checkpoint-checks.mjs` for rules and local recovery. With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
 
+For the cape at phone size, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=2&motion' --width 402 --height 681 --out artifacts/browser/season-402`. This compares the canopy and water while paused with motion on and off, then plays the bell route and checks level switching.
+
 To check interruption without reloading, run this against the local server in PowerShell with Chrome installed.
 
 ```powershell

@@ -1,5 +1,13 @@
 # Active experiment — The bell of Cap aux Pins
 
+**After Simon’s Level 2 playtest · Revise the land.** Simon liked the village but recognized the same crossing and saw little reason to preserve trees. He cleared eleven lots before the first freeze and built all three yards. Test a broad cape with a mainland quarry, an offshore hamlet and three working woods. A standing woodlot adds one log to its local yard on every run. A cleared one gives three logs once and a permanent building site. Show the link and exact loss before committing. Leave the rest of the economy and Level 1 intact. Wind in the canopy and moving current should help the place feel alive without drawing attention away from work.
+
+In this session compare deliberate clearing with clearing everything. Look for different land kept around a busy yard, a decision to sacrifice future logs for good soil, or intentionally gathering by hand. If everyone still opens by clearing every lot, or nobody understands the yield, revise the choice. Check phone readability, both finishes and reduced motion. Simon decides whether the new place and planning feel distinct.
+
+**Current build `DC1EDEEAC8E3` · Await play.** In independent Chrome play on the first cape build the tester identified the trade, cancelled an order, cut two groves, built a yard and cleared rich soil. Fixed a premature quarry hint. The final browser run confirmed motion and reduced motion. See [outcome 270](CHECKPOINTS.md) for the two opening strategies. Keep the change provisional until Simon has a chance to choose land on the cape.
+
+## Earlier experiment — Build a second village
+
 **Keep Two shores.** Simon finished Year 2 at 707s on his phone and loved the progression and balance of manual and automated work. His village filled all twelve building sites in Year 1. Nine saw orders corroborate his report of repeated waiting. Keep that game and its local save available.
 
 **Try a larger settlement.** Does turning a wooded terrace into home sites, then bringing stone across the bridge to raise a bell tower, give a fast builder a reason to keep planning after winter? The rival explanation is a shortage of interesting decisions once production runs itself. More lots and more waiting could make that worse.

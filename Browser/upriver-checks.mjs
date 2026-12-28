@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {nextStep} from './client/src/year/upriver.ts'
-import {fresh,apply,advance,replay,tick,options,issue,needs,sitesFor,available,winterForecast,stoneTarget,plankTarget,canShoreUp,isQuarryTrip,crewSize} from './client/src/year/game.ts'
+import {yardLogs,fresh,apply,advance,replay,tick,options,issue,needs,sitesFor,available,winterForecast,stoneTarget,plankTarget,canShoreUp,isQuarryTrip,crewSize} from './client/src/year/game.ts'
 import {buildVillage} from './upriver-route.mjs'
 
 const {g,trace}=buildVillage()
@@ -17,6 +17,44 @@ assert.equal(camp.plots.length,17)
 assert.equal(sitesFor(g).length,27)
 assert(!apply(camp,{at:19,action:'clear'}))
 assert(!apply(fresh(true),{at:16,action:'frame'}))
+// The mainland bluff can open immediately. The canoe serves the island
+// households, so a mainland cedar cut never has to wait for a boat.
+const cape=fresh(true)
+assert(!cape.plots.some((_,i)=>options(cape,i).includes('bridge')))
+assert(options(camp,9).includes('bridge'))
+Object.assign(cape.stock,{logs:6,planks:8})
+assert(apply(cape,{at:17,action:'quarry'}))
+assert(apply(cape,{at:13,action:'pair'}))
+assert(apply(cape,{at:10,action:'cut'}))
+assert.equal(cape.jobs.find(j=>j.at===10).route,undefined)
+assert.equal(cape.jobs.find(j=>j.at===10).gain.logs,3)
+assert.equal(yardLogs(camp,1),4)
+assert.equal(yardLogs(camp,10),7)
+for(const at of [1,3,10]){
+  const woods=fresh(true)
+  const plots=sitesFor(woods).flatMap((s,i)=>s.grove===at?[i]:[])
+  assert.equal(plots.length,4)
+  for(const i of plots)assert(apply(woods,{at:i,action:'clear'}))
+  assert.equal(yardLogs(woods,at,true),1)
+  assert.equal(yardLogs(woods,at),5)
+  assert(apply(woods,{at:plots[0],action:'cancel'}))
+  assert.equal(yardLogs(woods,at,true),2)
+  advance(woods,46)
+  assert.equal(yardLogs(woods,at),2)
+  assert.equal(woods.stock.logs,9)
+  assert(apply(woods,{at,action:'yard'}))
+  advance(woods,34)
+  const trip=woods.jobs.find(j=>j.at===at)
+  assert.equal(trip.gain.logs,2)
+  assert(apply(woods,{at:plots[0],action:'clear'}))
+  advance(woods,48)
+  assert.equal(yardLogs(woods,at),1)
+  assert.equal(trip.gain.logs,2)
+  assert.equal(yardLogs(woods,at===1?3:1),5)
+  advance(woods,14)
+  assert.equal(woods.jobs.find(j=>j.at===at)?.gain.logs,1)
+}
+console.log('PASS mainland routes, local clearing, queued forecasts, cancellation, in-flight and future yard loads')
 const grove=fresh(true)
 assert(apply(grove,{at:19,action:'clear'}))
 advance(grove,12)
@@ -87,7 +125,7 @@ advance(loaded,60)
 assert.equal(loaded.stock.stone,14)
 assert(!loaded.jobs.some(j=>j.gain.stone))
 const stand=fresh(true)
-assert.equal(sitesFor(stand).filter(s=>s.terrain==='land'&&!s.far).length,3)
+assert.equal(sitesFor(stand).filter(s=>s.terrain==='land'&&!s.far).length,4)
 assert.equal(sitesFor(camp).filter(s=>s.terrain==='land'&&!s.far).length,6)
 assert(!apply(stand,{at:4,action:'field'}))
 for(const at of [20,24,19])assert(apply(stand,{at,action:'clear'}))
@@ -158,7 +196,6 @@ for(const population of [6,8,10])for(const brace of [false,true])for(const stone
   village.population=population
   village.plots[17].building='quarry'
   village.plots[17].brace=brace
-  village.plots[9].building='bridge'
   Object.assign(village.stock,{stone,planks:12,food:30})
   tick(village)
   const crew=village.jobs.filter(isQuarryTrip)
@@ -203,7 +240,7 @@ assert(apply(midway,{at:15,action:'cancel'}))
 assert.equal(midway.stock.stone,8)
 assert.equal(midway.stock.planks,12)
 assert(!midway.jobs.some(j=>j.at===15))
-advance(booked,48)
+advance(booked,2*hoist[0].walk+hoist[0].work)
 assert.equal(booked.hall,2)
 console.log('PASS paired quarry, 4 builders, booked 8-person hoist, cancellation and payment')
 
@@ -235,15 +272,9 @@ for(const free of [1,2,3])for(const pier of [false,true]){
   }else if(spare===1)assert.equal(short.stock.stone,10)
 }
 console.log('PASS final four blocks with 1–3 free hands, pier priority and save round trip')
-for(const plan of ['mill','house','bridge']){
+for(const plan of ['mill','house']){
   const order=fast.trace.orders.find(o=>o.action===plan)
   const planned=replay(fast.trace,order.time)
-  if(plan==='bridge'){
-    // The real village can already invite a pair. That remains higher priority.
-    assert.equal(nextStep(planned,22).at,0)
-    planned.population=6
-    planned.plots[19].building='house'
-  }
   const goal=nextStep(planned,22)
   assert.equal(goal.at,order.at)
   assert.match(goal.label,/building/)

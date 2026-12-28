@@ -15,6 +15,10 @@ import {isQuarryTrip,isPierTrip,hall,islandHall,hallSite,hallVisible,isHall,cros
 
 const islandPins=new Set([9,cedar,11,fishers,woodcutters,islandHall])
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
+// The coast flares out from the southern point into the mainland.
+const eastBank=(z:number)=>-5.6+Math.min(7.5,3.5*Math.sqrt(Math.max(0,z+10)))+
+  Math.max(0,z+1)*.69+.18*Math.sin(z*1.61)+.29*Math.sin(z*.91)
+const westBank=(z:number)=>-5.6-2.98*Math.sqrt(Math.max(0,z+10))+.32*Math.sin(z*1.21)
 const rand=(i:number)=>Math.abs(Math.sin(i*478.13+16.7)*1943.88)%1
 const leaf=['#82ab63','#739342','#d07936','#96b3af']
 const grass=['#aabe78','#b3b866','#c9a45f','#ecf2f4']
@@ -33,6 +37,7 @@ export class Bend {
   private tackle:{root:TransformNode,rod:Mesh,line:Mesh}[]=[]
   smoke:Mesh[]=[]
   glints:Mesh[]=[]
+  private crowns=new Map<TransformNode,TransformNode>()
   private lights:Mesh[]=[]
   private sun:DirectionalLight
   private sky:HemisphericLight
@@ -132,7 +137,7 @@ export class Bend {
     const air=new TransformNode('River air',this.scene)
     // Hearth, three houses, oven, hall and four island households.
     for(let i=0;i<(upriver?12:10)*5;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
-    for(let i=0;i<15;i++)this.glints.push(this.box(air,0,0,0,.065,.025,.53,'#ace6df'))
+    for(let i=0;i<(upriver?30:20);i++)this.glints.push(this.box(air,0,0,0,.083,.025,.64,'#b4ebe6'))
     for(let i=0;i<3;i++)this.lights.push(this.ball(air,0,0,0,1.3,.74,1.3,'#ffc455'))
   }
   resize(){
@@ -205,7 +210,7 @@ export class Bend {
       if(pin){
         const r=pin.getBoundingClientRect()
         const i=Number(pin.dataset.site)
-        if(islandPins.has(i)||Math.hypot(e.clientX-r.left-22,e.clientY-r.top-22)<15)return i
+        if((!this.upriver&&islandPins.has(i))||Math.hypot(e.clientX-r.left-22,e.clientY-r.top-22)<15)return i
       }
       const rect=c.getBoundingClientRect()
       return this.hit(e.clientX-rect.left,e.clientY-rect.top)
@@ -250,6 +255,7 @@ export class Bend {
   // Separate the six island hit targets without moving the actual plots or
   // changing walking time. Offset the group with the camera when panning.
   spaceIslandPins(points:Vector3[]){
+    if(this.upriver)return
     const {clientWidth:w,clientHeight:h}=this.canvas
     const home=this.project({x:-.7,z:this.upriver?4.2:0},0)
     const dx=home.x-w/2,dy=home.y-h/2
@@ -295,7 +301,9 @@ export class Bend {
     return this.paint(MeshBuilder.CreateSphere('crown',{diameterX:w,diameterY:h,diameterZ:d,segments:2},this.scene),r,x,y,z,c)
   }
   merge(r:TransformNode){
-    const children=r.getChildMeshes() as Mesh[]
+    const canopy=this.crowns.get(r)
+    if(canopy)this.merge(canopy)
+    const children=r.getChildMeshes(!!canopy) as Mesh[]
     if(children.length<2)return
     const mesh=Mesh.MergeMeshes(children,true,true,undefined,false,true)
     if(mesh){mesh.parent=r;mesh.isPickable=false}
@@ -304,6 +312,16 @@ export class Bend {
     const k=this.colors
     this.ball(r,x-.24*s,.025,z+.25*s,1.53*s,.04,1.25*s,k===3?'#b5c8d3':'#717e48')
     this.cone(r,x,.51*s,z,.22*s,1.08*s,timber,.12*s)
+    // Batch crowns per stand. The trunks, shadows and hit targets stay fixed.
+    let crown=this.crowns.get(r)
+    if(!crown){
+      crown=new TransformNode('Canopy',this.scene)
+      crown.parent=r
+      this.crowns.set(r,crown)
+      const base=r
+      base.onDisposeObservable.add(()=>this.crowns.delete(base))
+    }
+    r=crown
     if(n%3){
       this.cone(r,x,1.26*s,z,1.39*s,1.81*s,spruce[k])
       this.cone(r,x,1.86*s,z,1.07*s,1.62*s,k===3?'#dcebee':'#46775b')
@@ -312,12 +330,63 @@ export class Bend {
       this.ball(r,x+.36*s,1.89*s,z-.08*s,1.17*s,1.22*s,1.13*s,['#a3c763','#9aad45','#eeaa39','#e1eff0'][k])
     }
   }
+  // A sheltered inlet below the north bluff, with the two households on
+  // their own low island. The same coast controls surf, rocks and trees.
+  private cape(r:TransformNode,k:number){
+    const strip=(start:number,end:number,steps:number,bounds:(z:number)=>number[])=>{
+      const v=new VertexData(),pos:number[]=[],idx:number[]=[],cols:number[]=[]
+      const row=[[-.65,-.18,'#58adb1'],[-.16,-.13,'#88c7bb'],[0,-.025,'#d9b67d'],[.31,0,k===3?'#e0eef0':'#f3d79f'],[.52,0,grass[k]]] as const
+      for(let i=0;i<=steps;i++){
+        const z=start+(end-start)*i/steps,[west,east]=bounds(z)
+        for(let j=0;j<10;j++){
+          const [off,y,c]=row[j<5?j:9-j]
+          const inset=Math.min(off,(east-west)*.38)
+          pos.push(j<5?west+inset:east-inset,y,z)
+          const color=Color3.FromHexString(k===3&&y<-.03?'#badde5':c).scale(.965+.035*Math.cos(z*1.1))
+          cols.push(color.r,color.g,color.b,1)
+          if(i&&j){
+            const t=i*10+j
+            idx.push(t-11,t-10,t,t-11,t,t-1)
+          }
+        }
+      }
+      v.positions=pos;v.indices=idx;v.colors=cols;v.normals=pos.map((_,i)=>i%3===1?1:0)
+      const m=new Mesh('Headland',this.scene);v.applyToMesh(m)
+      const mat=new StandardMaterial('turf',this.scene);mat.specularColor.set(0,0,0);mat.diffuseColor.set(.92,.92,.92);mat.backFaceCulling=false
+      m.material=mat;m.parent=r;m.isPickable=false;m.onDisposeObservable.add(()=>mat.dispose())
+    }
+    strip(-10,26,144,z=>[westBank(z),eastBank(z)])
+    strip(-5.5,1.25,36,z=>{
+      const w=3.67*Math.sqrt(Math.max(0,1-((z+2.125)/3.375)**2))
+      return [8.65-w+.14*Math.sin(z*3),8.65+w+.14*Math.sin(z*3)]
+    })
+    const edge=new TransformNode('Cape pines',this.scene);edge.parent=r
+    for(let i=0;i<144;i++){
+      const z=rand(800+i)*31-9.5,side=i%2?1:-1
+      const x=side===1?eastBank(z):westBank(z)
+      const size=.16+rand(i)*.62
+      if(!(z>-3&&z<-.9&&side===1))this.ball(edge,x+side*rand(80+i)*.47,-.025,z,size,size*.64,size*.8,i%3?'#8b8f88':'#646f71')
+    }
+    for(let i=0;i<300;i++){
+      const x=rand(i)*35-19,z=rand(300+i)*32-9
+      if(x<westBank(z)+.72||x>eastBank(z)-.77||this.sites.some(s=>distance(s,{x,z})<2))continue
+      if(z>16||x<-11.75||x>8.6&&z>8)this.tree(edge,x,z,.73+rand(700+i)*.76,i)
+      else if(z>-5)this.cone(edge,x,.11,z,.19,.23,k===3?'#cae1e8':'#839745')
+    }
+    // Broken slate shelves above the quarry.
+    for(let i=0;i<17;i++){
+      const x=5.1+rand(250+i)*5.7,z=14+rand(650+i)*2.8
+      this.box(edge,x,.12,z,.9+rand(i),.95+rand(i+40)*1.73,1.4,k===3?'#bfd0db':i%2?'#83888c':'#6a747f').rotation.z=-.13
+    }
+    this.merge(edge)
+  }
   terrain(k:number){
     const sites=this.sites
     this.ground?.dispose()
     this.colors=k;this.keys=[]
     const r=this.ground=new TransformNode('St Lawrence',this.scene)
     this.box(r,0,-.29,0,90,.26,90,k===3?'#9ac6d7':'#388d99')
+    if(this.upriver){this.cape(r,k);return}
     // Separate, meandering banks with continuous shoreline strips.
     for(const side of [-1,1]){
       const v=new VertexData(),pos:number[]=[],idx:number[]=[],cols:number[]=[]
@@ -340,9 +409,8 @@ export class Bend {
       m.material=mat;m.parent=r;m.isPickable=false;m.onDisposeObservable.add(()=>mat.dispose())
     }
     const edge=new TransformNode('edge',this.scene);edge.parent=r
-    for(let i=0;i<(this.upriver?230:184);i++){
-      const x=rand(i)*36-18,z=rand(300+i)*(this.upriver?32:24)-12
-      if(this.upriver&&z>5.9&&z<15.95&&x>-12&&x<11)continue
+    for(let i=0;i<184;i++){
+      const x=rand(i)*36-18,z=rand(300+i)*24-12
       if([hall,islandHall].some(at=>distance(sites[at],{x,z})<5.5) || Math.abs(x-river(z))<2.1 || (x>-11.65 && x<10.4 && Math.abs(z)<6.75))continue
       this.tree(edge,x,z,.6+rand(700+i)*.86,i)
     }
@@ -427,9 +495,9 @@ export class Bend {
     if(key===this.keys[i])return
     this.keys[i]=key;this.plots[i]?.dispose()
     const r=this.plots[i]=new TransformNode(site.name,this.scene)
-    if(i && i!==9 && b!=='bridge'){
+    if(i && site.terrain!=='water' && b!=='bridge'){
       const length=distance(site,sites[0])
-      if((b||stage>=0)&& !site.far)this.box(r,(sites[0].x-site.x)/2,.015,-site.z/2,.37,.02,length,this.colors===3?'#bdced6':'#ceb17b').rotation.y=Math.atan2(sites[0].x-site.x,-site.z)
+      if((b||stage>=0)&& !site.far)this.box(r,(sites[0].x-site.x)/2,.015,(sites[0].z-site.z)/2,.37,.02,length,this.colors===3?'#bdced6':'#ceb17b').rotation.y=Math.atan2(sites[0].x-site.x,sites[0].z-site.z)
       if(site.terrain==='land'||p.cleared)this.ball(r,0,.026,0,3.02,.06,2.66,b?'#ab945f':this.colors===3?'#d8e5eb':'#c1b476')
     }
     if(i===0){
@@ -600,16 +668,33 @@ export class Bend {
     this.lights.forEach((m,i)=>{
       m.setEnabled(i===0?!g.cold:this.gathering)
       m.visibility=.19+flicker
-      if(i===0)m.position.set(-2,.38,-.52)
+      if(i===0)m.position.set(sites[0].x,.38,sites[0].z-.52)
       else m.position.set(sites[hallSite(g)].x+(i===1?-1:1)*1.53,2,sites[hallSite(g)].z-.91)
     })
+    for(const [stand,crown] of this.crowns){
+      const phase=seconds*1.48-stand.position.x*.23+stand.position.z*.11
+      const drift=seconds?(.7*Math.sin(phase)+.3*Math.sin(phase*1.83))*(frozen(g)?.48:1):0
+      // Wide scenic stands translate together to avoid rotating around the map origin.
+      const edge=stand.parent===this.ground
+      crown.position.x=(edge?.088:.046)*drift
+      crown.rotation.z=edge?0:-.033*drift
+    }
     this.glints.forEach((m,i)=>{
       m.setEnabled(!frozen(g))
-      const t=(seconds*.38+rand(i+236)*11)%1,z=(i-7)*1.23-.55*t
-      m.position.set(river(z)+(rand(i+31)-.5)*2,-.125,z)
-      m.scaling.z=.38+.87*Math.sin(t*Math.PI)
-      m.rotation.y=.43*Math.cos(z*.56)
-      m.visibility=.8*Math.sin(t*Math.PI)
+      if(frozen(g))return
+      const t=(seconds*(.19+rand(i)*.11)+rand(i+236)*11)%1
+      const z=(i-8)*(this.upriver?.98:1.24)-2.45*t
+      let x=river(z)+(rand(i+31)-.5)*1.83
+      let angle=.53*Math.cos(z*.56)
+      if(this.upriver){
+        const west=i%4===0
+        x=(west?westBank(z):eastBank(z))+(west?-1:1)*(.66+rand(i+31)*(z<2?1.6:4))
+        angle=Math.atan((west?westBank(z+.2)-westBank(z-.2):eastBank(z+.2)-eastBank(z-.2))/.4)
+      }
+      m.position.set(x,-.095,z)
+      m.scaling.z=.35+1.52*Math.sin(t*Math.PI)
+      m.rotation.y=angle
+      m.visibility=.76*Math.sin(t*Math.PI)
     })
     let emitters=0
     const plume=(x:number,h:number,z:number)=>{
@@ -622,7 +707,7 @@ export class Bend {
       }
     }
     if(!g.cold){
-      plume(-2,.73,-.52)
+      plume(sites[0].x,.73,sites[0].z-.52)
       g.plots.forEach((p,i)=>{
         const {x,z}=sites[i]
         if(p.building==='house')plume(x+.68,2.19,z+.24)
@@ -654,7 +739,7 @@ export class Bend {
   // here belong to the recap, never to the working crew or their job queue.
   showDelivery(g:Game,goods:Goods){
     this.delivery={goods,route:crossing(g),start:performance.now(),camera:this.camera.target.clone(),arrived:false}
-    this.camera.target.set(3.8,0,-.7)
+    this.camera.target.set(3.8,0,this.upriver?-1:-.7)
     this.resize()
   }
   endDelivery(){
@@ -688,7 +773,7 @@ export class Bend {
       const end=trip.route==='bridge'?2.52:2.1
       const points=[
         {x:start.x,z:start.z-1.25},{x:edge+offset,z},
-        {x:end+offset,z},{x:-1+offset*1.34,z:-.88+offset}
+        {x:end+offset,z},{x:-1+offset*1.34,z:this.sites[0].z-.88+offset}
       ]
       const k=t<.31?0:t<.66?1:2
       const p=points[k],q=points[k+1]
@@ -796,7 +881,7 @@ export class Bend {
     this.actors.forEach((r,i)=>{
       r.setEnabled(i<g.population)
       const j=g.jobs.find(t=>t.id===i)
-      const origin={x:sites[0].x+(i%3-1)*.65,z:-(1.5+Math.floor(i/3)*.57)}
+      const origin={x:sites[0].x+(i%3-1)*.65,z:sites[0].z-(1.5+Math.floor(i/3)*.57)}
       let x=origin.x,z=origin.z,step=0,chop=0,deck=0,loaded=false,pulling=false
       if(this.gathering){
         const t=Math.min(1,elapsed/(1.3+.14*i))
@@ -884,7 +969,7 @@ export class Bend {
           }
         }
         loaded=isHall(j.at)?age<j.walk:j.load?!back:back&&!j.plan
-      }else r.rotation.y=Math.atan2(sites[0].x-x,-z)
+      }else r.rotation.y=Math.atan2(sites[0].x-x,sites[0].z-z)
       r.position.set(x,.06+deck+Math.abs(step)*.055,z)
       const parts=r.getChildMeshes()
       parts[3].rotation.x=step*.61;parts[5].rotation.x=-step*.61

@@ -1,3 +1,11 @@
+# Outcome270 — Which woods should stay?
+
+December 28 · Simon enjoyed Level 2 but found the crossing too familiar and the trees expendable. His recording reached supper at 1156 seconds after clearing all eleven plots in Year 1. Keep the village growth and bell. The revised cape has a northern slate bluff, an offshore hamlet, four open plots and twelve woodlots. Each yard brings one log plus one for every linked stand left intact. Clearing yields three logs once. Level 2 starts fresh, with Level 1's save separate.
+
+On `448F982F63FC` an independent player using ordinary controls at 402 × 681 understood the 5 → 4 trade, cancelled, built the yard, cleared Sun hollow and saw the already dispatched load arrive intact. That play revealed an early quarry hint. Build `DC1EDEEAC8E3` corrects it. A Chrome replay finished, reloaded, switched levels and recovered from a failed save. Two sampled regions of the paused map changed with motion enabled and were still under reduced motion. No physical iPhone test yet.
+
+In a scripted comparison the standard route cleared six lots and entered winter with 22 logs. Clearing all twelve before starting that route and skipping duplicate orders left nine. Both finished. With ordinary quarry loads they rang the bell at 934 and 1550 seconds respectively. With shoring they finished at 824 and 1883. The aggressive opening also delayed the first yard by 116 seconds. This comparison includes timing and work allocation. Separate tests isolate the yield, queued decisions, cancellation and trips already underway. Whether saving a particular stand feels worthwhile remains open.
+
 # Outcome269 — The bell of Cap aux Pins
 
 Round 30 · Vigie confirmed both villages, the goal shortcut, the paired last load and a free return to the gathering on `29B5695CE543`. Both final recordings replayed correctly. One standing mill order started eighteen batches upriver. Hold this build for Simon.
