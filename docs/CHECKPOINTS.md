@@ -1,5 +1,7 @@
 # Outcome268 — Two shores, before the ice
 
+December 28 follow-up within 268 · `885bdfc` / `03521A7AED0D`. Permanent guest lists now distinguish a useful trip from repeat annual trade. The shared table appears before the recap and can be revisited. In isolated Chrome the missing pair reached 4/4, supper survived reload and a stale tab could not overwrite a later save. A deliberately failed recovery write preserved the backup, and a mark survived four years of simulation. This tests sequential stale writes. Simultaneous writes and physical iPhone behavior remain unverified.
+
 December 28, 2026. [A veillée for both shores](VEILLEE_268.md), integrated playtest `0b084c5` / `9E16F929AC4D`. One playable outcome covers the seasonal village, scarce canoe, winter, earned work, invitation, hall, shared supper and optional free tending. The browser was rebuilt and checked locally and through the private phone link. Phone-sized Chrome reached supper at 674s, resumed and continued. The five-role review calls for clearer permanent guest progress, a visible gathering before the recap and safer recovery. These remain revisions within 268. Simon's positive first-year reaction predates the ending.
 
 ## Earlier internal comparisons

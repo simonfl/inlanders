@@ -82,6 +82,50 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS last beacon on navigation, revision',mirrored.revision)
     return
   }
+  if(url.searchParams.has('recovery')&&url.searchParams.has('test')){
+    // This browser is disposable. Simulate a torn primary followed by quota
+    // failure on the first recovery write, then a fully storage-denied launch.
+    await click('#sheet button')
+    const recovered=await value(`(()=>{
+      const api=inlandersYear
+      api.advance(2)
+      document.querySelector('#mark').click()
+      for(let n=0;n<25&&api.observe().time<2160;n++){
+        api.advance(540)
+        document.querySelector('dialog').close()
+      }
+      const run=api.trace()
+      api.advance(1)
+      localStorage.setItem('inlanders-year-7','{')
+      return run
+    })()`)
+    assert.equal(recovered.trace.base.time,2160)
+    assert.equal(recovered.marks.length,1)
+    const fail=await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+      const set=Storage.prototype.setItem
+      Storage.prototype.setItem=function(k,v){
+        if(k==='inlanders-year-7')throw new DOMException('Simulated quota','QuotaExceededError')
+        set.call(this,k,v)
+      }`})
+    await call('Page.reload')
+    await wait('!!window.inlandersYear && inlandersYear.observe().time===2160 && !document.querySelector("dialog").open')
+    assert.deepEqual(await value('JSON.parse(localStorage.getItem("inlanders-year-7-old"))'),recovered)
+    assert.deepEqual(await value('inlandersYear.trace().marks'),recovered.marks)
+    await call('Page.removeScriptToEvaluateOnNewDocument',fail)
+    await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+      Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Denied','SecurityError')}})`})
+    await call('Page.reload')
+    await arrival()
+    assert.match(await value('document.querySelector("#sheet").innerText'),/storage unavailable/)
+    await click('#sheet button')
+    await click('#menu')
+    await click('#sheet button:nth-last-child(4)')
+    await click('#sheet button:nth-last-child(3)')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Enable sounds/)
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Music on/)
+    console.log('PASS mark retention at compaction, corrupt primary, failed recovery write and denied preferences')
+    return
+  }
   if(url.searchParams.has('partial')){
     await value(`(()=>{
       const api=inlandersYear
