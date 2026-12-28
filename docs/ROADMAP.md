@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 — [Recover the marked moment](NEXT_CHUNKS.md).** Vigie resumed both an invitation and a booked roof. A separate browser comparison reproduced a false review acknowledgement while offline. Keep local saves independent. The laptop should receive the current village's recording once connectivity returns, even if the player leaves the village paused. Check live reconnection and the whole return to play before changing the game further. Replacing a village still ends its local history of orders.
+
 **December 28 — [Did my tap count?](NEXT_CHUNKS.md)** Vigie recovered a gold supper by sending one worker for cedar. Keep that immediate response and the existing winter stakes. A first building tap still felt like it might have missed. Show the plan immediately and protect the confirmation from a repeated tap. Follow outstanding invitations through delivery. Then check how well a returning phone player can resume a village and finish it, including after an interruption or a failed upload. Hold new rules pending Simon's play.
 
 **December 28 — [Follow the player's choice](NEXT_CHUNKS.md).** Vigie's second village used the first six logs for wheat and an oven and then bridged the river. Keep the same terrain for now. The guide should back the player's plan. A legal supper can risk an empty store, so reserve gold for a menu that covers the winter with current work. Keep the option to serve anyway. Before adding mechanics, test whether a returning player can read those stakes and still find the ending on a phone.
