@@ -157,7 +157,7 @@ function neighbors(){
 const menu=()=>sheet('Your village',
   '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
   '<p class="fine">'+(savedOk?'Saved here':'Storage full, save unavailable')+' · '+(offline?'Ready offline':'Offline copy pending')+
-  (synced?' · Review synced':'')+'<br>Orders, view and marks sync to your playtest laptop.</p>',
+  (synced?' · Review synced':'')+'<br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
   [back(),button('Neighbors',available(game)+' free',neighbors),button('Village goal',game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
     enabled=!enabled;localStorage.setItem('year-audio',enabled?'on':'off')
     if(enabled)unlock();else void audio?.suspend()
@@ -168,7 +168,7 @@ const menu=()=>sheet('Your village',
     menu()
   }),button('Start over','',()=>sheet('Start over?','<p>Replace this village on this device.</p>',[back(),button('Make a fresh camp','',()=>{
     resetting=true;clearTimeout(uploadTimer);localStorage.removeItem(storage);localStorage.removeItem(storage+'-old');location.reload()
-  })])),button('Earlier villages','Online',()=>location.assign('/?scenario=camp-home'))])
+  })])),button('Earlier villages','Leave for older prototypes',()=>location.assign('/?scenario=camp-home'),!navigator.onLine)])
 function directory(){
   sheet('Along the river','', [back(),...sites.map((s,i)=>button(s.name,caption(i),()=>{modal.close();select(i)}))])
 }
@@ -184,13 +184,18 @@ function goalText(){
   if(!g.warmWinter)return 'Finish four warm nights in one winter'
   return 'Host the veillée'
 }
+function openLand(){
+  const free=(i:number)=>sites[i].terrain==='land'&&accessible(game,i)&&!game.plots[i].building&&!busy(game,i)
+  const near=sites.findIndex((s,i)=>!s.far&&free(i))
+  return near>=0?near:sites.findIndex((_,i)=>free(i))
+}
 function goal(){
   const g=game
   if(g.celebrated){ending();return}
   const go=(i:number)=>()=>{modal.close();select(i)}
   const choose=(b:Plan)=>{
     const existing=g.plots.findIndex(p=>p.building===b)
-    const land=sites.findIndex((s,i)=>s.terrain==='land'&&accessible(g,i)&&!g.plots[i].building&&!busy(g,i))
+    const land=openLand()
     if(existing>=0&&b==='mill'){go(existing)();return}
     if(land<0){directory();return}
     modal.close();select(land);building=b;render()
@@ -250,12 +255,14 @@ function river(){
 function report(){
   const n=needs(game)
   const incoming=resources(returns(game))
-  sheet('Winter plan','<p>'+quantity(n.tonight,'nights')+' · '+game.population+' food and '+quantity(n.fuel,'logs')+' each. Two beds save two logs each night. Even years bring harsher winters.</p>'+
-    '<p>In store / winter<br><b>Food '+game.stock.food+' / '+(n.food-game.hunger)+(game.hunger?' + '+game.hunger+' owed':'')+' · Logs '+game.stock.logs+' / '+(n.logs-game.cold)+(game.cold?' + '+game.cold+' owed':'')+'</b></p>'+
-    (frozen(game)?'':'<p>Before winter, neighbors also eat '+(9-Math.floor(day(game)/45))*game.population/2+' more food. The pier and wood yard stop at the freeze.</p>')+
+  const meals=(9-Math.floor(day(game)/45))*game.population/2
+  sheet('Winter plan','<p><b>Food '+game.stock.food+' / '+n.food+' · Logs '+game.stock.logs+' / '+n.logs+'</b><br>'+
+    quantity(n.tonight,'nights')+' · '+game.population+' food and '+quantity(n.fuel,'logs')+' each'+
+    (owed(game)?'<br>Includes '+owed(game)+' owed now':'')+'</p>'+
+    (frozen(game)?'':'<p>'+(meals?'Allow another '+meals+' food before winter. ':'')+'The pier and wood yard stop at freeze.</p>')+
     '<p>Island request · '+appeal()+(incoming?'<br>Due at '+(frozen(game)?'thaw':'freeze')+' · '+incoming:'')+'</p>'+
-    '<p>Wheat ripens in 60s. The oven turns grain into food, even during winter. If supplies run out, free neighbors find emergency food or fuel.</p>'+
-    '<p>'+game.log.slice(0,3).join('<br>')+'</p>',[back(),button('Across the river',game.helped+'/4 this year',river),button('Check the hearth','',()=>{modal.close();select(0)})])
+    '<details><summary>Winter tips & recent news</summary><p>Each bed used saves a log per night. Even years cost one extra log each night. Wheat ripens in 60s. The oven works all winter. Free neighbors find emergency food or fuel.</p>'+
+    '<p>'+game.log.slice(0,3).join('<br>')+'</p></details>',[back(),button('Across the river',game.helped+'/4 this year',river),button('Check the hearth','',()=>{modal.close();select(0)})])
 }
 const owed=(g:Game)=>[g.hunger?g.hunger+' food':'',g.cold?quantity(g.cold,'logs'):''].filter(Boolean).join(' + ')
 function milestone(){
@@ -382,10 +389,7 @@ function orders(){
         trees.sort((a,b)=>game.plots[a].next-game.plots[b].next)[0])
     }),
     button('Food',built(game,'dock')?'Pier':'Fish the bend',()=>select(2)),
-    button('Build','Choose land',()=>{
-      const spot=sites.findIndex((s,k)=>s.terrain==='land' && !s.far && !game.plots[k].building&&!busy(game,k))
-      if(spot<0)directory();else select(spot)
-    }),
+    openLand()<0?button('Places','All sites',directory):button('Build','Choose land',()=>select(openLand())),
     button('River',game.helped?game.helped+'/4 this year':built(game,'bridge')?'Island':'Canoe',river)]:
     [...(building?[building]:options(game,i)).map(a=>action(i,a)),
       ...(!accessible(game,i)?[button('See bridge','6 logs',()=>select(9))]:[]),
@@ -414,7 +418,7 @@ function render(){
   el('speed').textContent=speed+'×'
   const job=g.jobs.find(j=>j.kind==='rescue')||g.jobs.find(j=>j.route)||g.jobs[0]
   el('hands').firstElementChild!.textContent=g.population+' hands · '+available(g)+' free'+(job?' · '+names[job.id]+' · '+job.what+' '+(2*job.walk+job.work-job.age)+'s':'')
-  el('hands').lastElementChild!.textContent=(g.jobs.length>1?'+'+(g.jobs.length-1)+' ':'')+'›'
+  el('hands').lastElementChild!.textContent=(g.jobs.length>1?' · +'+(g.jobs.length-1)+' ':'')+'›'
   const workers=workerButtons()
   // Preserve focus and taps across a timer tick.
   const activity=el('activity')

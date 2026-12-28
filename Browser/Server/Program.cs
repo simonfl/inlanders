@@ -89,6 +89,14 @@ app.MapPost("/api/year/{id:guid}", async Task<IResult> (Guid id, JsonElement tra
 var client = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "../client/dist"));
 if (Directory.Exists(client))
 {
+    // Cache the build with the page so an offline phone identifies its own copy.
+    var seasons = Path.Combine(client, "seasons", "index.html");
+    if (File.Exists(seasons))
+    {
+        var page = File.ReadAllText(seasons).Replace("data-build=\"dev\"", $"data-build=\"{VillageSessions.Build}\"");
+        app.MapGet("/seasons/", () => Results.Content(page, "text/html"));
+        app.MapGet("/seasons/index.html", () => Results.Content(page, "text/html"));
+    }
     var files = new PhysicalFileProvider(client);
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
     var types=new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();

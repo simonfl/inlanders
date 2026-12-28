@@ -76,6 +76,9 @@ dialog button:first-of-type small,dialog button.primary small{color:#f9e6b6;lett
 dialog small{letter-spacing:.09em;color:#876236}
 dialog h1{font:32px Georgia;margin:7px 0 14px}
 dialog p{line-height:1.5}
+dialog[data-sheet="Winter plan"]{padding:16px 18px}
+dialog[data-sheet="Winter plan"] p{margin:9px 0;line-height:1.4}
+dialog summary{cursor:pointer;line-height:44px;color:var(--pine);text-decoration:underline}
 .fine{font-size:12px;color:#636853}
 dialog button{display:block;width:100%;margin-top:6px}
 dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:var(--pine);color:var(--linen)}
