@@ -16,6 +16,7 @@ const beat=.94
 export class RiverMusic {
   private pluck:PeriodicWave
   private pipe:PeriodicWave
+  private touch:AudioBuffer
   private output:GainNode
   private track:GainNode
   private theme=0
@@ -28,6 +29,16 @@ export class RiverMusic {
     const wave=(amps:number[])=>ctx.createPeriodicWave(new Float32Array(amps.length),Float32Array.from(amps))
     this.pluck=wave(Array.from({length:13},(_,h)=>h?Math.sin(Math.PI*h*.23)/Math.pow(h,1.45):0))
     this.pipe=wave([0,1,.19,.065])
+    // One repeatable, filtered finger/breath transient shared by the voices.
+    this.touch=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.18),ctx.sampleRate)
+    const noise=this.touch.getChannelData(0)
+    let seed=837,body=0
+    for(let i=0;i<noise.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      body+=.21*(seed/2147483648-1-body)
+      const t=i/ctx.sampleRate
+      noise[i]=body*Math.min(1,t/.002)*Math.exp(-t*32)
+    }
     this.output=ctx.createGain()
     this.output.gain.value=0
     this.output.connect(ctx.destination)
@@ -43,6 +54,9 @@ export class RiverMusic {
     voice.frequency.value=hz
     voice.setPeriodicWave(flute?this.pipe:this.pluck)
     stereo.pan.value=pan
+    const touch=c.createBufferSource(),noise=c.createGain()
+    touch.buffer=this.touch;noise.gain.value=level*(flute?.23:.69)
+    touch.connect(noise).connect(stereo);touch.start(start)
     const end=start+duration
     gain.gain.setValueAtTime(0,start)
     gain.gain.linearRampToValueAtTime(level,start+(flute?.13:.009))
@@ -54,10 +68,22 @@ export class RiverMusic {
       vibrato.connect(amount).connect(voice.detune)
       vibrato.start(start);vibrato.stop(end)
     }else{
-      gain.gain.exponentialRampToValueAtTime(level*.008,end-.1)
+      voice.detune.setValueAtTime(6,start)
+      voice.detune.exponentialRampToValueAtTime(.08,start+.1)
+      gain.gain.exponentialRampToValueAtTime(level*.42,start+.21)
+      gain.gain.exponentialRampToValueAtTime(level*.006,end-.1)
       gain.gain.linearRampToValueAtTime(0,end)
     }
-    voice.connect(gain).connect(stereo).connect(this.track)
+    if(flute)voice.connect(gain)
+    else{
+      // The high partials die before the body of the string.
+      const damping=c.createBiquadFilter()
+      damping.type='lowpass';damping.Q.value=-2
+      damping.frequency.setValueAtTime(Math.min(9000,hz*10),start)
+      damping.frequency.exponentialRampToValueAtTime(hz*1.18,start+.49)
+      voice.connect(damping).connect(gain)
+    }
+    gain.connect(stereo).connect(this.track)
     voice.start(start);voice.stop(end)
   }
   private measure(start:number){
@@ -92,7 +118,7 @@ export class RiverMusic {
     }
     if(this.playing!==active||this.celebrating!==party){
       this.playing=active;this.celebrating=party
-      this.output.gain.setTargetAtTime(active?(party?.32:.16):0,t,active?.38:.14)
+      this.output.gain.setTargetAtTime(active?(party?.34:.2):0,t,active?.38:.14)
     }
     if(active&&this.next<t+.35)this.measure(Math.max(t+.06,this.next))
   }
