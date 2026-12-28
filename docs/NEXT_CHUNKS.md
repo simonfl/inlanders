@@ -1,4 +1,12 @@
-# Active experiment — Can I tell when help is already coming?
+# Active experiment — Is the village worth finishing?
+
+Use one complete run of [Two shores, before the ice](TWO_SHORES_MORNING_268.md) on `00d7d3d`. Simon enjoyed the first year before the ending was legible. Does caring for the same people sustain interest once they have survived winter? Keep the existing village, the choice of shore, relief and both safe and lean suppers.
+
+The strongest alternative is that the work after thaw feels prescribed. Look for a decision the player wants to make, such as changing work to protect supper, or an informed choice to share scarce food. Repeated gathering without a plan or a finish the player cannot find would call for a different response. Use the marks and the player's own description. An agent replay cannot settle preference. Hold expansion for this comparison.
+
+## Earlier experiment — Can I tell when help is already coming?
+
+Vigie confirmed that following the summer advice could expose an unrelated cancellation. The revision names the incoming worker, keeps emergency jobs separate from site orders and describes the remaining meals before freeze. Chrome verified both the active catch and cancelled trip on the same opening.
 
 On `a7f981e` the independent playtester sent Louis fishing at 135s while the village owed food. Five seconds later the summer sheet instructed the player to fish. Only Cancel and Back remained. Simon cares about helping his people and about understanding what workers are doing.
 

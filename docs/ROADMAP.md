@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 — [Play the complete village](NEXT_CHUNKS.md).** The three contradictions in relief, worker focus and the supper forecast are addressed. The installed Chrome copy carried paid work across the update. Keep this level together for the next playtest. The [integrated review](TWO_SHORES_MORNING_268.md) sets out how to distinguish confusing instructions from a second year that runs out of interesting choices.
+
 **December 28 — [Morning review](TWO_SHORES_MORNING_268.md).** Keep the full village and its two shores. Before Simon plays, resolve the [summer recovery conflict](NEXT_CHUNKS.md) where the guide recommends a fishing trip that is already underway. Check installed offline copies across an update. The larger decision is whether players still value the work after thaw. If hosting feels like a checklist, compare a gathering led by the returning households before adding a campaign level. No more production tiers or mandatory winters for this comparison.
 
 **December 28 — [Recover the marked moment](NEXT_CHUNKS.md).** Vigie resumed both an invitation and a booked roof. A separate browser comparison reproduced a false review acknowledgement while offline. Keep local saves independent. The laptop should receive the current village's recording once connectivity returns, even if the player leaves the village paused. Check live reconnection and the whole return to play before changing the game further. Replacing a village still ends its local history of orders.
