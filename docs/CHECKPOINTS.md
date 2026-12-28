@@ -1,4 +1,8 @@
-# Veillée candidate — first overnight comparison
+# Outcome268 — Two shores, before the ice
+
+December 28, 2026. [A veillée for both shores](VEILLEE_268.md), integrated playtest `0b084c5` / `9E16F929AC4D`. One playable outcome covers the seasonal village, scarce canoe, winter, earned work, invitation, hall, shared supper and optional free tending. The browser was rebuilt and checked locally and through the private phone link. Phone-sized Chrome reached supper at 674s, resumed and continued. The five-role review calls for clearer permanent guest progress, a visible gathering before the recap and safer recovery. These remain revisions within 268. Simon's positive first-year reaction predates the ending.
+
+## Earlier internal comparisons
 
 December 27, 2026. Playable 50b1ad2 / build `C2729736FB20`. Simon liked the first year, struggled with building taps, missed invitations and found little purpose after the opening. Keep the opening with reciprocal island requests. Test a visible goal leading to an invitation, a shared hall and a supper with optional continued play. One warm winter is remembered. No further winter is required to finish.
 
