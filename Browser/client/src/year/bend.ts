@@ -59,6 +59,7 @@ export class Bend {
   guests:TransformNode[]=[]
   private state?:Game
   private dirty=true
+  private overview?:{target:Vector3,zoom:number}
   zoom=1
   constructor(public canvas:HTMLCanvasElement){
     this.engine=new Engine(canvas,true,{stencil:true},true)
@@ -144,8 +145,26 @@ export class Bend {
     this.camera.orthoTop=w/a;this.camera.orthoBottom=-w/a
     this.camera.getProjectionMatrix(true)
   }
-  scale(f:number){this.zoom=Math.min(2.75,Math.max(.85,this.zoom*f));this.resize()}
-  home(){this.zoom=1;this.camera.target.set(-.7,0,0);this.resize()}
+  // Frame the trip from hearth to workplace, leaving the skyward edge
+  // clear for the zoom controls. A manual camera gesture keeps the new view.
+  watch(at:number){
+    const site=sites[at],home=sites[0]
+    const aspect=this.canvas.clientWidth/this.canvas.clientHeight
+    const reach=Math.max(5,Math.abs(site.x-home.x)/2+2.6,(Math.abs(site.z-home.z)*.37+3.3)*aspect)
+    this.overview={target:this.camera.target.clone(),zoom:this.zoom}
+    this.camera.target.set((site.x+home.x)/2,0,(site.z+home.z)/2+.38)
+    this.zoom=Math.max(1,12.65/reach)
+    this.resize()
+  }
+  leaveWatch(){
+    if(!this.overview)return
+    this.camera.target.copyFrom(this.overview.target)
+    this.zoom=this.overview.zoom
+    this.overview=undefined
+    this.resize()
+  }
+  scale(f:number){this.overview=undefined;this.zoom=Math.min(2.75,Math.max(.85,this.zoom*f));this.resize()}
+  home(){this.overview=undefined;this.zoom=1;this.camera.target.set(-.7,0,0);this.resize()}
   // Pins and the object beneath them share one gesture. A projected vertical
   // segment catches a roof and its doorstep even when zoomed all the way in.
   hit(x:number,y:number){
@@ -194,6 +213,7 @@ export class Bend {
       if(!prev){this.hover=e.pointerType==='mouse'?locate(e):-1;return}
       const cur={x:e.clientX,z:e.clientY}
       if(tap!==null&&distance(prev,cur)<9)return
+      this.overview=undefined
       tap=null;this.hover=-1;pts.set(e.pointerId,cur)
       if(pts.size===2){
         const [a,b]=[...pts.values()],d=distance(a,b)

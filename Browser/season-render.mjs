@@ -402,11 +402,19 @@ export async function check({url,call,value,folder,sleep}){
     const crew=g.jobs.filter(j=>j.what==='Fishing')
     assert.equal(crew.length,2)
     assert.equal(g.catchLeft,9)
+    const position=()=>value('document.querySelector("[data-site=\\"2\\"]").getBoundingClientRect().toJSON()')
+    const start=await position()
+    await capture('pier-overview')
     await click('#hands')
     await capture('pier-hands')
     await click('#sheet [data-worker="'+crew[1].id+'"]')
     assert.match(await value('document.querySelector("#title").innerText'),/2 fishers · 8 food in 13s/)
     await capture('pier-nets')
+    assert.match(await value('document.querySelector("#hands").innerText'),/ & /)
+    assert(await value('inlandersYear.trace().events.at(-1).zoom>1.7'))
+    assert.deepEqual(await value('inlandersYear.observe()'),g)
+    await click('#actions button:last-child')
+    assert.deepEqual(await position(),start)
     await click('[data-site="2"]')
     assert.match(await value('document.querySelector("#title").innerText'),/2 fishers/)
     for(let i=0;i<5;i++)await click('#zoom button')
@@ -421,6 +429,7 @@ export async function check({url,call,value,folder,sleep}){
     assert(await value('inlandersYear.order({at:8,action:"saw"})'))
     for(let k=0;k<10&&!await value('inlandersYear.observe().stock.food>=12');k++)await click('#next')
     assert.equal(await value('inlandersYear.observe().time'),740)
+    assert(await value('document.querySelector("[data-site=\\"16\\"]").classList.contains("quiet")'))
     await capture('pier-supper-ready')
     await click('[data-site="16"]')
     await click('[data-action="feast"]')
@@ -493,7 +502,8 @@ export async function check({url,call,value,folder,sleep}){
       await click('[data-action="roof"]')
       await value('inlandersYear.advance(8)')
       const status='Roof crew · 2/4 ready · Louis back in 28s'
-      assert.equal(await value('document.querySelector("#hands span").innerText'),status)
+      assert.equal(await value('document.querySelector("#hands").ariaLabel'),status)
+      assert.match(await value('document.querySelector("#hands").innerText'),/Roof crew · 2\/4/)
       await click('#hands')
       await capture('waiting')
       assert.equal(await value('document.querySelectorAll("#sheet [data-worker]").length'),4)
@@ -675,6 +685,24 @@ export async function check({url,call,value,folder,sleep}){
     await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true})
     await sleep(800)
     await wait('document.querySelector("canvas").width===document.querySelector("canvas").clientWidth')
+    const layout=await value(`(()=>{
+      const rect=q=>document.querySelector(q).getBoundingClientRect()
+      const small=[...document.querySelectorAll('#app button')].filter(b=>{
+        const r=b.getBoundingClientRect()
+        return r.width&&(r.width<44||r.height<44)
+      }).map(b=>b.id||b.textContent)
+      return {map:rect('main').height,width:rect('main').width,goal:rect('#goal').top,hands:rect('#hands').top,
+        small,overflow:document.querySelector('#app').scrollWidth>innerWidth}
+    })()`)
+    console.log('Viewport',width,height,layout)
+    assert.deepEqual(layout.small,[])
+    assert(!layout.overflow)
+    if(width===402&&height===681){
+      assert(layout.map>=370)
+      assert.equal(layout.goal,layout.hands)
+      assert.match(await value('document.querySelector("#stores").innerText'),/5\/16/)
+    }
+    if(width===1280)assert.equal(layout.width,980)
     const misses=await value(`[...document.querySelectorAll('#pins button')].filter(b=>{
       if(b.hidden)return false
       const r=b.getBoundingClientRect()

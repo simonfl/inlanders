@@ -11,6 +11,8 @@ header{background:var(--pine);color:#fff6e3;padding:max(env(safe-area-inset-top)
 header strong{font:26px Georgia,serif}
 header small{color:#ead9a6;letter-spacing:.12em;text-transform:uppercase}
 header button{border-color:#ffffff45;color:#fff7dd;background:#ffffff0f}
+#supplies,#priorities{display:contents}
+#beds,.target{display:none}
 #stores{padding:7px 15px;font:600 11px system-ui;text-transform:uppercase;letter-spacing:.05em;color:#625f48;background:#eee8d2}
 #stores b{color:#173d30;font-size:15px;font-variant-numeric:tabular-nums}
 #season{padding:0 14px 9px}
@@ -41,12 +43,12 @@ main,#pins button{touch-action:none!important}
 #pins button.working{color:#ffcf70}
 #pins button.locked{opacity:.56}
 #pins button.active{background:radial-gradient(circle,#ffc875 0 51%,#523725 52% 55%,transparent 57%);color:#523725;z-index:2}
-/* Keep the 44px target over the pier. Leave both workers in view. */
-#pins button.pier-trip:not(:focus-visible){background:none;color:transparent}
-#pins button.pier-trip:not(:focus-visible)::after{content:"";position:absolute;left:6px;top:3px;width:8px;height:8px;border-radius:50%;border:2px solid #234738;background:#ffcf70}
+/* Keep the full 44px target while exposing the crew and finished buildings. */
+#pins button.working:not(:focus-visible){background:none;color:transparent}
+#pins button.working:not(:focus-visible)::after{content:"";position:absolute;left:6px;top:3px;width:8px;height:8px;border-radius:50%;border:2px solid #234738;background:#ffcf70}
 #zoom{position:absolute;right:4px;top:4px;display:flex;gap:2px}
 #zoom button{width:44px;padding:0;font:22px system-ui;box-shadow:0 2px 8px #18493725;background:#fff9e9ec}
-#news{position:absolute;bottom:9px;left:50%;pointer-events:none;transform:translateX(-50%);width:max-content;max-width:95%;border-radius:16px;padding:6px 13px;background:#173d35e6;color:white;font-size:12px}
+#news{position:absolute;top:6px;left:7px;pointer-events:none;width:max-content;max-width:calc(100% - 155px);border-radius:12px;padding:6px 13px;background:#173d35e6;color:white;font-size:12px}
 #news:empty{display:none}
 #orders{padding:9px 11px 10px}
 #title{font-size:13px;margin-bottom:8px;font-weight:550}
@@ -107,6 +109,45 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   #activity small{color:#c5d7c2}
   #pins button{font-size:19px}
   #zoom{right:15px;top:15px;display:grid}
+}
+@media(max-width:959px),(max-height:579px){
+  header{padding:max(env(safe-area-inset-top),3px) 10px 3px 13px}
+  header div{display:flex;align-items:baseline;gap:12px}
+  header strong{font-size:22px}
+  header small{font-size:10px;letter-spacing:.06em;margin:0}
+  header button{padding:4px 10px;font-size:13px}
+  #supplies{display:grid;grid-template-columns:minmax(0,1fr) 102px;background:#f6f0dc}
+  #season{display:contents}
+  #season>div:first-child{position:relative;border-left:1px solid #dcd5b9}
+  #ledger{width:100%;padding:2px 0 19px;font-size:12px}
+  #aim{position:absolute;bottom:5px;width:100%;pointer-events:none;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+  #stores{padding:2px 11px;font-size:10px;background:none;text-align:center}
+  #stores b{display:block;font-size:15px;letter-spacing:0;color:#22563d}
+  #stores b.low{color:#93431f}
+  #stores .target{display:inline;font-weight:500;font-size:13px}
+  #beds{display:block}
+  #stores .held{font-size:9px;letter-spacing:0;color:#855122}
+  #stores:has(.held){padding-block:3px}
+  #forecast{display:none}
+  #forecast.warning{display:block;text-align:center;grid-column:1/-1;padding:4px 0;background:#ffe1aa}
+  #track{grid-column:1/-1;margin:0;border-radius:0;height:4px}
+  #priorities{display:grid;grid-template-columns:minmax(0,1fr) 131px;border-bottom:1px solid #294b3420}
+  #goal{padding:3px 12px}
+  #hands{padding:3px 8px;gap:2px;font-weight:600}
+  #hands small{margin:1px 0 0;font-weight:500}
+  #orders{padding:7px 10px}
+  #title{margin-bottom:6px}
+  footer{padding:6px 10px max(env(safe-area-inset-bottom),6px)}
+}
+@media(max-width:380px){
+  header div{display:block}
+  header strong{font-size:19px}
+  #supplies{grid-template-columns:minmax(0,1fr) 94px}
+  #stores{padding-inline:6px;letter-spacing:0}
+  #stores b{font-size:14px}
+  #priorities{grid-template-columns:minmax(0,1fr) 117px}
+  #goal{padding-inline:7px}
+  #hands{font-size:11px}
 }
 @media(max-height:540px) and (orientation:landscape){
   #app{overflow:auto}main{min-height:260px}

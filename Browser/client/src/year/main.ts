@@ -10,10 +10,10 @@ const root=document.querySelector('#app')!
 root.innerHTML=`
 <header><div><strong>Les Habitants</strong><small id="date"></small></div>
 <button id="menu">Village ☰</button></header>
-<section id="stores"></section>
+<div id="supplies"><section id="stores"></section>
 <section id="season"><div><b id="aim"></b><button id="ledger">Winter plan</button></div>
-<div id="forecast"></div><div id="track"><i></i></div></section>
-<button id="goal"></button><button id="hands" aria-haspopup="dialog"><span></span><b></b></button><aside id="activity"></aside><main><canvas aria-label="Village on the St. Lawrence. Drag to explore and pinch to zoom."></canvas>
+<div id="forecast"></div><div id="track"><i></i></div></section></div>
+<div id="priorities"><button id="goal"></button><button id="hands" aria-haspopup="dialog"><span></span><b>›</b></button></div><aside id="activity"></aside><main><canvas aria-label="Village on the St. Lawrence. Drag to explore and pinch to zoom."></canvas>
 <div id="snow"></div><div id="pins"></div>
 <div id="zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Center village">⌂</button></div>
 <div id="news"></div><div id="parcel" aria-hidden="true"></div></main>
@@ -181,6 +181,11 @@ function workerButtons(){
     const b=button(name,detail,()=>{
       if(modal.open)modal.close()
       select(at)
+      if(j&&el('hands').offsetWidth&&view.canvas.clientHeight>=view.canvas.clientWidth*.65){
+        view.watch(at)
+        record('watch '+name)
+        return
+      }
       const p=view.project(sites[at])
       const {clientWidth:w,clientHeight:h}=view.canvas
       if(p.x<24||p.y<50||p.x>w-24||p.y>h-24)view.camera.target.set(sites[at].x,0,sites[at].z)
@@ -190,7 +195,7 @@ function workerButtons(){
   })
 }
 function neighbors(){
-  sheet('Neighbors','<p>'+crewStatus(game)+(game.roofBooked?'<br>Supplies held. New orders can delay the crew.':' · Select a neighbor to see their workplace.')+'</p>',[back(),...workerButtons()])
+  sheet('Neighbors','<p>'+crewStatus(game)+(game.roofBooked?'<br>Supplies held. New orders can delay the crew.':' · Select a neighbor to watch their work.')+'</p>',[back(),...workerButtons()])
 }
 const menu=()=>sheet('Your village',
   '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
@@ -379,6 +384,7 @@ function restUntilThaw(){
   if(stale||!quietNights(game))return
   modal.close()
   hideAt=0
+  view.leaveWatch()
   selected=view.selected=-1;building=null
   record('sleep until thaw')
   progress(yearLength-day(game),false)
@@ -496,7 +502,7 @@ function caption(i:number){
 }
 function select(i:number){
   if(i>=0&&enabled){unlock();sounds?.cue('select')}
-  leaveParty();selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
+  leaveParty();view.leaveWatch();selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
   render()
 }
 function execute(o:Order){
@@ -505,6 +511,7 @@ function execute(o:Order){
   stopDelivery()
   leaveParty()
   if(!apply(game,o)){say(issue(game,o)||'Unavailable');render();return false}
+  view.leaveWatch()
   run.trace.orders.push({...o,time:game.time})
   if(enabled){unlock();sounds?.cue('place')}
   const aid=o.action==='share'||o.action==='pair'
@@ -644,16 +651,27 @@ function render(){
   el('goal').classList.toggle('ready',!g.celebrated&&(invitationReady(g)||supperReady(g)))
   el('date').textContent='Year '+year(g)+'   ·   '+seasons[k]
   const hold=g.plots[ovenSite()]?.hold
-  el('stores').innerHTML=Object.entries(g.stock).map(([k,v])=>'<span>'+k+' <b>'+v+'</b>'+(hold&&k==='grain'?' · hold 4':'')+'</span>').join('')
+  el('stores').innerHTML=Object.entries(g.stock).map(([k,v])=>{
+    const target=k==='food'?n.food:k==='logs'?n.logs:0
+    const reserve=target?'<span class="target">/'+target+'</span>':''
+    const held=hold&&k==='grain'?'<span class="held"> · hold 4</span>':''
+    return '<span>'+k+' <b class="'+(v<target?'low':'')+'">'+v+reserve+'</b>'+held+'</span>'
+  }).join('')+'<span id="beds">Beds <b>'+beds(g)+'</b></span>'
   el('aim').textContent=frozen(g)?'Next night in '+fmt(n.until):'Freeze in '+fmt(n.until)
   const outlook=winterForecast(g)
+  el('forecast').classList.toggle('warning',!!outlook?.fuelRisk)
   el('forecast').innerHTML=outlook?.fuelRisk?'<b>Oven will use heating logs · check winter plan</b>':'Reserve &nbsp; · &nbsp; <b class="'+(g.stock.food>=n.food?'ready':'')+'">Food '+g.stock.food+'/'+(n.food-g.hunger)+'</b> &nbsp; · &nbsp; <b class="'+(g.stock.logs>=n.logs?'ready':'')+'">Logs '+g.stock.logs+'/'+(n.logs-g.cold)+'</b> &nbsp; · &nbsp; '+beds(g)+' beds'
   el('track').firstElementChild!.setAttribute('style','width:'+(day(g)/540*100)+'%')
   el('play').textContent=paused?'▶ Play':'Ⅱ Pause'
   el('speed').textContent=speed+'×'
-  const job=g.jobs.find(j=>j.kind==='rescue')||g.jobs.find(j=>j.route)||g.jobs[0]
-  el('hands').firstElementChild!.textContent=g.roofBooked?crewStatus(g):g.population+' hands · '+available(g)+' free'+(job?' · '+names[job.id]+' · '+job.what+' '+(2*job.walk+job.work-job.age)+'s':'')
-  el('hands').lastElementChild!.textContent=(!g.roofBooked&&g.jobs.length>1?' · +'+(g.jobs.length-1)+' ':'')+'›'
+  const group=g.jobs.filter(j=>j.at===selected)
+  const job=group[0]||g.jobs.find(j=>j.kind==='rescue')||g.jobs.find(j=>j.route)||g.jobs[0]
+  const free=available(g),hands=el('hands')
+  const summary=g.roofBooked?'Roof crew · '+free+'/4':g.population+' hands · '+free+' free'
+  const next=job?names[job.id]+' · '+(2*job.walk+job.work-job.age)+'s':''
+  const detail=g.roofBooked?'Gathering':group.length===2&&group.every(isPierTrip)?group.map(j=>names[j.id]).join(' & '):next
+  hands.firstElementChild!.innerHTML=summary+(detail?'<small>'+detail+'</small>':'')
+  hands.setAttribute('aria-label',g.roofBooked?crewStatus(g):summary+(job?' · '+job.what+' · '+next:''))
   const workers=workerButtons()
   // Preserve focus and taps across a timer tick.
   const activity=el('activity')
@@ -668,8 +686,8 @@ function render(){
     if(pin.hidden)return
     const s=sites[i],b=g.plots[i].building,j=busy(g,i)
     const choosing=selected>=0 && sites[selected].terrain==='land'
-    const quiet=(!!b || i===0 || (s.terrain==='land' && !choosing)) && !j && selected!==i
-    pin.className=(quiet?'quiet ':'')+(selected===i?'active ':'')+(j?'working ':'')+(j&&isPierTrip(j)?'pier-trip ':'')+(!accessible(g,i)&&i!==cedar?'locked':'')
+    const quiet=(isHall(i)&&g.hall===2)||(!!b || i===0 || (s.terrain==='land' && !choosing)) && !j && selected!==i
+    pin.className=(quiet?'quiet ':'')+(selected===i?'active ':'')+(j?'working ':'')+(!accessible(g,i)&&i!==cedar?'locked':'')
     const symbol=j?'•':b?({field:'W',house:'⌂',yard:'♠',dock:'≈',bridge:'=',oven:'♨',mill:'▤'})[b]:
       ({trees:'♠',land:'+',fish:'≈',water:'=',camp:'⌂',hall:'★',shore:g.shore[i-fishers]?.served===2?'✓':i===fishers?'⚓':'✦'})[s.terrain]
     if(pin.textContent!==symbol)pin.textContent=symbol
@@ -688,6 +706,7 @@ function progress(n:number,stop:boolean){
     tick(game)
     if(enabled&&stages<game.hall+homes(game)+game.plots.filter(p=>p.building).length)sounds?.cue('finish')
     if([0,140,280,420].includes(day(game))){save(true);milestone();break}
+    if(before!==game.log[0])say(game.log[0])
     if(stop && (before!==game.log[0]||jobs!==game.jobs.length || frozen(game)&&day(game)%30===0))break
   }
   render()
@@ -764,8 +783,13 @@ view.engine.runRenderLoop(()=>{
       if(enabled&&game.jobs.length&&now-lastCue>1150){
         if(view.paddling){sounds?.cue('paddle');lastCue=now}
         else {
-        const j=game.jobs.find(j=>j.age>=j.walk && j.age<j.walk+j.work)
-        if(j){sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'?'wood':'soil');lastCue=now}
+          const working=game.jobs.filter(j=>j.age>=j.walk && j.age<j.walk+j.work)
+          const j=working.find(j=>j.at===selected)||working[0]
+          if(j){
+            sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'?'wood':
+              j.at===2?'paddle':'soil')
+            lastCue=now
+          }
         }
       }
     }
@@ -784,6 +808,6 @@ view.engine.runRenderLoop(()=>{
       pin.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)'
     })
   }
-  const news=view.gathering?'':now<hideAt?message:game.log[0]||''
+  const news=view.gathering||now>=hideAt?'':message
   if(el('news').textContent!==news)el('news').textContent=news
 })

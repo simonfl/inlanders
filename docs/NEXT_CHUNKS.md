@@ -1,4 +1,12 @@
-# Active experiment — Can a village earn its way back after one hungry night?
+# Active experiment — Can I watch my neighbors work without losing the winter plan?
+
+Vigie and the whole-game panel both saw a 259px strip of river on the 402 × 681 phone. Seven bands of interface and a persistent notice competed with people for attention. Simon likes the lean controls and the pressure of running low. Keep that information visible as we make more room for the work he earned.
+
+In one session compare the same opening and pier on `ed4ca01` with a single reserve display, a shared goal and labor row, unobstructed work and a closer view from the roster. Keep the village camera under player control. Aim for about 55% village in ordinary play with 44px controls and keep the desktop sidebar. Check the invitation, roof wait, heating warning, mixed crews, hall and both ends of a trip. Reject if it is harder to tell what is owed or what to do, or if the extra space only shows empty ground. The competing explanation is that small figures and indistinct work matter more than the height of the view.
+
+## Earlier experiment — Can a village earn its way back after one hungry night?
+
+**Decision after live play.** Keep recovery. Vigie owed four food and two logs after three hard nights. Preparation mattered and the fully recovered village could host without forfeiting another year.
 
 Two pier villages reached the same full table at 843 seconds. Only one could host, because the other had once owed one food. Vigie saw an otherwise ready island wait from 762 to 1682 seconds. Test whether current relief, a first thaw, six housed neighbors, four guests, a finished hall and the actual supper cost are enough. Keep a warm winter as a distinction and make the state at thaw legible. Keep every price, journey and night unchanged.
 
