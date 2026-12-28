@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {fishers,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
 const rand=(i:number)=>Math.abs(Math.sin(i*478.13+16.7)*1943.88)%1
@@ -31,7 +31,11 @@ export class Bend {
   smoke:Mesh[]=[]
   colors=-1
   island?:TransformNode
-  lanterns=-1
+  shoreKey=''
+  canoe:TransformNode
+  blade:TransformNode
+  paddling=false
+  private dirty=true
   zoom=1
   constructor(public canvas:HTMLCanvasElement){
     this.engine=new Engine(canvas,true,{stencil:true},true)
@@ -44,7 +48,22 @@ export class Bend {
     sky.intensity=.74;sky.groundColor=Color3.FromHexString('#c8997a')
     const sun=new DirectionalLight('sun',new Vector3(-.6,-1,.65),this.scene)
     sun.intensity=.64
-    new ResizeObserver(()=>this.resize()).observe(canvas)
+    new ResizeObserver(()=>{this.dirty=true}).observe(canvas)
+    const canoe=this.canoe=new TransformNode('Birchbark canoe',this.scene)
+    this.ball(canoe,0,0,0,.88,.43,2.4,'#a5512e')
+    this.ball(canoe,0,.095,0,.78,.35,2.17,'#f4ca83')
+    this.ball(canoe,0,.16,0,.62,.26,1.95,'#774731')
+    for(const q of [-1,1]){
+      this.box(canoe,0,.19,q*.46,.7,.09,.18,straw)
+      this.box(canoe,0,.13,q*1.06,.19,.22,.55,'#bd6f34').rotation.x=-q*.54
+      this.box(canoe,q*.54,-.08,-.57,.052,.04,1.27,'#cbf6e9').rotation.y=-q*.24
+    }
+    this.blade=new TransformNode('paddle',this.scene)
+    this.blade.parent=canoe
+    this.blade.position.set(.39,.54,0)
+    this.box(this.blade,0,0,0,.08,1.35,.07,timber)
+    this.box(this.blade,0,-.57,0,.12,.52,.26,straw)
+    this.blade.rotation.z=.45
     this.resize()
     this.inputs()
     for(let i=0;i<6;i++)this.actors.push(this.person(i))
@@ -52,11 +71,16 @@ export class Bend {
     for(const m of this.smoke)m.parent=null
   }
   resize(){
-    this.engine.resize()
-    const a=this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight)
+    const {clientWidth:width,clientHeight:height}=this.canvas
+    if(!width||!height)return
+    this.dirty=false
+    this.engine.setSize(Math.max(1,Math.round(width/this.engine.getHardwareScalingLevel())),
+      Math.max(1,Math.round(height/this.engine.getHardwareScalingLevel())))
+    const a=width/height
     const w=Math.max(12.65,6.45*a)/this.zoom
     this.camera.orthoLeft=-w;this.camera.orthoRight=w
     this.camera.orthoTop=w/a;this.camera.orthoBottom=-w/a
+    this.camera.getProjectionMatrix(true)
   }
   scale(f:number){this.zoom=Math.min(2.75,Math.max(.85,this.zoom*f));this.resize()}
   home(){this.zoom=1;this.camera.target.set(-.7,0,0);this.resize()}
@@ -242,8 +266,7 @@ export class Bend {
       }
     }else if(site.terrain==='fish'){
       if(frozen(g))this.ball(r,.98,-.12,0,1.05,.14,1.05,'#2b5d6d')
-      else this.cone(r,.98,.03,0,.65,2.05,'#835134',.52).rotation.x=Math.PI/2
-      if(!frozen(g))this.box(r,.98,.33,0,.45,.1,1.67,straw)
+      else for(const n of [-1,0,1])this.ball(r,1+n*.35,-.1,n*.53,.21,.15,.43,'#b2e2d3')
       if(b==='dock'){
         this.box(r,0,.23,0,2.4,.27,1.38,timber)
         this.house(r,-.65,.22,.63,'#295958')
@@ -266,19 +289,33 @@ export class Bend {
   }
   render(g:Game,fraction:number,clock:number){
     if(season(g)!==this.colors)this.terrain(season(g))
-    if(this.lanterns!==g.helped){
-      this.lanterns=g.helped
+    if(this.dirty)this.resize()
+    const key=[this.colors,...g.shore.flatMap(s=>[s.homes,s.served])].join('.')
+    if(this.shoreKey!==key){
+      this.shoreKey=key
       this.island?.dispose()
-      const shore=this.island=new TransformNode('island lanterns',this.scene)
-      for(let n=0;n<4;n++){
-        const x=6.6+n*1.16,z=-.92-Math.sin(n)*.35
-        this.box(shore,x,.48,z,.09,.92,.09,timber)
-        this.box(shore,x,1,z,.37,.46,.37,n<g.helped?'#ffc455':'#554437')
-        this.cone(shore,x,1.32,z,.64,.33,n<g.helped?clay:timber)
-        if(n<g.helped)this.ball(shore,x,.05,z,.99,.06,.96,'#ffc455')
-      }
+      const shore=this.island=new TransformNode('Island households',this.scene)
+      g.shore.forEach((s,k)=>{
+        const site=sites[fishers+k]
+        for(let n=0;n<2;n++){
+          const x=site.x+(n-.5)*1.45,z=site.z-n*.42
+          if(n<s.homes)this.house(shore,x,z,.56,k?clay:'#33676b')
+          else {
+            for(const q of [-1,1])this.box(shore,x+.29*q,.43,z,.09,1.12,1.13,'#ecd3a0').rotation.z=q*.58
+            this.box(shore,x,.32,z-.4,.33,.65,.19,timber)
+          }
+          this.box(shore,x,.37,z-.77,.085,.78,.09,timber)
+          this.box(shore,x,.82,z-.77,.29,.39,.29,n<s.served?'#ffc455':'#554437')
+          if(n<s.served)this.ball(shore,x,.04,z-.77,.8,.06,.76,'#ffc455')
+        }
+      })
       this.merge(shore)
     }
+    const boat=this.canoe
+    boat.setEnabled(!frozen(g))
+    boat.position.set(2.15,-.04,-1.8)
+    boat.rotation.y=.45
+    this.paddling=false
     sites.forEach((_,i)=>this.plot(g,i))
     this.actors.forEach((r,i)=>{
       r.setEnabled(i<g.population)
@@ -288,7 +325,7 @@ export class Bend {
       if(j){
         const age=j.age+fraction,back=age>=j.walk+j.work
         const pct=back?1-(age-j.walk-j.work)/j.walk:Math.min(1,age/j.walk)
-        const route=j.at===0?[origin,{x:6.6+g.helped*1.16,z:-.92-Math.sin(g.helped)*.35}]:path(j.at)
+        const route=path(j.at,j.route)
         route[0]=origin
         let d=route.slice(1).reduce((s,p,k)=>s+distance(p,route[k]),0)*pct
         const working=pct===1
@@ -303,7 +340,18 @@ export class Bend {
           }
           d-=l
         }
-        loaded=j.at===0?!back:back&&!j.plan
+        if(j.route==='canoe'){
+          const afloat=x>=route[1].x && x<=route[2].x
+          boat.position.set(Math.min(route[2].x,Math.max(route[1].x,x)),-.04+.035*Math.sin(clock*4),route[1].z)
+          boat.rotation.y=(back?-1:1)*Math.PI/2
+          this.paddling=afloat
+          if(afloat){
+            step=0
+            chop=Math.sin(age*4.2)
+            this.blade.rotation.x=chop*.89
+          }
+        }
+        loaded=j.load?!back:back&&!j.plan
       }else r.rotation.y=Math.atan2(sites[0].x-x,-z)
       r.position.set(x,.06+Math.abs(step)*.055,z)
       const parts=r.getChildMeshes()
@@ -312,6 +360,7 @@ export class Bend {
       parts[6].rotation.x=loaded?-.93:chop*.98+step*.54
       parts[7].setEnabled(loaded)
     })
+    this.blade.setEnabled(this.paddling)
     this.smoke.forEach((m,i)=>{
       const p=(clock*.24+i/7)%1
       m.setEnabled(!g.cold)

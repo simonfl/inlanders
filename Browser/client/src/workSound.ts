@@ -1,6 +1,6 @@
 import type { State, View } from './types';
 
-export type WorkSound = 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'saw' | 'place';
+export type WorkSound = 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'saw' | 'place';
 // Shared PCM generator: the browser and the developer audition use the same samples.
 export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Array {
   const seconds = kind === 'water' ? 4 : kind === 'wood' ? .24 : .17;
@@ -14,6 +14,9 @@ export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Ar
       // Soft filtered movement without sharp clicks; equal endpoints for looping.
       const edge = Math.min(1, t / .15, (seconds - t) / .15);
       samples[i] = (low * .1 + smooth * .5) * edge;
+    } else if(kind==='paddle'){
+      const u=t/seconds
+      samples[i]=(low*.82+noise*.055)*Math.sin(Math.PI*u)**2*(1-u)
     } else if(kind==='saw'){
       samples[i]=(noise-low)*(.045+.025*Math.sin(2*Math.PI*t*95))*Math.sin(Math.PI*t/seconds);
     } else {

@@ -1,3 +1,11 @@
+# Active experiment — Two shores, before the ice
+
+December 27. Revise the first winter in one session. Critic could solve the fixed plots by year two and found four identical trips repetitive. The reported owner choice combines the seasonal village with an inhabited far bank. Earlier experiments are inactive.
+
+Will I risk my own reserves to help the fishing families or the woodcutters before freeze-up, then care about what comes back? One visible canoe competes with cedar cutting until a bridge frees the crossing. Each pair can return a different winter supply. Late help still matters at thaw. Compare with 9f4fe88 on the same bend, preserving the household economy. The alternative explanation is simply too much surplus by year two. Reject if sending everything immediately is always best or the return feels like a number on a timer. Look for a changed plan, including skipping a trip, on independent ordinary controls and a later year. Keep this a provisional comparison pending human play.
+
+---
+
 # Active experiment — The first winter
 
 Simon chose the seasonal settlement on December 27. This supersedes the river rescue proposal and restores seasons. Keep descendants in the story only.

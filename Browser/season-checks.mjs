@@ -37,7 +37,7 @@ for(const route of ['pier','bread','housing']){
       if(route==='housing'){
         assert.equal(beds(g),4)
         assert(g.totalBread>=18)
-        plan.push([0,'share'],[0,'share'],[0,'share'],[0,'share'],[2,'ice'])
+        plan.push([13,'pair'],[14,'pair'],[2,'ice'])
       }
     }
     if(plan.length){
@@ -67,21 +67,74 @@ for(const [winter,resource,cost] of [[1,'planks',2],[2,'grain',3]]){
   const g=fresh()
   g.time=winter*540+420
   g.stock={food:32,logs:24,grain:0,planks:0}
-  assert(!order(g,0,'share'))
+  assert(!order(g,13,'share'))
   g.stock[resource]=4*cost
   for(let i=0;i<4;i++){
-    assert(order(g,0,'share'))
-    assert(!order(g,0,'share'))
+    const site=13+Math.floor(i/2)
+    assert(order(g,site,'share'))
+    assert(!order(g,site,'share'))
     assert.equal(g.helped,i)
     advance(g,19)
     assert.equal(g.helped,i+1)
     assert.equal(g.stock[resource],cost*(3-i))
   }
-  assert(!order(g,0,'share'))
+  assert(!order(g,13,'share'))
+  advance(g,44)
+  assert.deepEqual(g.thawCargo,{food:5,logs:6})
+  assert.equal(g.lastHelped,4)
+  assert.equal(g.helped,0)
+  assert.deepEqual(g.shore.map(s=>s.homes),[2,2])
 }
 const late=fresh()
 late.time=521;late.stock.logs=20
-assert(!order(late,0,'share'))
+assert(!order(late,13,'share'))
+const boat=fresh()
+assert(!order(boat,10,'yard')&&!order(boat,11,'field'))
+assert(order(boat,10,'cut'))
+assert.equal(boat.jobs[0].route,'canoe')
+assert.equal(issue(boat,{at:13,action:'share'}),'Canoe in use')
+advance(boat,15)
+assert(order(boat,10,'cancel'))
+assert.equal(boat.plots[10].stock,15)
+assert(order(boat,10,'cut'))
+advance(boat,36)
+assert.equal(boat.stock.logs,5)
+assert(order(boat,13,'share'))
+assert(order(boat,13,'cancel'))
+assert.equal(boat.stock.logs,5)
+assert.equal(boat.stock.food,3)
+const split=fresh()
+split.time=382;split.stock.food=22;split.stock.logs=29
+assert(order(split,13,'pair'))
+assert(!order(split,14,'share'))
+advance(split,38)
+assert.equal(split.stock.food,21)
+assert.equal(split.shore[0].returned,true)
+assert(order(split,14,'pair'))
+advance(split,120)
+assert.equal(split.stock.food,1)
+assert.equal(split.stock.logs,7)
+assert.equal(split.lastHard,0)
+assert.deepEqual(split.thawCargo,{logs:6})
+assert.equal(split.jobs.length,0)
+const ice=fresh()
+ice.time=383;ice.stock.logs=10
+assert(!order(ice,13,'pair'))
+assert(order(ice,13,'share'))
+advance(ice,29)
+assert(!order(ice,13,'pair'))
+assert(!order(ice,10,'cut'))
+const bridged=fresh()
+bridged.stock.logs=30;bridged.stock.food=30
+assert(order(bridged,9,'bridge'))
+assert(order(bridged,10,'cut'))
+advance(bridged,28)
+assert.equal(bridged.jobs[0].route,'canoe')
+assert(order(bridged,13,'pair')&&order(bridged,14,'pair'))
+assert.equal(bridged.jobs[1].route,'bridge')
+advance(bridged,28)
+assert.equal(bridged.helped,4)
+assert.equal(bridged.stock.logs,21)
 // Deterministic exploratory agent uses the player's legal orders only.
 for(let seed=1;seed<=10;seed++){
   let n=seed
