@@ -436,6 +436,70 @@ assert.equal(winterForecast(saved).supperIn,0)
 assert(order(saved,15,'shared'))
 assert.equal(saved.stock.food,0)
 assert(!order(saved,15,'shared'))
+// A second fisher only leaves with the first. A partial last basket is
+// legitimate, and fish in transit must never count as delivered food.
+function fishingCamp(time=680){
+  const g=fresh()
+  Object.assign(g,{time,winters:1,population:6,catchLeft:17})
+  g.plots[2].building='dock';g.shore[0].homes=2
+  return g
+}
+const catchCrew=g=>g.jobs.filter(j=>j.at===2&&j.kind==='auto')
+for(const [count,pantry,workers] of [[0,0,0],[1,5,1],[4,5,1],[5,5,2],[8,5,2],[17,19,2],[17,20,1],[17,24,0]]){
+  const g=fishingCamp()
+  g.catchLeft=count;g.stock.food=pantry
+  tick(g)
+  const fishing=catchCrew(g)
+  assert.equal(fishing.length,workers)
+  assert.equal(new Set(fishing.map(j=>j.id)).size,workers)
+  assert.equal(g.stock.food,pantry)
+  const amount=Math.min(count,workers*4)
+  assert.equal(g.catchLeft,count-amount)
+  if(workers){
+    assert(!order(g,2,'cancel')&&!order(g,2,'remove'))
+    assert(order(g,2,'pause'))
+    const trace={version:1,base:structuredClone(g),orders:[]}
+    advance(g,22)
+    assert.equal(g.stock.food,pantry)
+    advance(g,15)
+    assert.equal(g.stock.food,pantry+amount)
+    assert.equal(catchCrew(g).length,0)
+    assert.deepEqual(replay(trace,g.time),g)
+  }
+}
+for(const limit of ['four','one home','oven','roof','food coming']){
+  const g=fishingCamp()
+  g.stock.logs=20;g.stock.grain=4
+  if(limit==='four')g.population=4
+  if(limit==='one home')g.shore[0].homes=1
+  if(limit==='oven'||limit==='food coming'){
+    g.plots[5].building='oven'
+    if(limit==='oven'){
+      for(const [i,a] of [[1,'cut'],[3,'cut'],[10,'cut'],[4,'field']])assert(order(g,i,a))
+    }else g.stock.food=14
+  }
+  if(limit==='roof'){
+    g.stock.planks=4;g.hallAt=15;g.hall=1
+    assert(order(g,15,'roof'))
+    assert(order(g,1,'cut'))
+  }
+  tick(g)
+  assert.equal(catchCrew(g).length,1,limit)
+  if(limit==='oven')assert(g.jobs.some(j=>j.what==='Baking'))
+}
+for(const [start,lands] of [[941,true],[942,false]]){
+  const g=fishingCamp(start)
+  tick(g)
+  assert.equal(catchCrew(g).length,2)
+  advance(g,959-start)
+  assert.equal(catchCrew(g).length,lands?2:0)
+  assert.equal(order(g,2,'cancel'),false)
+  assert.equal(options(g,2).includes('ice'),!lands)
+  advance(g,6)
+  assert.equal(g.stock.food,lands?10:2) // meal at 945, then both baskets or neither
+  assert.equal(g.catchLeft,0)
+  assert.equal(catchCrew(g).length,0)
+}
 // Deterministic exploratory agent uses the player's legal orders only.
 for(let seed=1;seed<=10;seed++){
   let n=seed

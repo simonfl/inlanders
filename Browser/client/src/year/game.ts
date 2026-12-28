@@ -121,7 +121,11 @@ export function options(g:Game,i:number):Action[]{
   if(sites[i].terrain==='shore')return busy(g,i)?['cancel']:['share','pair']
   if(!accessible(g,i))return i===cedar?(busy(g,i)?['cancel']:['cut']):[]
   if(!i)return welcomes(g)
-  if(i===2 && frozen(g))return busy(g,i)?['cancel']:['ice']
+  if(i===2&&frozen(g)){
+    const trip=busy(g,i)
+    // A catch already on its return walk lands before ice fishing starts.
+    return trip?trip.kind==='auto'?[]:['cancel']:['ice']
+  }
   const p=g.plots[i],j=busy(g,i)
   if(j && j.kind!=='auto')return ['cancel']
   if(p.building){
@@ -142,7 +146,7 @@ export function options(g:Game,i:number):Action[]{
 export const nearWheat=(g:Game,i:number)=>g.plots.some((p,k)=>p.building==='field' && distance(sites[i],sites[k])<5.1)
 export function request(g:Game,i=fishers):{reason:string,cost:Goods}{
   switch(year(g)%3){
-    case 2:return {reason:'Repair storm-damaged roofs',cost:{planks:2,logs:1}}
+    case 2:return {reason:'Repair storm-damaged island roofs',cost:{planks:2,logs:1}}
     case 0:return {reason:'Save seed for spring',cost:{grain:3,food:1}}
     default:return i===fishers?{reason:'Smoke the catch',cost:{logs:2}}:{reason:'Feed the woodcutters',cost:{food:3}}
   }
@@ -313,7 +317,7 @@ export function apply(g:Game,o:Order):boolean{
   return true
 }
 
-function finish(g:Game,j:Job){
+function finish(g:Game,j:Job,partner?:Job){
   const p=g.plots[j.at]
   if(isHall(j.at)){
     if(j.what!=='Helping at hall'){
@@ -342,6 +346,11 @@ function finish(g:Game,j:Job){
     if(j.what==='Baking')g.totalBread+=6
     if(j.what==='Harvesting')p.ripe=0
     if(j.kind==='auto')p.next=g.time+(j.what==='Logging'?20:14)
+    if(partner){
+      note(g,(j.gain.food!+partner.gain.food!)+' food home · '+names[partner.id]+' & '+names[j.id])
+      return
+    }
+    if(isPierTrip(j)&&busy(g,j.at))return // the second basket reports both
     const [key,n]=Object.entries(j.gain)[0]
     note(g,n+' '+key+' home · '+names[j.id])
   }
@@ -372,7 +381,14 @@ function recover(g:Game){
       19,{},k==='food'?{food:2}:{logs:2})
   }
 }
+export const isPierTrip=(j:Job)=>j.at===2&&j.kind==='auto'
+function sendFisher(g:Game){
+  const food=Math.min(4,g.catchLeft)
+  g.catchLeft-=food
+  start(g,2,'auto','Fishing',13,{},{food})
+}
 function automate(g:Game){
+  let launching=false
   for(const [i,p] of g.plots.entries()){
     if(!available(g))break
     if(!p.building||p.rest||busy(g,i)||p.next>g.time)continue
@@ -381,8 +397,8 @@ function automate(g:Game){
       case 'yard':if(!frozen(g)&&g.stock.logs<18)auto('Logging',14,{logs:sites[i].far?7:4});break
       case 'dock':
         if(!frozen(g)&&g.stock.food<24 && g.catchLeft){
-          const food=Math.min(4,g.catchLeft)
-          g.catchLeft-=food;auto('Fishing',13,{food})
+          sendFisher(g)
+          launching=true
         }
         break
       case 'field':if(!frozen(g)&&p.ripe && g.time>=p.ripe)auto('Harvesting',9,{grain:sites[i].far?12:8});break
@@ -390,17 +406,25 @@ function automate(g:Game){
         auto('Baking',nearWheat(g,i)?7:19,{food:6},{grain:2,logs:1})
     }
   }
+  // Only pair departures on the same tick. Rescue, booked crews and each
+  // ordinary workplace have first claim on hands. Count food already out.
+  if(launching&&available(g)&&g.catchLeft&&deepWater(g)){
+    const incoming=g.jobs.reduce((sum,j)=>sum+(j.gain.food||0),0)
+    if(g.stock.food+incoming<24)sendFisher(g)
+  }
 }
 // Jobs are paid up front and products only exist after the return walk.
 // Emergency jobs take free hands before production. The calendar never stalls.
 export function tick(g:Game){
   g.time++
   const d=day(g)
+  let firstFisher:Job|undefined
   for(const j of [...g.jobs]){
     j.age++
     if(j.age>=2*j.walk+j.work){
       g.jobs.splice(g.jobs.indexOf(j),1)
-      finish(g,j)
+      finish(g,j,isPierTrip(j)?firstFisher:undefined)
+      if(isPierTrip(j))firstFisher=j
     }
   }
   // Two more loads at the next run, never on rebuilding or toggling a pier.

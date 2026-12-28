@@ -97,7 +97,7 @@ export async function check({url,call,value,folder,sleep}){
       }
       const run=api.trace()
       api.advance(1)
-      localStorage.setItem('inlanders-year-9','{')
+      localStorage.setItem('inlanders-year-10','{')
       return run
     })()`)
     assert.equal(recovered.trace.base.time,2160)
@@ -105,12 +105,12 @@ export async function check({url,call,value,folder,sleep}){
     const fail=await call('Page.addScriptToEvaluateOnNewDocument',{source:`
       const set=Storage.prototype.setItem
       Storage.prototype.setItem=function(k,v){
-        if(k==='inlanders-year-9')throw new DOMException('Simulated quota','QuotaExceededError')
+        if(k==='inlanders-year-10')throw new DOMException('Simulated quota','QuotaExceededError')
         set.call(this,k,v)
       }`})
     await call('Page.reload')
     await wait('!!window.inlandersYear && inlandersYear.observe().time===2160 && !document.querySelector("dialog").open')
-    assert.deepEqual(await value('JSON.parse(localStorage.getItem("inlanders-year-9-old"))'),recovered)
+    assert.deepEqual(await value('JSON.parse(localStorage.getItem("inlanders-year-10-old"))'),recovered)
     assert.deepEqual(await value('inlandersYear.trace().marks'),recovered.marks)
     await call('Page.removeScriptToEvaluateOnNewDocument',fail)
     await call('Page.addScriptToEvaluateOnNewDocument',{source:`
@@ -292,6 +292,59 @@ export async function check({url,call,value,folder,sleep}){
     await value('inlandersYear.advance(38)')
     assert.deepEqual(await value('inlandersYear.observe().shore.map(s=>s.homes)'),[2,2])
     console.log('PASS guest list directs a partial thaw to the missing homes')
+    return
+  }
+  if(url.searchParams.has('nets')){
+    // Timed ordinary commands from the pier-only island playthrough. The
+    // old one-person pier could serve at 888. The hall opens at 672.
+    const setup=await value(`(()=>{
+      const api=inlandersYear,modal=document.querySelector('dialog')
+      modal.close()
+      for(const [time,at,action] of [
+        [10,1,'cut'],[17,3,'cut'],[18,2,'fish'],[23,10,'cut'],[30,1,'cut'],[39,3,'cut'],
+        [50,2,'dock'],[77,8,'mill'],[77,13,'pair'],[115,8,'saw'],[135,10,'cut'],[138,4,'house'],
+        [174,8,'saw'],[188,14,'pair'],[211,7,'house'],[248,1,'cut'],[248,3,'cut'],[248,10,'cut'],
+        [280,9,'bridge'],[303,1,'cut'],[303,3,'cut'],[317,8,'saw'],[420,2,'ice'],[450,2,'ice'],
+        [480,2,'ice'],[510,2,'ice'],[540,5,'house'],[540,1,'cut'],[540,3,'cut'],[564,0,'invitePier'],
+        [564,8,'saw'],[564,10,'cut'],[564,1,'cut'],[564,3,'cut'],[564,16,'frame'],[614,16,'roof'],
+        [614,10,'cut'],[672,8,'saw']]){
+        while(api.observe().time<time){api.advance(time-api.observe().time);modal.close()}
+        if(!api.order({at,action}))return action+' at '+time
+      }
+      return api.observe().hall
+    })()`)
+    assert.equal(setup,2)
+    await click('#next')
+    assert.equal(await value('inlandersYear.observe().time'),675)
+    await click('#next')
+    assert.equal(await value('inlandersYear.observe().time'),680)
+    await click('#sheet button:last-of-type')
+    await value('inlandersYear.advance(10)')
+    const g=await value('inlandersYear.observe()')
+    const crew=g.jobs.filter(j=>j.what==='Fishing')
+    assert.equal(crew.length,2)
+    assert.equal(g.catchLeft,9)
+    await click('#hands')
+    await capture('pier-hands')
+    await click('#sheet [data-worker="'+crew[1].id+'"]')
+    assert.match(await value('document.querySelector("#title").innerText'),/2 fishers · 8 food in 13s/)
+    await capture('pier-nets')
+    await call('Page.reload')
+    await sleep(2000)
+    await wait('window.inlandersYear?.observe().time===690')
+    assert.deepEqual(await value('inlandersYear.observe()'),g)
+    await value('inlandersYear.advance(13)')
+    assert(await value('inlandersYear.order({at:8,action:"saw"})'))
+    for(let k=0;k<10&&!await value('inlandersYear.observe().stock.food>=12');k++)await click('#next')
+    assert.equal(await value('inlandersYear.observe().time'),740)
+    await capture('pier-supper-ready')
+    await click('[data-site="16"]')
+    await click('[data-action="feast"]')
+    const final=await value('inlandersYear.observe()'),run=await value('inlandersYear.trace()')
+    assert.equal(final.celebrated,740)
+    assert.equal(final.stock.food,1)
+    assert.deepEqual(JSON.parse(JSON.stringify(replay(run.trace,run.time))),final)
+    console.log('PASS both baskets, crew tap, save/reload, next events, island supper after 68s and replay')
     return
   }
   if(url.searchParams.has('bakery')){
@@ -505,7 +558,7 @@ export async function check({url,call,value,folder,sleep}){
     const newer=await second('inlandersYear.advance(10);document.querySelector("#mark").click();inlandersYear.trace()')
     await wait('document.querySelector("dialog[open] h1")?.textContent.includes("another tab")')
     await value('window.dispatchEvent(new Event("pagehide"));document.querySelector("#mark").click()')
-    assert.deepEqual(await second('JSON.parse(localStorage.getItem("inlanders-year-9"))'),newer)
+    assert.deepEqual(await second('JSON.parse(localStorage.getItem("inlanders-year-10"))'),newer)
     await call('Target.closeTarget',{targetId},null)
     await sleep(500)
     await click('#sheet button')

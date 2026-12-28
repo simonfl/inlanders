@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {hall,islandHall,hallSite,hallVisible,isHall,crossing,type Goods,fishers,woodcutters,cedar,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {isPierTrip,hall,islandHall,hallSite,hallVisible,isHall,crossing,type Goods,fishers,woodcutters,cedar,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
 const islandPins=new Set([9,cedar,11,fishers,woodcutters,islandHall])
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
@@ -666,11 +666,12 @@ export class Bend {
       parts[6].rotation.x=t<1?-1:0
       parts[4].rotation.x=t<1?-.52*step:-.75+.6*Math.sin(2*partyTime+i*2)
     })
+    const fishing=g.jobs.filter(isPierTrip)
     this.actors.forEach((r,i)=>{
       r.setEnabled(i<g.population)
       const j=g.jobs.find(t=>t.id===i)
       const origin={x:sites[0].x+(i%3-1)*.65,z:-(1.5+Math.floor(i/3)*.57)}
-      let x=origin.x,z=origin.z,step=0,chop=0,loaded=false
+      let x=origin.x,z=origin.z,step=0,chop=0,deck=0,loaded=false
       if(this.gathering){
         const t=Math.min(1,elapsed/(1.3+.14*i))
         x=table.x+(i-2.5)*(.56+.12*(1-t));z=table.z-2.52-1.26*(1-t)
@@ -695,6 +696,20 @@ export class Bend {
           }
           d-=l
         }
+        if(j.kind==='rescue'&&j.at===2){
+          // Gather emergency food on the near bank, clear of the pier.
+          x-=1.44*pct;z-=1.2*pct
+        }
+        if(isPierTrip(j)){
+          // Work on the open side of the pier, clear of the little shed.
+          const side=fishing.indexOf(j)
+          x+=pct*(.19+side*.74);z+=pct*(side?.24:-.34)
+          deck=.32*Math.max(0,(pct-.82)/.18)
+          if(working){
+            r.rotation.y=Math.PI/2+(side?-.38:.38)
+            chop=-.85+.62*Math.sin(4*age+side*Math.PI)
+          }
+        }
         if(isHall(j.at)){
           const crew=g.jobs.filter(other=>other.at===j.at)
           const file=crew.indexOf(j)-(crew.length-1)/2
@@ -713,7 +728,7 @@ export class Bend {
         }
         loaded=isHall(j.at)?age<j.walk:j.load?!back:back&&!j.plan
       }else r.rotation.y=Math.atan2(sites[0].x-x,-z)
-      r.position.set(x,.06+Math.abs(step)*.055,z)
+      r.position.set(x,.06+deck+Math.abs(step)*.055,z)
       const parts=r.getChildMeshes()
       parts[3].rotation.x=step*.61;parts[5].rotation.x=-step*.61
       parts[4].rotation.x=loaded?-.93:-step*.54

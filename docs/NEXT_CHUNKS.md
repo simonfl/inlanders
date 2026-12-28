@@ -1,4 +1,12 @@
-# Active experiment — Who brings the welcome meal?
+# Active experiment — Can spare hands bring supper home?
+
+Vigie saw five idle neighbors and one worker fishing after the hall opened. Replaying the two pier-only routes on `22e1451` gave waits of 216 and 162 simulation seconds between a finished hall and enough food. A trial with two hands cut those waits to 68 and 45 seconds. The alternative explanation is that the wait comes from too little to decide, even with a faster crew.
+
+In one session let the established six-person village send a spare worker with the fisher, after regular assignments. Keep one worker in the opening and the same seasonal shoals, meal costs and walking times. Show both on the pier and report the combined catch and time until home. Replay both routes, try to starve a booked crew or duplicate a catch around freeze and compare pressure at the welcome. Reject if the helper displaces ordinary work, erases the invitation decision, or just moves the idle stretch. Ask Vigie to time the finish through ordinary controls and question the whole arc.
+
+## Earlier experiment — Who brings the welcome meal?
+
+**Decision after live play.** Keep the one-time offer and larger seasonal shoals. Vigie reached a real fork with seven food in spring. Accepting help earned the summer run, whereas waiting for eight saved the help for supper. The remaining bottleneck was unloading the catch with five people idle.
 
 Vigie’s no-pier village came through winter with one food, four grain and no logs. On `f49a676` the only welcome costs eight food. Does an earned alternative give that village a reason to plan the first thaw differently? The risk is that every village simply buys the cheapest option and ends up on the same checklist a few seconds sooner.
 
