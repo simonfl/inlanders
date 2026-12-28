@@ -215,10 +215,15 @@ export async function check({url,call,value,folder,sleep}){
     await value(`for(let t=0;t<180&&inlandersYear.preview({at:${site},action:'${meal}'});t++){inlandersYear.advance(1);document.querySelector('dialog').close()}`)
     assert.equal(await value('inlandersYear.observe().hall'),2)
     await capture(island?'island-village':'village')
-    assert.match(await value('document.querySelector("#actions").innerText'),/Places/)
+    assert.match(await value('document.querySelector("#actions").innerText'),island?/Build/:/Places/)
     await click('#actions button:nth-child(3)')
-    assert.equal(await value('document.querySelector("dialog h1").innerText'),'Along the river')
-    await click('#sheet button')
+    if(island){
+      assert.match(await value('document.querySelector("#title").innerText'),/Rich alluvium/)
+      await click('#actions button:last-child')
+    }else{
+      assert.equal(await value('document.querySelector("dialog h1").innerText'),'Along the river')
+      await click('#sheet button')
+    }
     await click('[data-site="'+site+'"]')
     await click('[data-action="'+meal+'"]')
     const table=async()=>{
