@@ -1,3 +1,9 @@
+# Seasonal prototype under review — Two shores, before the ice
+
+December 27, 2026. Playable 8633ba6 / browser `80311E288C4A` at /seasons/. This revises the first winter comparison after independent play through three years on 9f4fe88. One canoe, cedar hauling, two pairs of households, persistent cottages and seasonal returns replace four identical winter walks. The bridge opens concurrent crossings and production. The fourth night now charges the forecast winter rate.
+
+An independent Chrome run on 3c9d194 exercised refunds, double booking, freeze, recovery and resizing. Its finding on single loads prompted the revision. On 8633ba6, scripted Chrome verified phone-sized clicks, a normal-speed paddle sample, desktop and phone resize, offline resume, single-home aid, paused transitions and Node replay at thaw. The desktop simulated route completed four homes across freeze with no hard nights, a six-log spring delivery and two marks mirrored to the laptop. TypeScript and deterministic checks passed, including refunds, concurrent crossings, split-season cargo and 30 exploratory years. Physical iPhone, audible quality, human enjoyment and later-year variety remain open. This is one provisional experiment. No separate checkpoint for internal revisions.
+
 # Outcome267 — A living from the land
 
 November29,2026, candidate555b075 / build `586DD3B5804E`: one complete earned-food-automation comparison. Finite berry-patch jobs use real workers and deliveries; an optional gathering house handles recurring collection. Garden/fishing alternatives, automatic grove renewal, newcomer housing and a real upriver contribution remain. Direct patch controls, exact objectives, visible construction/carrying, gathering pose/sound and truthful shipment/ending text support the comparison.

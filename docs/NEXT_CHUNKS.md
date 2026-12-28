@@ -4,9 +4,11 @@ December 27. Revise the first winter in one session. Critic could solve the fixe
 
 Will I risk my own reserves to help the fishing families or the woodcutters before freeze-up, then care about what comes back? One visible canoe competes with cedar cutting until a bridge frees the crossing. Each pair can return a different winter supply. Late help still matters at thaw. Compare with 9f4fe88 on the same bend, preserving the household economy. The alternative explanation is simply too much surplus by year two. Reject if sending everything immediately is always best or the return feels like a number on a timer. Look for a changed plan, including skipping a trip, on independent ordinary controls and a later year. Keep this a provisional comparison pending human play.
 
+**Keep for independent comparison.** On candidate 3c9d194 an independent phone-sized browser run found that helping one home cost supplies without earning a return. Revise so every home matters and show the incoming amount before commitment. The two fishing homes now return two and three food respectively, the woodcutters three logs each. A single trip is faster and cheaper. A full boat saves worker time. A delivery completed by freeze earns winter goods. Later help arrives after the last night. Hold new systems while Critic tries to solve year two. No human preference inferred.
+
 ---
 
-# Active experiment — The first winter
+# Earlier experiment — The first winter
 
 Simon chose the seasonal settlement on December 27. This supersedes the river rescue proposal and restores seasons. Keep descendants in the story only.
 

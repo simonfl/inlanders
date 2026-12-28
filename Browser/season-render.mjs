@@ -40,6 +40,9 @@ export async function check({url,call,value,folder,sleep}){
   await click('[data-site="10"]')
   await click('[data-action="cut"]')
   await value('inlandersYear.advance(6)')
+  await click('#play')
+  await wait('inlandersYear.observe().time>=7')
+  await click('#play')
   await capture('canoe')
   assert.equal(await value('inlandersYear.observe().jobs[0].route'),'canoe')
   await click('[data-site="10"]')
@@ -80,5 +83,7 @@ export async function check({url,call,value,folder,sleep}){
   }
   assert.equal(await value('inlandersYear.observe().winters'),1)
   const final=await value('inlandersYear.trace()')
-  assert.deepEqual(replay(final.trace,540),await value('inlandersYear.observe()'))
+  // CDP and localStorage both omit optional fields whose value is undefined.
+  assert.deepEqual(JSON.parse(JSON.stringify(replay(final.trace,540))),await value('inlandersYear.observe()'))
+  console.log('PASS resize, pin centers, canoe, aid, paused transitions and replay through thaw')
 }
