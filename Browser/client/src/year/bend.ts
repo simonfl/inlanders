@@ -29,6 +29,7 @@ export class Bend {
   plots:TransformNode[]=[]
   keys:string[]=[]
   actors:TransformNode[]=[]
+  private tackle:{root:TransformNode,rod:Mesh,line:Mesh}[]=[]
   smoke:Mesh[]=[]
   glints:Mesh[]=[]
   private lights:Mesh[]=[]
@@ -92,6 +93,13 @@ export class Bend {
     this.resize()
     this.inputs()
     for(let i=0;i<6;i++)this.actors.push(this.person(i))
+    for(let i=0;i<2;i++){
+      const root=new TransformNode('Fishing tackle',this.scene)
+      const rod=this.box(root,0,0,0,.062,.062,1.63,'#784827')
+      const line=this.box(root,0,0,1.52,.022,1,.022,'#e2d7b1')
+      this.ball(root,0,-.11,1.52,.17,.19,.17,'#ef6732')
+      this.tackle.push({root,rod,line})
+    }
     for(let i=0;i<4;i++){
       const guest=this.person(i+2)
       this.guests.push(guest)
@@ -667,6 +675,7 @@ export class Bend {
       parts[4].rotation.x=t<1?-.52*step:-.75+.6*Math.sin(2*partyTime+i*2)
     })
     const fishing=g.jobs.filter(isPierTrip)
+    for(const gear of this.tackle)gear.root.setEnabled(false)
     this.actors.forEach((r,i)=>{
       r.setEnabled(i<g.population)
       const j=g.jobs.find(t=>t.id===i)
@@ -707,7 +716,17 @@ export class Bend {
           deck=.32*Math.max(0,(pct-.82)/.18)
           if(working){
             r.rotation.y=Math.PI/2+(side?-.38:.38)
-            chop=-.85+.62*Math.sin(4*age+side*Math.PI)
+            const lift=this.motion?Math.sin(2*age+side*Math.PI):0
+            chop=-1.14-.14*lift
+            const {root,rod,line}=this.tackle[side]
+            root.setEnabled(true)
+            root.position.set(x+.19,0,z-.16)
+            root.rotation.y=r.rotation.y
+            const rise=.5+.18*lift
+            rod.position.set(0,.95+rise/2,.76)
+            rod.rotation.x=-Math.atan2(rise,1.52)
+            line.scaling.y=1.06+rise
+            line.position.y=line.scaling.y/2-.11
           }
         }
         if(isHall(j.at)){
