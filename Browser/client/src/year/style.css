@@ -44,7 +44,8 @@ main,#pins button{touch-action:none!important}
 #pins button.locked{opacity:.56}
 #pins button.active{background:radial-gradient(circle,#ffc875 0 51%,#523725 52% 55%,transparent 57%);color:#523725;z-index:2}
 /* Keep the full 44px target while exposing the crew and finished buildings. */
-#pins button.working:not(:focus-visible){background:none;color:transparent}
+#pins button.working:not(:focus-visible),
+#pins button.quiet.active:not(:focus-visible){background:none;color:transparent}
 #pins button.working:not(:focus-visible)::after{content:"";position:absolute;left:6px;top:3px;width:8px;height:8px;border-radius:50%;border:2px solid #234738;background:#ffcf70}
 #zoom{position:absolute;right:4px;top:4px;display:flex;gap:2px}
 #zoom button{width:44px;padding:0;font:22px system-ui;box-shadow:0 2px 8px #18493725;background:#fff9e9ec}

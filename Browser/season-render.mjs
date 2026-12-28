@@ -255,6 +255,7 @@ export async function check({url,call,value,folder,sleep}){
     assert.equal(village.celebrated,1478)
     await click('[data-site="16"]')
     await capture('finished-hall')
+    assert(await value('getComputedStyle(document.querySelector("#pins .active")).backgroundImage==="none"'))
     assert.match(await value('document.querySelector("#actions button").textContent'),/Revisit the gathering/)
     await click('#actions button')
     assert.deepEqual(await value('inlandersYear.observe()'),village)
