@@ -467,6 +467,21 @@ for(const welcome of ['invite','invitePier']){
   assert.equal(foodTarget(g),24)
   for(const [at,a] of [[6,'saw'],[15,'frame'],[6,'saw'],[15,'roof']])send(at,a)
   const pier=welcome==='invitePier'
+  // Hold all later orders constant. The fishers can cook only once.
+  // At the first table, spending their help on the welcome reverses
+  // which menu gets this same settlement through winter unaided.
+  const first=structuredClone(g)
+  advance(first,653-first.time)
+  for(const menu of [pier?'feast':'shared','loaves']){
+    const prediction=supperPreview(first,menu)
+    const short=pier?menu==='feast':menu==='loaves'
+    assert.equal(prediction.shortage,short?'food':undefined)
+    const branch=structuredClone(first)
+    assert(order(branch,15,menu))
+    advance(branch,1080-branch.time)
+    assert.equal(branch.lastHard,short?1:0)
+    assert.deepEqual(branch.supperStores,prediction)
+  }
   if(pier){send(6,'saw');send(13,'pair')}
   advance(g,959-g.time)
   assert.equal(foodTarget(g),pier?36:32)

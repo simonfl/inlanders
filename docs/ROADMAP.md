@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 — [What stays home after supper?](NEXT_CHUNKS.md)** A celebration should reward the way the village learned to feed itself. Keep the freedom to finish on a lean evening. Let an established crew put aside a supper surplus, and let the player see whether either meal will carry the village through the next thaw. Reconsider if players feel obliged to wait for a perfect forecast, if the green choice is automatic, or if the extra trips regularly tie up the hands needed elsewhere.
+
 **December 28 — [Watching a working village](NEXT_CHUNKS.md).** Keep recovery. Vigie felt the cost of three hard nights and recognized the chance to host as soon as the village was ready. The repeated obstacle was the phone view. Make the roster show the journey from hearth to work while preserving the goal and winter needs. Check whether players can recognize who brought relief and what the village can do next before adding new winter orders.
 
 **December 28 — [A hard thaw](NEXT_CHUNKS.md).** The [integrated review](TWO_SHORES_REVIEW_268.md) found that a recovered village still owed a perfect winter, sometimes two years of waiting. Test recovery through present needs. Let warmth distinguish two endings. Compare neglect against preparation before adding anything to the seasonal economy.
