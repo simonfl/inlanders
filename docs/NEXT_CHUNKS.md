@@ -4,9 +4,13 @@ Simon found year one fun and felt more involved, but missed invitations, struggl
 
 Alternative explanation: the second year needs different decisions, and a construction budget just postpones boredom. Within one overnight cycle, test from scratch and through recovery. Reject if the village finishes itself, the player has to guess where the guests are, or the last act is waiting at 6×. Require ordinary taps on actual roofs, visible construction and a recognizably occupied celebration. Separate independent play and balance scripts from the owner's enjoyment. All previous cards below are inactive.
 
+**Overnight revision, December 27.** Critic reached the gathering in the third spring with ordinary controls and reported 101 seconds of waiting for regrowth and sawmill orders. Keep the invitation, four island homes and gathering. The roof now takes one four-plank batch. The manual birch, pine and cedar stands return after 85, 110 and 140 seconds respectively after the first winter. Compare a no-yard run to an established yard. Does the next decision arrive before the hands run out of work? Do not infer pacing success from a scripted finish.
+
+The scene now uses the three original MusicComposition.cs themes arranged for browser playback, quieter rests, a reprise at supper, smoke from working chimneys and seasonal light. On 1038826 / DF35E0F1F903, isolated Chrome completed the invitation, supper, reload and continued play at 674s, detected opening and celebration signal and replayed an offline winter. Short normalized Web Audio renders were auditioned. Physical iPhone mix and long-session fatigue remain unobserved. Browser/check-year-sync.ps1 exercised both temporary and sustained Windows locks, recovery and rejection of stale revisions. This is the same experiment.
+
 ---
 
-# Active experiment — Two shores, before the ice
+# Earlier experiment — Two shores, before the ice
 
 December 27. Revise the first winter in one session. Critic could solve the fixed plots by year two and found four identical trips repetitive. The reported owner choice combines the seasonal village with an inhabited far bank. Earlier experiments are inactive.
 
