@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 — [A hard thaw](NEXT_CHUNKS.md).** The [integrated review](TWO_SHORES_REVIEW_268.md) found that a recovered village still owed a perfect winter, sometimes two years of waiting. Test recovery through present needs. Let warmth distinguish two endings. Compare neglect against preparation before adding anything to the seasonal economy.
+
 **December 28 — [Welcome at the hearth](NEXT_CHUNKS.md).** Keep the oven hold and prepared winter shortcut. The bakery village could protect grain yet had to wait for the same eight food as a fishing village. Compare a warm loaf with one offer of help from the fishers, usable at the welcome or the larger supper. Keep the ordinary pantry route. Reconsider if the opening still has little effect on what the player chooses to do next.
 
 **December 28 — [A prepared winter](NEXT_CHUNKS.md).** Keep both halls. Comparing a prosperous thaw with Vigie’s four-year bakery run exposed a larger problem than the hall prices. Protecting supper grain disabled ordinary bread production, and prepared winters could become idle. Test a reserve and an optional safe passage to spring. Then reassess whether the opening and winter decisions give these villages distinct ways to thrive.
