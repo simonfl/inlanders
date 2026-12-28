@@ -4,8 +4,8 @@ $id = [guid]::NewGuid()
 $uri = "http://127.0.0.1:5180/api/year/$id"
 $path = Join-Path $PSScriptRoot ("../artifacts/browser/years/" + $id.ToString('N') + '.json')
 $client = [System.Net.Http.HttpClient]::new()
-function Submit-SeasonRevision([int]$Revision) {
-    $body = @{ id=$id.ToString(); revision=$Revision; trace=@{} } | ConvertTo-Json -Compress
+function Submit-SeasonRevision([int]$Revision, [int]$Time = 0) {
+    $body = [ordered]@{ id=$id.ToString(); revision=$Revision; time=$Time; trace=@{} } | ConvertTo-Json -Compress
     $content = [System.Net.Http.StringContent]::new($body, [Text.Encoding]::UTF8, 'application/json')
     return $client.PostAsync($uri, $content)
 }
@@ -27,10 +27,12 @@ try {
     $handle = [IO.File]::Open($path, 'Open', 'Read', 'Read')
     try { Assert-SeasonReply (Submit-SeasonRevision 3) 503 } finally { $handle.Dispose() }
     Assert-SeasonReply (Submit-SeasonRevision 4) 204
-    Assert-SeasonReply (Submit-SeasonRevision 3) 204
+    Assert-SeasonReply (Submit-SeasonRevision 4) 204
+    Assert-SeasonReply (Submit-SeasonRevision 3) 409
+    Assert-SeasonReply (Submit-SeasonRevision 4 -Time 1) 409
     $latest = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
-    if ($latest.revision -ne 4) { throw 'Journal lost a newer write' }
-    Write-Output 'PASS temporary lock, persistent lock, recovery and stale write'
+    if ($latest.revision -ne 4 -or $latest.time -ne 0) { throw 'Journal lost a newer write' }
+    Write-Output 'PASS temporary lock, persistent lock, recovery, exact retry and conflicting revisions'
 } finally {
     $client.Dispose()
     foreach ($file in @($path, "$path.tmp")) {

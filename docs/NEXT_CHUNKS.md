@@ -1,4 +1,14 @@
-# Active experiment — Will my marked moment make it home?
+# Active experiment — Can I tell when help is already coming?
+
+On `a7f981e` the independent playtester sent Louis fishing at 135s while the village owed food. Five seconds later the summer sheet instructed the player to fish. Only Cancel and Back remained. Simon cares about helping his people and about understanding what workers are doing.
+
+For one session, compare a summer crossing with and without a catch on the way. If the conflict reproduces, acknowledge existing work and its return time where the current sheet gives advice. Keep an actionable alternative when no worker is fishing. Verify the distinction at ordinary speed and after Next event, a cancellation and a reload. Preserve the timing, reserve costs and automatic relief.
+
+The rival explanation is that a player cannot see who has eaten after delivery. If the next order is already clear but the return still feels invisible, compare a handoff at the hearth before adding more prose. Reject any change that obscures the current shortage or implies the same meal covers the next one. See the [integrated review](TWO_SHORES_MORNING_268.md).
+
+## Earlier experiment — Will my marked moment make it home?
+
+Vigie confirmed the two marks and three jobs after a busy reload. Chrome retained an offline mark through two failed uploads and reconnected while paused. Keep local play independent of uploads.
 
 Vigie resumed a paid roof and an invitation on `7aa5949`. Two earlier mirror writes failed during fast play. The final recording arrived, but a player who marks a problem then stops playing may have no future order to trigger another upload. Simon plays on the phone and relies on the laptop for review.
 

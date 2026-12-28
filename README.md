@@ -1,14 +1,20 @@
 # Inlanders
 
-A personal Windows town-building game inspired by Outlanders, built with **Godot 4.6 and C# / .NET 8**. Visuals and sound effects are generated procedurally, with no downloaded art or audio assets.
+The current playtest is **Les Habitants — Two shores, before the ice**. Start with four neighbors, a grove and a fishing bend. Get through winter and bring both shores together for a veillée.
+
+Open [the seasonal village](http://127.0.0.1:5180/seasons/) on the Windows host, or use the same `/seasons/` path on its private Tailscale address from a phone. The village runs in the browser with TypeScript and Babylon.js. See the [browser guide](Browser/README.md) for startup, local saves, playtest recordings and agent controls.
 
 The public identity is **Les Habitants**: 17th-century French settlers in New France, farming and living from the land to build a better life. Descendants are a theme, with no inheritance or generational gameplay. **Inlanders remains the internal codename.** The menu, HUD and window use Les Habitants; see the [theme brief](docs/LES_HABITANTS.md) and [roadmap](docs/ROADMAP.md).
 
-![The current river settlement, between woodland and water](docs/images/river-settlement.png)
+## Earlier Windows game
+
+The native game uses Godot 4.6 and C# on .NET 8. Its campaign, public settlements and Creative mode are separate from the browser playtest.
+
+![The native river settlement, between woodland and water](docs/images/river-settlement.png)
 
 Choose **Play → Establish life by the river** to begin with homes and provisions, then choose how your neighbors will get food. Choose **Play → Tend a river settlement** for a place with working fields and a fishing landing. Select **Normal** or **Relaxed**, then **New settlement**. Earlier beginnings remain available from Play. [Completed batch and future hypotheses](docs/NEXT_CHUNKS.md).
 
-## Run from a fresh clone
+## Run the native game from a fresh clone
 
 In PowerShell:
 
