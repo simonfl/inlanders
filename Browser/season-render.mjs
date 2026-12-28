@@ -219,7 +219,62 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS paused oven to hold, 2 winter shortcuts, save/reload, replay, release')
     return
   }
-  if(url.searchParams.has('larder')){
+  if(url.searchParams.has('again')){
+    const run=await value(`(()=>{
+      const api=inlandersYear,modal=document.querySelector('dialog')
+      modal.close()
+      const until=t=>{while(api.observe().time<t){api.advance(t-api.observe().time);modal.close()}}
+      for(const [t,at,action] of [[11,1,'cut'],[23,2,'fish'],[24,3,'cut'],[90,1,'cut'],[145,2,'dock'],
+        [188,7,'field'],[192,3,'cut'],[196,10,'cut'],[261,8,'mill'],[340,4,'oven'],
+        [344,1,'cut'],[349,10,'cut'],[407,4,'hold'],[462,14,'pair'],[581,1,'cut'],
+        [585,3,'cut'],[596,10,'cut'],[679,8,'saw'],[737,9,'bridge'],[741,1,'cut'],
+        [745,3,'cut'],[777,5,'house'],[823,8,'saw'],[827,10,'cut'],[831,1,'cut'],
+        [899,13,'pair'],[903,8,'saw'],[907,10,'cut'],[1024,6,'house'],[1083,1,'cut'],
+        [1087,3,'cut'],[1091,10,'cut'],[1124,8,'saw'],[1128,16,'frame'],[1219,12,'house'],
+        [1292,8,'saw'],[1296,1,'cut'],[1300,3,'cut'],[1303,0,'invite'],[1361,16,'roof'],
+        [1414,10,'cut']]){
+        until(t)
+        if(!api.order({at,action}))throw Error(action+' at '+t)
+      }
+      until(1430)
+      return api.trace().id
+    })()`)
+    await click('[data-site="16"]')
+    await capture('supper-incoming')
+    assert.match(await value('document.querySelector("#sheet [data-action=loaves]").innerText'),/0 logs left[\s\S]*with deliveries/)
+    await click('#sheet button')
+    await value('inlandersYear.advance(48)')
+    await click('#actions button')
+    await capture('supper-before-freeze')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Before freeze · 3 more food/)
+    assert.match(await value('document.querySelector("#sheet [data-action=shared]").innerText'),/26 food[\s\S]*Food short in 2:22/)
+    await click('#sheet [data-action=loaves]')
+    await click('#tend')
+    await value('inlandersYear.advance(0)')
+    const village=await value('inlandersYear.observe()')
+    assert.equal(village.celebrated,1478)
+    await click('[data-site="16"]')
+    await capture('finished-hall')
+    assert.match(await value('document.querySelector("#actions button").textContent'),/Revisit the gathering/)
+    await click('#actions button')
+    assert.deepEqual(await value('inlandersYear.observe()'),village)
+    await click('#recap')
+    await click('#sheet button:last-child')
+    await capture('new-village-confirm')
+    await click('#sheet button')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Fresh bread/)
+    assert.deepEqual(await value('inlandersYear.observe()'),village)
+    await click('#sheet button:last-child')
+    await click('[data-reset=confirm]')
+    await wait('!!window.inlandersYear&&inlandersYear.observe().time===0&&!!document.querySelector("#arrival")')
+    await arrival()
+    await capture('second-camp')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Last gathering · Island hall · Fresh bread/)
+    assert.notEqual(await value('inlandersYear.trace().id'),run)
+    assert.equal(await value('inlandersYear.observe().celebrated'),0)
+    console.log('PASS pre-freeze meals, deliveries, free tending, hall, cancel, fresh opening and memory')
+  }
+  if(url.searchParams.has('larder')||url.searchParams.has('again')){
     // An actual lean route. There is food for ten now, but not for the
     // next village meal in seven seconds.
     const g=await value(`(()=>{
@@ -244,6 +299,9 @@ export async function check({url,call,value,folder,sleep}){
       return api.observe()
     })()`)
     assert.deepEqual([g.stock.food,g.stock.logs,g.stock.grain],[13,1,4])
+    await call('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false})
+    await capture('held-grain-desktop')
+    assert(await value('document.querySelector("#stores").scrollWidth<=300&&document.querySelector("#stores").offsetHeight<40'))
     await call('Emulation.setDeviceMetricsOverride',{width:375,height:667,deviceScaleFactor:1,mobile:true})
     await capture('held-grain')
     assert.equal(await value('document.querySelector("#stores").offsetHeight'),44)
@@ -267,6 +325,12 @@ export async function check({url,call,value,folder,sleep}){
     await click('#recap')
     await capture('lean-memory')
     assert.match(await value('document.querySelector("#sheet").innerText'),/1 food and 1 log/)
+    if(url.searchParams.has('again')){
+      await click('#sheet summary')
+      await capture('earlier-gatherings')
+      assert.match(await value('document.querySelector("#sheet details").innerText'),/Island hall · Fresh bread/)
+      assert.equal(await value('JSON.parse(localStorage.getItem("inlanders-veillees-1")).length'),2)
+    }
     await click('#sheet button')
     await value('document.querySelector("#tend").click();inlandersYear.advance(7)')
     const hungry=await value('inlandersYear.observe()')
@@ -672,7 +736,7 @@ export async function check({url,call,value,folder,sleep}){
     assert.match(await value('document.querySelector("#actions").innerText'),/Hold 4 grain/)
     await capture(island?'pier-menu':'catch-menu')
     assert.match(await value('document.querySelector("#sheet").innerText'),island?/12 food/:/8 food/)
-    assert.match(await value('document.querySelector("#sheet").innerText'),/Fed and warm through thaw|short in|Short on/)
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Fed and warm (through thaw|with deliveries)|short in|Short on/)
     assert(await value('document.querySelector("dialog").scrollHeight<=document.querySelector("dialog").clientHeight+1'))
     await click('[data-action="'+meal+'"]')
     const table=async()=>{

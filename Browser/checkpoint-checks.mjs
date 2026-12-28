@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
+import {fresh} from './client/src/year/game.ts'
+import {remember,previousGatherings,describe} from './client/src/year/gatherings.ts'
 import {openCheckpoint,preference} from './client/src/year/checkpoint.ts'
 
 // Deliberately fail the primary write after loading a backup. Use an isolated
 // storage double so this script cannot touch a real browser's saves.
 const data=new Map()
-let failKey='',denied=false
+let failKey='',blockedRemoval='',denied=false
 Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){
   if(denied)throw new Error('storage denied')
   return {
     getItem:k=>data.get(k)??null,
     setItem(k,v){if(k===failKey)throw Error('quota');data.set(k,v)},
-    removeItem:k=>data.delete(k)
+    removeItem:k=>{if(k===blockedRemoval)throw Error('denied');data.delete(k)}
   }
 }})
 const load=()=>openCheckpoint('camp',JSON.parse)
@@ -39,7 +41,52 @@ for(let i=0;i<20;i++){
   assert.equal(recovered.write(finished),'stale')
   assert.equal(data.size,0)
 }
+for(const key of ['camp','camp-old']){
+  data.set('camp','{')
+  data.set('camp-old','{"time":900}')
+  const recovering=load()
+  blockedRemoval=key
+  assert.equal(recovering.write(null),'unavailable')
+  assert.equal(load().value.time,900)
+  blockedRemoval=''
+  assert.equal(recovering.write(null),'ok')
+  assert.equal(load().value,undefined)
+}
+// Only distinct tables belong to this device. Starting another camp
+// can clear a save without clearing the dinners it has hosted.
+const key='inlanders-veillees-1'
+data.clear()
+const g=fresh()
+assert(!remember(g))
+assert.deepEqual(previousGatherings(g),[])
+g.celebrated=620
+for(const hallAt of [15,16])for(const meal of ['shared','loaves','feast']){
+  Object.assign(g,{hallAt,meal})
+  assert(remember(g))
+  assert(remember(g))
+}
+assert.equal(previousGatherings(g).length,5)
+assert.equal(previousGatherings(fresh()).length,6)
+assert.equal(describe(previousGatherings(fresh())[0]),'Island hall · Harvest supper')
+g.hallAt=15;g.meal='loaves'
+const before=data.get(key)
+failKey=key
+assert(!remember(g))
+assert.equal(data.get(key),before)
+failKey=''
+assert(remember(g))
+assert.equal(previousGatherings(fresh()).length,6)
+assert.equal(describe(previousGatherings(fresh())[0]),'Hearth hall · Fresh bread')
+data.set(key,'[{"site":15,"meal":"<invalid>"}]')
+assert.deepEqual(previousGatherings(fresh()),JSON.parse(before))
+data.delete(key+'-old')
+assert.deepEqual(previousGatherings(fresh()),[])
+data.set(key,JSON.stringify(Array(6).fill({site:15,meal:'shared'})))
+assert.equal(previousGatherings(fresh()).length,1)
 denied=true
+assert(!remember(g))
+assert.deepEqual(previousGatherings(fresh()),[])
+console.log('PASS distinct gatherings, rejected and corrupt writes, backup, denied storage')
 assert.equal(load().write('payload'),'unavailable')
 assert.equal(preference('sound'),true)
 assert.equal(preference('sound',false),false)

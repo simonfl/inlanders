@@ -1,4 +1,14 @@
-# Active experiment — Is there enough left after supper?
+# Active experiment — Would I try the other shore?
+
+Vigie enjoyed seeing held grain make one supper possible. Afterward, thirty seconds of tending was plenty. The finished hall offered only Back and the way to play again looked like erasing a save. Simon wanted a clear end to the village. Leave it finished, and see if returning feels like choosing a different plan.
+
+Compare `21fd02f` with a single-session change. Let the player revisit the table from the hall and begin again from the story. Remember the distinct halls and menus locally, with a small invitation to try the other shore. Clarify which meals still come before winter so the reason to try a different menu makes sense. Verify cancellation, a second opening, stale tabs, denied writes and revisiting without paying twice.
+
+The rival explanation is that a familiar map offers too little variety to play again. If a player can see the option but has no different plan they want to try, reconsider the opening and geography. Keep free tending optional and the ending complete in its own right.
+
+## Earlier experiment — Is there enough left after supper?
+
+**Decision after live play.** Keep the paused comparison. Vigie saw the shared catch run short where a bread supper lasted. The earlier investment felt worthwhile. The remaining confusion was why 26 food could fall short of 24 when another meal was due before freeze.
 
 On `584c19c` Vigie spent 12 of 13 food at a triumphant gathering. Seven simulation seconds later the village owed food. Simon enjoyed the urgency of feeding people. Can a good plan feel generous without taking away the choice to share the last basket?
 

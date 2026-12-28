@@ -81,6 +81,11 @@ dialog button:first-of-type small,dialog button.primary small{color:#f9e6b6;lett
 dialog small{letter-spacing:.09em;color:#876236}
 dialog h1{font:32px Georgia;margin:7px 0 14px}
 dialog p{line-height:1.5}
+dialog .last-table{color:#275747;font-weight:650}
+dialog[data-sheet="Both shores, one table"]{padding:16px 18px}
+dialog[data-sheet="Both shores, one table"] h1{font-size:25px;margin:6px 0}
+dialog[data-sheet="Both shores, one table"] :is(p,details){font-size:14px;line-height:1.4;margin:8px 0}
+dialog[data-sheet="Both shores, one table"] button small{letter-spacing:0;font-size:12px}
 dialog[data-sheet="Supper for ten"]{padding:16px 18px}
 dialog[data-sheet="Supper for ten"] h1{font-size:26px;margin:6px 0}
 dialog[data-sheet="Supper for ten"] p{font-size:14px;margin:8px 0}
@@ -103,6 +108,10 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   #app main{position:absolute;inset:0 0 0 300px}
   header,#season,#orders,#stores,footer{width:300px;z-index:1}
   #season,#orders{background:var(--linen);padding:12px 15px 17px}
+  #stores{white-space:nowrap;letter-spacing:.025em;padding:7px 10px}
+  #stores .held{font-size:10px;letter-spacing:0;color:#855122}
+  #stores:has(.held){font-size:10px}
+  #stores:has(.held) b{font-size:14px}
   #season{border-radius:0 0 18px 0}
   #orders{margin-top:auto;border-radius:0 18px 0 0}
   #title{font-size:15px;margin-bottom:12px}

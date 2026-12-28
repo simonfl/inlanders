@@ -24,8 +24,12 @@ export function openCheckpoint<T>(key:string,decode:(raw:string)=>T){
     try{
       if(localStorage.getItem(key)!==expected)return 'stale'
       if(payload===null){
-        localStorage.removeItem(backup)
+        // Remove the only usable copy last. A failed recovery write
+        // can leave the primary corrupt and the backup as the real save.
+        if(valid)localStorage.removeItem(backup)
         localStorage.removeItem(key)
+        expected=null
+        if(!valid)localStorage.removeItem(backup)
       }else{
         if(valid&&expected)localStorage.setItem(backup,expected)
         localStorage.setItem(key,payload)
