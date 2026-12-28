@@ -1,6 +1,6 @@
 import './style.css'
-import {nextStep,landToClear,title as riverTitle} from './upriver.ts'
-import {clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
+import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
+import {stoneTarget,plankTarget,canShoreUp,clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {reviewMirror} from './mirror.ts'
 import {openCheckpoint,preference} from './checkpoint.ts'
@@ -558,9 +558,20 @@ function caption(i:number){
   const p=game.plots[i],s=sites[i],j=busy(game,i)
   if(upriver){
     if(i===0)return game.population===10?'Ten neighbors · '+beds(game)+' beds':'Invite '+nextPair(game)+' · '+beds(game)+' beds'
-    if(p.building==='quarry'&&!j&&!p.rest&&game.stock.stone!>=12)return 'Store full · '+game.stock.stone+' stone'
-    if(p.building==='quarry'&&p.brace&&!p.rest)return j?j.gain.stone+' stone in '+(2*j.walk+j.work-j.age)+'s · shoring on':'Shoring · 6 stone at 8+ planks, else 2'
-    if(p.building==='mill'&&p.supply)return 'Auto · '+game.stock.planks+'/12 planks · keep '+sawReserve(game)+' logs'+(j?' · '+(2*j.walk+j.work-j.age)+'s':'')
+    if(i===quarrySite&&!j&&!stoneTarget(game))return 'Tower supplied · no more stone needed'
+    if(p.building==='quarry'&&!p.rest){
+      if(j)return j.gain.stone+' stone in '+(2*j.walk+j.work-j.age)+'s'+(p.brace?' · shoring on':'')
+      const target=stoneTarget(game)
+      if(game.stock.stone!>=target)return target===8?'Bell stone ready · saving planks':'Store full · '+game.stock.stone+' stone'
+      if(!p.brace)return '2 stone per trip · shore up for 6'
+      if(canShoreUp(game))return 'Shoring · 4 planks for 6 stone'
+      return game.stock.planks<8?'2 stone · shore up at 8 planks':'2 stone · saving project planks'
+    }
+    if(p.building==='mill'&&p.supply){
+      const target=plankTarget(game)
+      if(!target&&!j)return 'Auto resting · saving logs for supper'
+      return 'Auto · '+game.stock.planks+'/'+target+' planks · keep '+sawReserve(game)+' logs'+(j?' · '+(2*j.walk+j.work-j.age)+'s':'')
+    }
     if(!j&&isHall(i))return game.celebrated?'Bell rung':game.roofBooked?crewStatus(game):!game.hall?'Stone base · 8 neighbors after thaw':game.hall===1?'Hang bell · 10 neighbors':homes(game)<4?'Help both island pairs':'Ring the bell · '+mealPlan()
     if(!j&&accessible(game,i)&&isWoodlot(game,i))return frozen(game)?'Clear after thaw':
       (grainYield(s)===12?'Rich soil · 12 grain':'New building plot')+' · '+(clearing.work+2*walk(i))+'s'
@@ -665,7 +676,7 @@ function action(i:number,a:Action){
   }
   if(a==='supply'||a==='stopSaw'||a==='clear'){
     const b=button(a==='clear'?'Clear land':a==='supply'?'Auto-saw':'Stop auto',
-      why||(a==='clear'?'+'+clearing.logs+' logs':a==='supply'?'Keep 12 planks':'Finish batch'),()=>execute(o),!!why)
+      why||(a==='clear'?'+'+clearing.logs+' logs':a==='supply'?plankTarget(game)?'Keep '+plankTarget(game)+' planks':'As needed':busy(game,i)?'Finish batch':'Manual only'),()=>execute(o),!!why)
     b.dataset.action=a
     return b
   }
@@ -706,14 +717,17 @@ function guide(){
   if(upriver&&!g.celebrated){
     if(frozen(g))return quantity(n.tonight,'nights')+' left · '+g.helped+'/4 supplied this year'
     if(g.time<140&&!g.plots.some(p=>p.building))return 'Cut for quick logs · clear for space · fish for food'
-    if(built(g,'mill')&&!g.plots.some(p=>p.supply)&&g.stock.planks<4)return 'Tap the sawmill to keep 12 planks in stock'
+    if(plankTarget(g)&&built(g,'mill')&&!g.plots.some(p=>p.supply)&&g.stock.planks<4)return 'Tap the sawmill to stock planks automatically'
+    if(table)return table.covered?'Tap the tower to ring the bell':'Check supper costs at the tower'
     if(g.population>=6&&!built(g,'field'))return 'Plant wheat to feed a larger village'
     if(built(g,'field')&&!built(g,'oven'))return 'Build a clay oven to bake your grain'
     if(!built(g,'bridge'))return 'Cross the river for slate and rich farmland'
-    if(!built(g,'quarry'))return 'Slate bluff · open the quarry across the bridge'
+    if(needsQuarry(g))return 'Slate bluff · open the quarry across the bridge'
+    const quarry=g.plots[quarrySite]
+    if(quarry.building&&!quarry.rest&&!quarry.brace&&g.stock.stone!<stoneTarget(g)&&canShoreUp(g))return 'Quarry · trade spare planks for faster stone'
     if(!built(g,'quay'))return 'Build the quay upriver for fish and families'
     if(homes(g)<4)return 'Help both island pairs to invite them'
-    return table?'Tap the tower to ring the bell':'Clear more woodland or check winter stores'
+    return g.hall===2?'Bring supper to the tower':'Clear more woodland or check winter stores'
   }
   if(g.celebrated)return view.gathering?'Both shores together · Play to keep tending':'Your village is complete · tend it freely'
   if(g.roofBooked)return crewStatus(g)

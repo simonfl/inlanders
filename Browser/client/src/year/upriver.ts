@@ -1,7 +1,14 @@
-import {beds,built,busy,fishers,frozen,hall,homes,invitationReady,isWoodlot,nextPair,quarrySite,quaySite,sitesFor,woodcutters,type Game} from './game.ts'
+import {stoneTarget,projects,beds,built,busy,fishers,frozen,hall,homes,invitationReady,isWoodlot,nextPair,quarrySite,quaySite,sitesFor,woodcutters,type Game} from './game.ts'
 
 export const title='The bell of Cap aux Pins'
 export const landToClear=(g:Game)=>sitesFor(g).findIndex((s,i)=>isWoodlot(g,i)&&!busy(g,i)&&(!s.far||built(g,'bridge')))
+
+export const needsQuarry=(g:Game)=>!built(g,'quarry')&&g.stock.stone!<stoneTarget(g)
+function materials(g:Game,project:keyof typeof projects){
+  const cost=projects[project]
+  const amount=(value:number,target:number)=>value>=target?'✓':value+'/'+target
+  return amount(g.stock.stone!,cost.stone)+' stone · '+amount(g.stock.planks,cost.planks)+' planks'
+}
 
 // The goal bar and its first shortcut always point at the same job.
 export function nextStep(g:Game,land:number,covered?:boolean){
@@ -21,8 +28,8 @@ export function nextStep(g:Game,land:number,covered?:boolean){
   }
   if(g.population===4&&!frozen(g))return site('Welcome two · prepare a meal',0)
   if(!built(g,'bridge'))return site('Bridge to the slate bluff',9)
-  if(!built(g,'quarry'))return site('Open the quarry · 8 planks',quarrySite)
-  if(!built(g,'quay'))return site('Build the quay · '+g.stock.stone+'/6 stone',quaySite)
+  if(needsQuarry(g))return site(busy(g,quarrySite)?'Opening the quarry':'Open the quarry · 8 planks',quarrySite)
+  if(!built(g,'quay'))return site(busy(g,quaySite)?'Building the stone quay':'Quay · '+materials(g,'quay'),quaySite)
   if(g.population<8||g.population===8&&g.hall){
     if(!g.winters||frozen(g))return site('At thaw · invite '+nextPair(g),0)
     return site('Welcome two · prepare a meal',0)
@@ -30,7 +37,7 @@ export function nextStep(g:Game,land:number,covered?:boolean){
   if(g.hall<2){
     if(g.roofBooked)return site('Gathering the bell crew',hall)
     if(busy(g,hall))return site(busy(g,hall)!.what,hall)
-    return site((g.hall?'Hang bell · ':'Tower base · ')+g.stock.stone+'/'+(g.hall?8:12)+' stone',hall)
+    return site((g.hall?'Hang bell · ':'Tower base · ')+materials(g,g.hall?'roof':'frame'),hall)
   }
   if(homes(g)<4)return site('Invite island guests · '+homes(g)+'/4',g.shore[0].homes<2?fishers:woodcutters)
   return site(covered===undefined?'Bring supper to the tower':covered?'Ring the bell':'Bell supper · risk of shortage',hall)

@@ -46,7 +46,7 @@ upriverSites[15]={name:'Bell tower',x:.65,z:-5.85,terrain:'hall'}
 export const sitesFor=(g:Game)=>g.upriver?upriverSites:sites
 export const isWoodlot=(g:Game,i:number)=>sitesFor(g)[i].terrain==='brush'&&!g.plots[i].cleared
 export const plans={
-  quarry:{name:'Slate quarry',cost:8,terrain:'rock',info:'Cut 2 stone per trip. Rest at 12 or more.'},
+  quarry:{name:'Slate quarry',cost:8,terrain:'rock',info:'Cut stone for the quay and tower. Shore up for larger loads.'},
   quay:{name:'Stone quay',cost:8,terrain:'quay',info:'Welcome more families and land 4 extra fish per run.'},
   yard:{name:'Wood yard',cost:5,terrain:'trees',info:'Renew and cut 4 logs at a time. Stops at 18 in store.'},
   dock:{name:'Fishing pier',cost:5,terrain:'fish',info:'Land 4 food per trip until freeze-up. Room for supper once the hall opens.'},
@@ -169,6 +169,7 @@ export function options(g:Game,i:number):Action[]{
     if(p.building==='bridge'||p.building==='quay')return []
     if(p.building==='house')return ['remove']
     if(p.building==='quarry'){
+      if(!j&&!stoneTarget(g))return ['remove']
       const policy=p.brace?'conserve':'brace'
       return j?[policy,'pause']:[policy,'pause','remove']
     }
@@ -179,7 +180,7 @@ export function options(g:Game,i:number):Action[]{
     return j?['pause']:['pause','remove']
   }
   if(isWoodlot(g,i))return ['clear']
-  if(sites[i].terrain==='rock')return ['quarry']
+  if(sites[i].terrain==='rock')return stoneTarget(g)?['quarry']:[]
   if(sites[i].terrain==='quay')return ['quay']
   if(sites[i].terrain==='trees')return ['cut','yard']
   if(sites[i].terrain==='fish')return ['fish','dock']
@@ -194,12 +195,15 @@ export function request(g:Game,i=fishers):{reason:string,cost:Goods}{
     default:return i===fishers?{reason:'Smoke the catch',cost:{logs:2}}:{reason:'Feed the woodcutters',cost:{food:3}}
   }
 }
+export const projects={
+  quay:{stone:6,planks:8},
+  frame:{stone:12,planks:8},
+  roof:{stone:8,planks:12}
+} as const
 export function price(action:Action,g:Game,i=fishers):Goods{
   if(g.upriver){
     if(action==='quarry')return {planks:8}
-    if(action==='quay')return {stone:6,planks:8}
-    if(action==='frame')return {stone:12,planks:8}
-    if(action==='roof')return {stone:8,planks:12}
+    if(action==='quay'||action==='frame'||action==='roof')return projects[action]
   }
   if(action==='frame')return i===islandHall?{logs:4}:{logs:6,planks:4}
   if(action==='roof')return {logs:4,planks:4}
@@ -216,6 +220,31 @@ export function price(action:Action,g:Game,i=fishers):Goods{
   if(action==='invite'||action==='shared')return {food:8}
   if(action==='house')return {planks:4}
   return action in plans?{logs:plans[action as Plan].cost}:{}
+}
+// Materials are consumed on booking, including when the crew is still
+// gathering. Derive demand from paid work so cancellation restores it.
+export const paidStages=(g:Game)=>g.hall+(g.roofBooked||busy(g,hall)?1:0)
+export function stoneTarget(g:Game){
+  if(!g.upriver)return 0
+  const paid=paidStages(g)
+  return paid===0?projects.frame.stone:paid===1?projects.roof.stone:0
+}
+export function plankTarget(g:Game){
+  if(!g.upriver)return 0
+  if(paidStages(g)<2)return projects.roof.planks
+  // After the bell, make only the planks still needed for homes or
+  // invitations. Optional trade is always available via manual batches.
+  const houses=(10-beds(g))/2-g.jobs.filter(j=>j.plan==='house').length
+  const guests=g.shore.reduce((n,s,k)=>n+Math.max(0,2-s.homes-(busy(g,fishers+k)?.load??0)),0)
+  return Math.min(12,houses*4+guests*(request(g).cost.planks??0))
+}
+export function canShoreUp(g:Game){
+  if(!g.upriver||g.stock.planks<8)return false
+  const stone=g.stock.stone!
+  // Do not break a payable quay to pre-stock the tower. On the final
+  // trip two remaining blocks take the same time as a shored load.
+  if(!built(g,'quay')&&!busy(g,quaySite)&&stone>=projects.quay.stone&&g.stock.planks<projects.quay.planks+4)return false
+  return !paidStages(g)||projects.roof.stone-stone>2
 }
 export const nextPair=(g:Game)=>names.slice(g.population,g.population+2).join(' & ')
 export function welcomeBlock(g:Game){
@@ -317,7 +346,7 @@ export function apply(g:Game,o:Order):boolean{
     note(g,p.brace?'Quarry · use 4 spare planks to bring 6 stone':'Quarry · save planks and bring 2 stone')
   }else if(a==='supply'||a==='stopSaw'){
     p.supply=a==='supply'
-    note(g,p.supply?'Sawmill · stocking 12 planks, keeping fuel':'Sawmill · manual orders only')
+    note(g,p.supply?plankTarget(g)?'Sawmill · stocking '+plankTarget(g)+' planks, keeping fuel':'Sawmill · ready if needed':'Sawmill · manual orders only')
   }else if(a==='clear')start(g,i,'manual','Clearing',clearing.work,{},{logs:clearing.logs})
   else if(a==='frame'){
     g.hallAt=i
@@ -473,9 +502,8 @@ function automate(g:Game){
     const auto=(what:string,duration:number,gain:Goods,cost:Goods={})=>start(g,i,'auto',what,duration,cost,gain)
     switch(p.building){
       case 'quarry':
-        if(g.stock.stone!<12){
-          // Use four planks for shoring only if a house batch remains.
-          const braced=p.brace&&g.stock.planks>=8
+        if(g.stock.stone!<stoneTarget(g)){
+          const braced=p.brace&&canShoreUp(g)
           auto('Cutting stone',24,{stone:braced?6:2},braced?{planks:4}:{})
         }
         break
@@ -503,7 +531,7 @@ function automate(g:Game){
     if(expected()<target)sendFisher(g)
   }
   // Standing orders have last claim on labor, after food and relief.
-  if(g.upriver&&available(g)&&g.stock.planks<12&&g.stock.logs>=sawReserve(g)+2){
+  if(g.upriver&&available(g)&&g.stock.planks<plankTarget(g)&&g.stock.logs>=sawReserve(g)+2){
     const i=g.plots.findIndex(p=>p.building==='mill'&&p.supply)
     if(i>=0&&!busy(g,i))start(g,i,'auto','Sawing',17,{logs:2},{planks:4})
   }

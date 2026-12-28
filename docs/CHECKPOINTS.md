@@ -1,5 +1,7 @@
 # Outcome269 — The bell of Cap aux Pins
 
+Round 27 · Once the base is paid for, eight stone is enough. Once the bell is paid for, automatic production covers outstanding housing and guest needs only. In a replay starting at 804 seconds with 8 stone and 12 planks, the previous build lost the option to hang the bell for 25 of the next 160 order times. The revised village kept the option at all 160 times. A manual batch remains available for optional trade.
+
 Round 26 · Vigie's first run left five empty cleared plots. Three lower plots now start wooded, bringing the total to eleven. Clearing yields the same logs as a quick cut and takes longer. Two upper plots grow twelve grain. The winter plan can include automated work. Of 420 simulated winter continuations, 176 offered sleep and all matched actual thaw stores. Manual jobs still block the shortcut. Level 2 starts a fresh save for the new terrain. Level 1 is unchanged.
 
 December 28 · Level 2 opens at `/seasons/?level=2` alongside Two shores with independent saves. Eight woodlots can become building land. A standing mill order keeps twelve planks. The slate quarry can use planks for faster extraction. Build the quay, grow to ten residents, raise the tower and ring the bell for supper. Scripted first runs reached the gathering in Years 2 and 3. Independent play and owner experience remain separate questions.

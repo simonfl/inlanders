@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {fresh,apply,advance,replay,tick,beds,options,issue,needs,sitesFor,available,built,winterForecast} from './client/src/year/game.ts'
+import {nextStep} from './client/src/year/upriver.ts'
+import {fresh,apply,advance,replay,tick,beds,options,issue,needs,sitesFor,available,built,winterForecast,stoneTarget,plankTarget,canShoreUp} from './client/src/year/game.ts'
 
 export function buildVillage(brace=false){
   const g=fresh(true)
@@ -127,3 +128,57 @@ for(const at of [20,24,19])assert(apply(stand,{at,action:'field'}))
 advance(stand,160)
 assert.equal(stand.stock.grain,32)
 console.log('PASS winter replay comparisons',runs,'safe skips',skips,'and fertile terrace')
+
+// Take a long look at a payable bell order. Neither the quarry nor
+// Auto-saw may revoke it on the next shift.
+const roofOrder=fast.trace.orders.find(o=>o.action==='roof')
+const beforeBell=replay({...fast.trace,orders:fast.trace.orders.filter(o=>o.time<roofOrder.time)},roofOrder.time)
+assert.equal(beforeBell.stock.stone,8)
+assert.equal(beforeBell.stock.planks,12)
+assert.equal(stoneTarget(beforeBell),8)
+assert.match(nextStep(beforeBell,-1).label,/✓ stone · ✓ planks/)
+for(let delay=0;delay<160;delay++){
+  const held=structuredClone(beforeBell)
+  advance(held,delay)
+  assert.equal(issue(held,roofOrder),null)
+  assert(apply(held,roofOrder))
+  assert.equal(stoneTarget(held),0)
+  assert.equal(plankTarget(held),0)
+  const withdrawn=structuredClone(held)
+  assert(apply(withdrawn,{at:15,action:'cancel'}))
+  assert.equal(stoneTarget(withdrawn),8)
+  assert.equal(plankTarget(withdrawn),12)
+  assert.deepEqual(withdrawn.stock,{...held.stock,stone:8,planks:12})
+  advance(held,100)
+  assert.equal(held.hall,2)
+  assert.equal(held.stock.stone,0)
+  assert.equal(held.stock.planks,0)
+}
+const afterBell=replay(fast.trace,fast.g.time)
+assert(apply(afterBell,{at:17,action:'remove'}))
+assert.equal(stoneTarget(afterBell),0)
+assert(!options(afterBell,17).includes('quarry'))
+assert(apply(afterBell,{at:7,action:'remove'}))
+assert.equal(plankTarget(afterBell),4)
+assert(apply(afterBell,{at:7,action:'house'}))
+assert.equal(plankTarget(afterBell),0)
+assert(apply(afterBell,{at:7,action:'cancel'}))
+assert.equal(plankTarget(afterBell),4)
+const lateGuests=structuredClone(beforeBell)
+lateGuests.shore[0].homes=0
+assert(apply(lateGuests,roofOrder))
+assert.equal(plankTarget(lateGuests),4)
+advance(lateGuests,55)
+assert.equal(lateGuests.stock.planks,4)
+assert(apply(lateGuests,{at:13,action:'pair'}))
+assert.equal(plankTarget(lateGuests),0)
+assert(apply(lateGuests,{at:13,action:'cancel'}))
+assert.equal(plankTarget(lateGuests),4)
+const quay=structuredClone(both)
+quay.jobs=[]
+quay.stock.stone=6
+for(const planks of [8,10,12]){
+  quay.stock.planks=planks
+  assert.equal(canShoreUp(quay),planks===12)
+}
+console.log('PASS 160 bell delays, cancellation, rebuilding, guest deliveries and quay priority')

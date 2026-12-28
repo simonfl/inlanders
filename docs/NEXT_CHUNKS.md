@@ -8,6 +8,8 @@ Use Rounds 25–30 for one complete upriver comparison. Start with visible clear
 
 **Round 26 · Revise clearing.** Vigie completed the first upriver build through ordinary controls, clearing seven lots for logs and leaving five vacant. Compare three starter lots with the earlier six. A quick grove cut and slower clearing both pay three logs, with fertile terrace plots promising a larger return on land. Keep the standing mill order. Test the cost of shoring and whether an automated winter can pass without busywork. Simon has only played the first level.
 
+**Round 27 · Keep the woods, revise workshop priorities.** Vigie used every cleared plot and left five woods standing. The automated quarry then spent the bell planks after all eight stone were ready. Protect payable projects and let workers return to village needs after booking the bell. Check whether preparing the tower still feels like waiting, particularly without shoring.
+
 ## Earlier experiment — Is the village worth finishing?
 
 Use one complete run of [Two shores, before the ice](TWO_SHORES_MORNING_268.md) on `00d7d3d`. Simon enjoyed the first year before the ending was legible. Does caring for the same people sustain interest once they have survived winter? Keep the existing village, the choice of shore, relief and both safe and lean suppers.
