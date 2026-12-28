@@ -2,6 +2,12 @@ import assert from 'node:assert/strict'
 import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
+const grammar=fresh()
+grammar.stock.logs=4
+assert.equal(issue(grammar,{at:2,action:'dock'}),'Need 1 more log')
+grammar.time=539;grammar.stock.logs=0;grammar.stock.food=4
+tick(grammar)
+assert(grammar.log.some(s=>s==='The thaw · 1 difficult night'))
 const cold=fresh()
 advance(cold,540)
 assert.equal(cold.lastHard,4)

@@ -383,9 +383,13 @@ export class Bend {
   private atmosphere(g:Game,seconds:number){
     const now=performance.now()
     for(const [node,started] of this.builtAt){
-      const t=Math.min(1,(now-started)/520)
+      const t=Math.min(1,(now-started)/330)
       if(node.isDisposed()||t===1)this.builtAt.delete(node)
-      if(!node.isDisposed())node.scaling.y=1-.32*Math.cos(8*t)*(1-t)**2
+      if(node.isDisposed())continue
+      // Keep the foundation in place while the frame rises and settles.
+      const lift=t<.55?.84+.22*Math.sin(t/.55*Math.PI/2):1+.03*(1+Math.cos((t-.55)/.45*Math.PI))
+      node.scaling.y=lift
+      node.position.y=(lift-1)*.55
     }
     const evening=this.gathering||frozen(g)
     const flicker=this.motion?.065*Math.sin(seconds*5)+.023*Math.sin(seconds*13):0

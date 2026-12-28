@@ -9,5 +9,8 @@
 <link rel="icon" href="/seasons/house.svg">
 <title>Les Habitants · Two shores, before the ice</title>
 </head>
-<body><div id="app"></div><script type="module" src="/src/year/main.ts"></script></body>
+<body><div id="loading" role="status" style="position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#204638;color:#fff9e9;font:28px Georgia,serif;z-index:20">
+<img src="/seasons/house.svg" alt="" width="70" height="70">Les Habitants
+<span style="font:14px system-ui">Opening the village…</span></div>
+<div id="app" inert></div><script type="module" src="/src/year/main.ts"></script></body>
 </html>

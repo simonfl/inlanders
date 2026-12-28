@@ -41,6 +41,20 @@ export async function check({url,call,value,folder,sleep}){
   }`})
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
+  const arrival=async()=>{
+    await wait('!!document.querySelector("#arrival") && document.querySelector("dialog").open')
+    const colors=await value(`(()=>{
+      const image=document.querySelector('#arrival')
+      const sample=document.createElement('canvas')
+      sample.width=48;sample.height=32
+      const c=sample.getContext('2d')
+      c.drawImage(image,0,0,48,32)
+      return new Set(new Uint32Array(c.getImageData(0,0,48,32).data.buffer)).size
+    })()`)
+    assert(colors>100,'Expected a rendered village behind Make camp, got '+colors+' colors')
+    console.log('Opening map colors',colors)
+  }
+  await arrival()
   if(url.searchParams.has('ending')){
     const prepare=await value(`(()=>{
       const api=window.inlandersYear
@@ -96,6 +110,10 @@ export async function check({url,call,value,folder,sleep}){
     return
   }
   await capture('arrival')
+  await call('Page.reload')
+  await sleep(1000)
+  await wait('!!window.inlandersYear')
+  await arrival()
   await click('#sheet button')
   await wait('window.level?.()>.001')
   console.log('Opening music peak',await value('level()'))
@@ -127,6 +145,17 @@ export async function check({url,call,value,folder,sleep}){
   await click('[data-action="cut"]')
   await click('[data-site="2"]')
   await click('[data-action="fish"]')
+  if(size.width<960){
+    await click('#hands')
+    assert.equal(await value('document.querySelectorAll("#sheet [data-worker]").length'),4)
+    await capture('workers')
+    await click('#sheet [data-worker="1"]')
+    assert.match(await value('document.querySelector("#title").textContent'),/Fishing/)
+    await click('#menu')
+    await capture('menu')
+    assert(await value('document.querySelector("dialog").scrollHeight<=document.querySelector("dialog").clientHeight+1'))
+    await click('#sheet button')
+  }
   await value('inlandersYear.advance(32)')
   await capture('work')
   const g=await value('inlandersYear.observe()')
@@ -161,5 +190,10 @@ export async function check({url,call,value,folder,sleep}){
   const final=await value('inlandersYear.trace()')
   // CDP and localStorage both omit optional fields whose value is undefined.
   assert.deepEqual(JSON.parse(JSON.stringify(replay(final.trace,540))),await value('inlandersYear.observe()'))
-  console.log('PASS resize, pin centers, canoe, aid, paused transitions and replay through thaw')
+  await click('#menu')
+  await click('#sheet button:nth-last-child(2)')
+  await click('#sheet button:last-child')
+  await wait('!!window.inlandersYear && inlandersYear.observe().time===0')
+  await arrival()
+  console.log('PASS cold/reload/reset map, roster, resize, canoe, aid, paused transitions and replay through thaw')
 }

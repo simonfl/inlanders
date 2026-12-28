@@ -49,6 +49,7 @@ export function fresh():Game{
     hall:0,warmWinter:0,celebrated:0,
     shore:[0,1].map(()=>({served:0,homes:0,returned:0})),helped:0,lastHelped:0,hunger:0,cold:0,hard:0,lastHard:0,winters:0,catchLeft:8,totalBread:0,log:[]}
 }
+export const quantity=(n:number,unit:string)=>n+' '+(n===1?unit.replace(/s$/,''):unit)
 export const day=(g:Game)=>g.time%yearLength
 export const season=(g:Game)=>Math.floor(day(g)/140)
 export const year=(g:Game)=>Math.floor(g.time/yearLength)+1
@@ -178,7 +179,10 @@ export function issue(g:Game,o:Order):string|null{
   if(a==='ice' && 540-day(g)<2*walk(2)+17)return 'Thaw approaching'
   if(a!=='invite'&&a!=='feast'&&a!=='loaves'&&available(g)===0)return 'Everyone is working'
   if(a==='house' && g.stock.planks<4)return 'Order planks at the sawmill'
-  for(const [k,n] of Object.entries(price(a,g,i)))if(g.stock[k as Resource]<n)return 'Need '+(n-g.stock[k as Resource])+' more '+k
+  for(const [k,n] of Object.entries(price(a,g,i))){
+    const missing=n-g.stock[k as Resource]
+    if(missing>0)return 'Need '+quantity(missing,'more '+k)
+  }
   return null
 }
 function change(g:Game,goods:Goods,sign=1){
@@ -362,7 +366,7 @@ export function tick(g:Game){
     g.thawCargo=bringReturns(g)
     for(const s of g.shore){s.served=0;s.returned=0}
     settle(g)
-    note(g,g.lastHard?'The thaw · '+g.lastHard+' difficult nights':'The thaw · four warm nights')
+    note(g,g.lastHard?'The thaw · '+quantity(g.lastHard,'difficult nights'):'The thaw · four warm nights')
     return
   }
   settle(g)
