@@ -1,4 +1,4 @@
-import {beds,built,plans,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
+import {beds,built,plans,sites,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
 
 export function openingHint(g:Game){
   if(g.time>=140)return
@@ -8,14 +8,14 @@ export function openingHint(g:Game){
     if(!g.jobs.length&&!g.stock.logs)return 'Cut a grove and fish at the bend'
     return 'Grow wheat, build a pier or span the river'
   }
-  if(built(g,'bridge'))return 'Bridge open · try island wheat or cedar'
+  if(built(g,'field')&&!built(g,'oven'))return 'Clay oven · 4 logs to start baking'
+  if(built(g,'bridge')&&!g.plots.some((p,i)=>sites[i].far&&p.building))return 'Bridge open · try island wheat or cedar'
   if(built(g,'mill')&&beds(g)<6){
     if(g.stock.planks>=4||g.jobs.some(j=>j.gain.planks))return 'House · 4 planks for two beds'
     return 'Sawmill · turn 2 logs into 4 planks'
   }
   if(built(g,'oven')&&!built(g,'field')&&!g.stock.grain)return 'Plant wheat for the oven · 2 logs'
   if(built(g,'field')){
-    if(!built(g,'oven'))return 'Clay oven · 4 logs to start baking'
     if(g.plots.some(p=>p.ripe>g.time))return 'Wheat growing · keep food for the wait'
     if(g.stock.grain>=2)return 'Baking takes 1 log for every 2 grain'
   }

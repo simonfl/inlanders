@@ -257,7 +257,7 @@ export async function check({url,call,value,folder,sleep}){
     })()`)
     assert.match(hints[21],/Wheat field/)
     assert.match(hints[62],/Timber bridge/)
-    assert.match(hints[135],/Bridge open/)
+    assert.match(hints[135],/Needed now · 1 food/) // Relief takes priority over building advice.
     assert.doesNotMatch(Object.values(hints).join(' '),/pier or yard|pier or wood yard/i)
     await capture('lean-goal')
     assert(await value('document.querySelector("#goal:not(.ready)")?.textContent.includes("Risk of shortage")'))

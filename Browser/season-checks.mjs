@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {openingHint} from './client/src/year/guidance.ts'
 import {foodTarget,supperPreview,fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast,invitationReady} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
@@ -30,6 +31,14 @@ assert(accessible(cancel,10))
 assert(order(cancel,10,'cut'))
 advance(cancel,45)
 assert.equal(cancel.stock.logs,5)
+const islandStart=fresh()
+for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[10,'cut'],[9,'bridge'],[1,'cut'],[3,'cut'],[10,'yard'],[11,'field']]){
+  while(islandStart.time<90&&issue(islandStart,{at,action}))tick(islandStart)
+  if(action==='yard')assert.match(openingHint(islandStart),/Bridge open/)
+  assert(order(islandStart,at,action))
+}
+advance(islandStart,90-islandStart.time)
+assert.match(openingHint(islandStart),/Clay oven/)
 const opening=[[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut']]
 const baking=[[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock']]
 const housing=[[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house']]
