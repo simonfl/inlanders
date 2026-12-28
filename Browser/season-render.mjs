@@ -52,7 +52,7 @@ export async function check({url,call,value,folder,sleep}){
   await wait('!!window.inlandersYear')
   if(url.searchParams.get('level')==='2'){
     const {buildVillage}=await import('./upriver-checks.mjs')
-    const {trace,g}=buildVillage(true)
+    const {trace,g}=JSON.parse(JSON.stringify(buildVillage(true)))
     await click('#sheet button')
     await click('#play')
     await capture('upriver')
