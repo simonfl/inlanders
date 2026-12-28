@@ -1,16 +1,16 @@
 # Les Habitants browser prototype
 
-## Two shores, before the ice
+## Two seasonal villages
 
-The current playtest is [the seasonal village](http://127.0.0.1:5180/seasons/). On a phone use the private HTTPS host with the same **`/seasons/`** path. The bare host opens an older comparison. The active level uses Babylon.js and a TypeScript simulation on the device. Time stops when the page is hidden. A reloaded village opens paused.
+Open [Two shores, before the ice](http://127.0.0.1:5180/seasons/) or [The bell of Cap aux Pins](http://127.0.0.1:5180/seasons/?level=2). On a phone use the private HTTPS host with the same path, `/seasons/` or `/seasons/?level=2`. Switch in **Village**. Each level saves separately. The bare host opens an older comparison. The active level uses Babylon.js and a TypeScript simulation on the device. Time stops when the page is hidden. A reloaded village opens paused.
 
 On this configured Windows laptop, run `./Browser.ps1 Status` from the repository root. Use `./Browser.ps1 Start` if stopped. For a changed build run Stop, Build and Start in that order. Check **Village** for the build ID. The launcher needs the project-local tools described below.
 
 The first online visit installs an offline copy. Wait for **Ready offline** before disconnecting. **Saved here** refers to this browser and origin. **Review synced** means the laptop acknowledged the current recording. **Review pending** retries automatically when the page is visible and online. **Review differs** means the laptop rejected an older or conflicting revision. The laptop copy is for review and cannot restore the phone. Replacing the village while offline can discard an unsent review.
 
-Use **Mark** to flag a moment. In PowerShell, pass the recording filename without its extension to `node Browser/year-summary.mjs <id>`. Files are in `artifacts/browser/years/`. The summary verifies replay and shows stocks, jobs and nearby orders at each mark. It includes every order in the marked second. Once a long recording rolls forward, only the retained interval can be reconstructed. Order counts use simulation time and do not measure player attention.
+Use **Mark** to flag a moment. In PowerShell, pass the recording filename without its extension to `node Browser/year-summary.mjs <id>`. Files are in `artifacts/browser/years/`. Pass several IDs to review a batch. A failed replay reports the ID and sets a failing exit code while the other recordings still run. The summary verifies replay and shows stocks, jobs and nearby orders at each mark. It includes every order in the marked second. Once a long recording rolls forward, only the retained interval can be reconstructed. Order counts use simulation time and do not measure player attention.
 
-For isolated review, use a separate browser profile and `/seasons/?test` to suppress uploads. This query still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run `node Browser/season-checks.mjs` and `node Browser/checkpoint-checks.mjs` for rules and local recovery. With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
+For isolated review, use a separate browser profile and `/seasons/?test` or `/seasons/?test&level=2` to suppress uploads. This query still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run `node Browser/season-checks.mjs`, `node Browser/upriver-checks.mjs` and `node Browser/checkpoint-checks.mjs` for rules and local recovery. With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
 
 To check interruption without reloading, run this against the local server in PowerShell with Chrome installed.
 

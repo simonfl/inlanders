@@ -1,6 +1,6 @@
 # Inlanders
 
-The current playtest is **Les Habitants — Two shores, before the ice**. Start with four neighbors, a grove and a fishing bend. Get through winter and bring both shores together for a veillée.
+**Les Habitants** has two playable villages. In [Two shores, before the ice](http://127.0.0.1:5180/seasons/), feed four neighbors and bring both shores together for a veillée. In [The bell of Cap aux Pins](http://127.0.0.1:5180/seasons/?level=2), clear land upriver, grow to ten and raise a bell tower. Switch levels in **Village**. Each keeps its own local save.
 
 Open [the seasonal village](http://127.0.0.1:5180/seasons/) on the Windows host, or use the same `/seasons/` path on its private Tailscale address from a phone. The village runs in the browser with TypeScript and Babylon.js. See the [browser guide](Browser/README.md) for startup, local saves, playtest recordings and agent controls.
 

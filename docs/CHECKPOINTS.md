@@ -1,5 +1,7 @@
 # Outcome269 — The bell of Cap aux Pins
 
+Round 29 · [Five reviewers](CAP_AUX_PINS_REVIEW_269.md) assessed the two villages. When four stone remain and two workers are free, both now haul stone and leave the bell planks intact. A lone worker can still use shoring. The goal follows construction. Switching levels now lets the player stay if saving fails. Chrome exercised both saves and the upriver gathering on build `29B5695CE543`.
+
 Round 28 · With eight residents two people can bring stone back together. Four build the base. Eight hoist the bell with two neighbors left to tend the village. A close view follows the tackle and crew. A scripted unshored village reached supper at 1038 seconds, compared with 1224 in the previous build. The shored route took 861 seconds. Both are simulations.
 
 Round 27 · Once the base is paid for, eight stone is enough. Once the bell is paid for, automatic production covers outstanding housing and guest needs only. In a replay starting at 804 seconds with 8 stone and 12 planks, the previous build lost the option to hang the bell for 25 of the next 160 order times. The revised village kept the option at all 160 times. A manual batch remains available for optional trade.

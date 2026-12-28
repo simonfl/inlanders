@@ -12,6 +12,8 @@ Use Rounds 25–30 for one complete upriver comparison. Start with visible clear
 
 **Round 28 · Test whether a larger village feels useful.** Vigie found shoring readily on the slow route and kept a payable bell order for 42 seconds. At ten residents six were still free during the lift. Test paired quarry departures at eight and a four-person base followed by eight people hoisting the bell together. Look for a food or work decision before committing most of the village, and whether the player wants to watch the lift.
 
+**Round 29 · Preserve the option to finish.** Vigie saw eight people busy on the base and later followed the lift through the seasonal recap. The [integrated review](CAP_AUX_PINS_REVIEW_269.md) found a last quarry load that could spend four planks without saving time. Verify that two free haulers protect the bell, that a project in progress leads back to its workers and that changing levels protects both saves. Hold new mechanics until Simon can judge the middle of the level.
+
 ## Earlier experiment — Is the village worth finishing?
 
 Use one complete run of [Two shores, before the ice](TWO_SHORES_MORNING_268.md) on `00d7d3d`. Simon enjoyed the first year before the ending was legible. Does caring for the same people sustain interest once they have survived winter? Keep the existing village, the choice of shore, relief and both safe and lean suppers.
