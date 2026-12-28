@@ -1,4 +1,14 @@
-# Active experiment — Would I try the other shore?
+# Active experiment — Can I trust the village's advice?
+
+On `a2211aa` Vigie chose wheat and an oven with the first six logs, then built a bridge. Spring kept recommending a pier. At 655s the gold goal invited a feast that would leave people hungry twenty seconds later.
+
+For one session, follow the opening the player actually chose. Show gold for supper if one available meal keeps the village fed and warm through thaw with current work. Keep lean meals a deliberate option. Compare that second village with a pier opening and a table where only bread works. Check both short and narrow screens. Reject if advice lags behind orders, a viable choice disappears or the forecast impedes play.
+
+The rival explanation is that players read the color as permission alone. If the calmer goal hides a legal supper, improve the wording or prominence, keeping the same rules.
+
+## Earlier experiment — Would I try the other shore?
+
+Vigie chose the second shore and changed the opening immediately. Keep the replay invitation. No evidence yet for changing the map.
 
 Vigie enjoyed seeing held grain make one supper possible. Afterward, thirty seconds of tending was plenty. The finished hall offered only Back and the way to play again looked like erasing a save. Simon wanted a clear end to the village. Leave it finished, and see if returning feels like choosing a different plan.
 

@@ -484,7 +484,7 @@ export function supperReady(g:Game){
   const at=hallSite(g)
   return g.hall===2&&(!issue(g,{at,action:supperOrder(g)})||!issue(g,{at,action:'loaves'}))
 }
-// Run only at the menu and on commitment. Follow the same post-supper
+// Both the goal and the supper menu follow the same post-supper
 // workers and ordinary meals through the last night, without new orders.
 function afterSupper(g:Game):SupperStores{
   const result:SupperStores={food:g.stock.food,logs:g.stock.logs}

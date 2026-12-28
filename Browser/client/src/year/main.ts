@@ -2,7 +2,8 @@ import './style.css'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {openCheckpoint,preference} from './checkpoint.ts'
 import {Bend} from './bend.ts'
-import {foodTarget,supperPreview,type Meal,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
+import {openingHint,supperAdvice} from './guidance.ts'
+import {foodTarget,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
 import {RiverMusic} from './riverMusic.ts'
 import {VillageSound} from '../workSound.ts'
@@ -239,6 +240,7 @@ function confirmNewVillage(fromStory:boolean){
 function directory(){
   sheet('Along the river','', [back(),...sites.flatMap((s,i)=>hallVisible(game,i)?[button(s.name,caption(i),()=>{modal.close();select(i)})]:[])])
 }
+let table:ReturnType<typeof supperAdvice>
 function goalText(){
   const g=game
   if(g.celebrated)return 'Veillée held · Revisit the gathering'
@@ -254,7 +256,8 @@ function goalText(){
   if(homes(g)<4)return 'Help island homes · '+homes(g)+'/4'
   if(!g.hallAt)return 'Choose a shore for the veillée'
   if(g.hall<2)return sites[g.hallAt].name+' · '+g.hall+'/2 stages'
-  return supperReady(g)?'Host the veillée · Check stores':'Prepare supper · '+g.stock.food+'/'+price(supperOrder(g),g).food+' food'+(built(g,'oven')?' or bake':'')
+  if(table)return table.covered?'Host the veillée':'Supper · Risk of shortage'
+  return 'Prepare supper · '+g.stock.food+'/'+price(supperOrder(g),g).food+' food'+(built(g,'oven')?' or bake':'')
 }
 function ovenSite(){return game.plots.findIndex(p=>p.building==='oven')}
 function openLand(){
@@ -281,9 +284,9 @@ const beforeFreeze=(g:Game)=>Math.max(0,9-Math.floor(day(g)/45))*g.population/2
 // is stopped and both choices start from exactly the same village.
 function supperMenu(){
   const g=game,at=hallSite(g),n=needs(g),meals=beforeFreeze(g)
-  const menus:Meal[]=[supperOrder(g),'loaves']
-  const choices=menus.map(action=>{
-    const o={at,action},left=supperPreview(g,action)
+  if(!table)return
+  const choices=table.choices.map(({action,left})=>{
+    const o={at,action}
     const cost=resources(price(action,g))
     const b=button(hallNames[action]+' · '+cost,left?
       left.food+' food and '+quantity(left.logs,'logs')+' left':issue(g,o)||'',()=>{
@@ -341,11 +344,14 @@ function goal(){
   const missing=[fishers,woodcutters].filter(i=>g.shore[i-fishers].homes<2)
   const guests=missing.length===1?button('Help the '+sites[missing[0]].name.toLowerCase(),guestStatus(missing[0]),go(missing[0])):
     button('Island homes',missing.length?'Help both pairs to invite them':'All invited · optional trade',river)
-  const ready=supperReady(g)
+  const ready=table
   const visitHall=g.winters&&!g.hallAt?button('Choose a hall site','Hearth or island · compare costs',compareHalls):
-    button(ready?'Host the veillée':sites[hallSite(g)].name,ready?'Choose supper · '+sites[hallSite(g)].name:caption(hallSite(g)),go(hallSite(g)))
+    button(ready?'Host the veillée':sites[hallSite(g)].name,ready?(ready.covered?'Choose supper · '+sites[hallSite(g)].name:'Risk of shortage · compare meals'):caption(hallSite(g)),go(hallSite(g)))
   const close=back()
-  if(ready)visitHall.className='primary'
+  if(ready){
+    visitHall.dataset.supper='true'
+    if(ready.covered)visitHall.className='primary'
+  }
   if(ready||chooseMeal)close.className='secondary'
   sheet('A veillée for both shores',
     '<p>'+(!g.winters?'○ Reach the first thaw':g.warmWinter?'✓ Warm winter · Year '+g.warmWinter:'✓ Through a hard winter')+
@@ -468,7 +474,8 @@ function report(){
     (owed(game)?'<br>Includes '+owed(game)+' owed now':'')+'</p>'+
     (frozen(game)?'':'<p>'+(meals?'Allow another '+meals+' food before winter. ':'')+'The pier and wood yard stop at freeze.</p>')+
     (stock?'<p><b>At thaw · '+stock.food+' food · '+quantity(stock.logs,'logs')+'</b></p>':forecast?.fuelRisk?'<p>The oven will use logs needed for heat.</p>':'')+
-    (frozen(game)&&supperReady(game)?'<p>Your hall is ready. Host supper before thaw.</p>':
+    (frozen(game)&&table?(table.covered?'<p>Your hall is ready. Host supper before thaw.</p>':
+      '<p>Serving supper now risks a shortage. Check the hall.</p>'):
       forecast?.supperIn?'<p>Supper will be ready in '+forecast.supperIn+'s, before thaw.</p>':'')+
     '<p>'+appeal()+(incoming?'<br>Due at '+(frozen(game)?'thaw':'freeze')+' · '+incoming:'')+'</p>'+
     '<details><summary>Winter tips & recent news</summary><p>Each bed used saves a log per night. Even years cost one extra log each night. New fields ripen in 60s. Spring regrowth takes 90s. The oven works all winter. Free neighbors find emergency food or fuel.</p>'+
@@ -649,7 +656,7 @@ function guide(){
   if(g.hunger||g.cold)return 'Needed now · '+owed(g)+' · gathering relief'
   if(g.celebrated)return view.gathering?'Both shores together · Play to keep tending':'Your village is complete · tend it freely'
   if(g.roofBooked)return crewStatus(g)
-  if(supperReady(g))return 'Select the hall to choose supper'
+  if(table)return table.covered?'Select the hall to choose supper':'Stock up or serve now · check the hall'
   if(g.hall===2&&g.winters&&g.population===6&&beds(g)>=6&&homes(g)===4){
     const trip=pierTrip()
     if(trip)return 'Supper · '+trip
@@ -662,11 +669,8 @@ function guide(){
   if(frozen(g))return quantity(n.tonight,'nights')+' left · '+g.helped+'/4 supplied this year'
   if(invitationReady(g))return fishingDeadline()||'Anne and Jacques can join you · tap Invite above'
   if(g.winters && g.population===4 && beds(g)<6)return 'Three houses make room for Anne and Jacques'
-  if(g.time<45 && !g.jobs.length&&!g.stock.logs)return 'Cut a grove and fish at the bend'
-  if(!g.winters&&!built(g,'dock')&&!built(g,'yard')&&day(g)<140){
-    if(g.jobs.some(j=>j.plan==='dock'||j.plan==='yard'))return 'Neighbors are building · choose the next site'
-    return g.stock.logs<5?'Cut another grove · '+g.stock.logs+'/5 logs for a pier or yard':'Spend 5 logs on a fishing pier or wood yard'
-  }
+  const opening=openingHint(g)
+  if(opening)return opening
   if(g.winters&&g.hall<2){
     if(!g.hallAt)return 'Compare hall sites · tap the goal or either star'
     const j=busy(g,g.hallAt)
@@ -676,7 +680,7 @@ function guide(){
   }
   if(day(g)<280&&!built(g,'field'))return 'Plant wheat or save logs for a warmer home'
   if(g.stock.grain && !built(g,'oven'))return 'Build an oven to bake the grain'
-  if(day(g)<280 && !beds(g))return 'Saw planks for a warmer home'
+  if(day(g)<280 && !beds(g))return g.stock.planks>=4?'Build a warmer home':built(g,'mill')?'Saw planks for a warmer home':'A sawmill makes planks for warmer homes'
   if(day(g)>=280 && n.logs>g.stock.logs && beds(g)<g.population)return 'Build warm houses or cut more wood'
   if(g.helped===4)return 'Both shores supplied · check your winter stores'
   return n.logs>g.stock.logs||n.food>g.stock.food?'Fill the stores or trade across the river':appeal()
@@ -722,8 +726,9 @@ function render(){
   const g=game,n=needs(g),k=season(g)
   root.setAttribute('data-time',String(g.time))
   root.setAttribute('data-season',seasons[k])
+  table=supperAdvice(g)
   el('goal').textContent=goalText()+'\u00a0›'
-  el('goal').classList.toggle('ready',!g.celebrated&&(invitationReady(g)||supperReady(g)))
+  el('goal').classList.toggle('ready',!g.celebrated&&(invitationReady(g)||!!table?.covered))
   el('date').textContent='Year '+year(g)+'   ·   '+seasons[k]
   const hold=g.plots[ovenSite()]?.hold
   el('stores').innerHTML=Object.entries(g.stock).map(([k,v])=>{

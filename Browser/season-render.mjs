@@ -219,6 +219,59 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS paused oven to hold, 2 winter shortcuts, save/reload, replay, release')
     return
   }
+  if(url.searchParams.has('paths')){
+    // A returning player's spring wheat opening through a lean island meal.
+    const size=(width,height)=>call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true})
+    const fits=async name=>{
+      for(const [w,h] of [[375,667],[320,568]]){
+        await size(w,h)
+        await capture(name+'-'+w)
+        const {wide,tall}=await value(`(()=>{
+          const d=document.querySelector('dialog')
+          return {wide:d.scrollWidth-d.clientWidth,tall:d.scrollHeight-d.clientHeight}
+        })()`)
+        assert(wide<=1&&tall<=1,name+' '+w+' overflow '+JSON.stringify({wide,tall}))
+      }
+      await size(375,667)
+    }
+    await size(375,667)
+    const hints=await value(`(()=>{
+      const api=inlandersYear,modal=document.querySelector('dialog')
+      modal.close()
+      const until=t=>{while(api.observe().time<t){api.advance(t-api.observe().time);modal.close()}}
+      const hints={}
+      for(const [t,at,action] of [[1,1,'cut'],[1,3,'cut'],[21,7,'field'],[22,12,'oven'],[29,1,'cut'],
+        [30,3,'cut'],[62,12,'hold'],[62,9,'bridge'],[135,10,'cut'],[164,10,'cut'],
+        [190,8,'mill'],[190,10,'cut'],[216,8,'saw'],[216,13,'pair'],[237,1,'cut'],
+        [237,3,'cut'],[244,4,'house'],[244,8,'saw'],[267,5,'house'],[267,8,'saw'],
+        [267,14,'pair'],[270,1,'cut'],[291,6,'house'],[291,2,'fish'],[291,3,'cut'],
+        [315,2,'fish'],[336,8,'saw'],[359,2,'fish'],[359,8,'saw'],[420,2,'ice'],
+        [450,2,'ice'],[480,2,'ice'],[510,2,'ice'],[540,16,'frame'],[540,2,'fish'],
+        [561,2,'fish'],[561,10,'cut'],[590,0,'inviteBread'],[590,16,'roof'],[630,1,'cut']]){
+        until(t)
+        if(!api.order({at,action}))throw Error(action+' at '+t)
+        if(t<140)hints[t]=document.querySelector('#title').textContent
+      }
+      until(655)
+      return hints
+    })()`)
+    assert.match(hints[21],/Wheat field/)
+    assert.match(hints[62],/Timber bridge/)
+    assert.match(hints[135],/Bridge open/)
+    assert.doesNotMatch(Object.values(hints).join(' '),/pier or yard|pier or wood yard/i)
+    await capture('lean-goal')
+    assert(await value('document.querySelector("#goal:not(.ready)")?.textContent.includes("Risk of shortage")'))
+    await click('#goal')
+    await click('#sheet [data-supper]')
+    assert.match(await value('document.querySelector("#sheet [data-action=loaves].lean").innerText'),/Food short in 0:20/)
+    await fits('lean-table')
+    await click('#sheet [data-action=loaves]')
+    assert.equal(await value('inlandersYear.observe().celebrated'),655)
+    await click('#recap')
+    await fits('lean-story')
+    console.log('PASS wheat and bridge opening, lean supper, small phone story')
+    return
+  }
   if(url.searchParams.has('again')){
     const run=await value(`(()=>{
       const api=inlandersYear,modal=document.querySelector('dialog')
@@ -245,6 +298,7 @@ export async function check({url,call,value,folder,sleep}){
     await click('#sheet button')
     await value('inlandersYear.advance(48)')
     await click('#actions button')
+    assert(await value('!!document.querySelector("#goal.ready")'))
     await capture('supper-before-freeze')
     assert.match(await value('document.querySelector("#sheet").innerText'),/Before freeze · 3 more food/)
     assert.match(await value('document.querySelector("#sheet [data-action=shared]").innerText'),/26 food[\s\S]*Food short in 2:22/)
@@ -392,12 +446,12 @@ export async function check({url,call,value,folder,sleep}){
     await sleep(2000)
     await wait('window.inlandersYear?.observe().time===762')
     assert.deepEqual(await value('inlandersYear.observe()'),g)
-    assert.match(await value('document.querySelector("#goal").innerText'),/Host the veillée/)
+    assert.match(await value('document.querySelector("#goal:not(.ready)").innerText'),/Risk of shortage/)
     await click('#goal')
     await capture('rough-ready')
     assert.match(await value('document.querySelector("#sheet").innerText'),/Through a hard winter/)
-    assert.match(await value('document.querySelector("#sheet .primary").textContent'),/Host the veillée/)
-    await click('#sheet .primary')
+    assert.match(await value('document.querySelector("#sheet [data-supper]").textContent'),/Host the veillée/)
+    await click('#sheet [data-supper]')
     await click('[data-action=feast]')
     const final=await value('inlandersYear.observe()')
     assert.equal(final.celebrated,762)
