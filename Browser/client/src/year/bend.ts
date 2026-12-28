@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {isPierTrip,hall,islandHall,hallSite,hallVisible,isHall,crossing,type Goods,fishers,woodcutters,cedar,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {isPierTrip,hall,islandHall,hallSite,hallVisible,isHall,crossing,type Goods,fishers,woodcutters,cedar,sites as lowerSites,upriverSites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
 const islandPins=new Set([9,cedar,11,fishers,woodcutters,islandHall])
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
@@ -61,12 +61,13 @@ export class Bend {
   private dirty=true
   private overview?:{target:Vector3,zoom:number}
   zoom=1
-  constructor(public canvas:HTMLCanvasElement){
+  private get sites(){return this.upriver?upriverSites:lowerSites}
+  constructor(public canvas:HTMLCanvasElement,readonly upriver=false){
     this.engine=new Engine(canvas,true,{stencil:true},true)
     this.engine.setHardwareScalingLevel(1/Math.min(window.devicePixelRatio||1,1.75))
     this.scene=new Scene(this.engine)
     this.scene.clearColor=Color4.FromHexString('#79a6a9ff')
-    this.camera=new ArcRotateCamera('overlook',-Math.PI*.48,.76,48,new Vector3(-.7,0,0),this.scene)
+    this.camera=new ArcRotateCamera('overlook',-Math.PI*.48,.76,48,new Vector3(-.7,0,upriver?4.2:0),this.scene)
     this.camera.mode=Camera.ORTHOGRAPHIC_CAMERA
     const sky=this.sky=new HemisphericLight('day',new Vector3(0,1,0),this.scene)
     sky.intensity=.74;sky.groundColor=Color3.FromHexString('#c8997a')
@@ -94,7 +95,7 @@ export class Bend {
     this.marker.material=focus
     this.resize()
     this.inputs()
-    for(let i=0;i<6;i++)this.actors.push(this.person(i))
+    for(let i=0;i<(upriver?10:6);i++)this.actors.push(this.person(i))
     for(let i=0;i<2;i++){
       const root=new TransformNode('Fishing tackle',this.scene)
       const rod=this.box(root,0,0,0,.062,.062,1.63,'#784827')
@@ -129,7 +130,7 @@ export class Bend {
     }
     const air=new TransformNode('River air',this.scene)
     // Hearth, three houses, oven, hall and four island households.
-    for(let i=0;i<10*5;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
+    for(let i=0;i<(upriver?12:10)*5;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
     for(let i=0;i<15;i++)this.glints.push(this.box(air,0,0,0,.065,.025,.53,'#ace6df'))
     for(let i=0;i<3;i++)this.lights.push(this.ball(air,0,0,0,1.3,.74,1.3,'#ffc455'))
   }
@@ -140,7 +141,7 @@ export class Bend {
     this.engine.setSize(Math.max(1,Math.round(width/this.engine.getHardwareScalingLevel())),
       Math.max(1,Math.round(height/this.engine.getHardwareScalingLevel())))
     const a=width/height
-    const w=this.delivery?Math.max(8.1,3.6*a):this.gathering?Math.max(3.6,2.95*a):Math.max(12.65,6.45*a)/this.zoom
+    const w=this.delivery?Math.max(8.1,3.6*a):this.gathering?Math.max(3.6,(this.upriver?3.65:2.95)*a):Math.max(12.65,(this.upriver?9.65:6.45)*a)/this.zoom
     this.camera.orthoLeft=-w;this.camera.orthoRight=w
     this.camera.orthoTop=w/a;this.camera.orthoBottom=-w/a
     this.camera.getProjectionMatrix(true)
@@ -148,7 +149,7 @@ export class Bend {
   // Frame the trip from hearth to workplace, leaving the skyward edge
   // clear for the zoom controls. A manual camera gesture keeps the new view.
   watch(at:number){
-    const site=sites[at],home=sites[0]
+    const site=this.sites[at],home=this.sites[0]
     const aspect=this.canvas.clientWidth/this.canvas.clientHeight
     const reach=Math.max(5,Math.abs(site.x-home.x)/2+2.6,(Math.abs(site.z-home.z)*.37+3.3)*aspect)
     this.overview={target:this.camera.target.clone(),zoom:this.zoom}
@@ -165,7 +166,7 @@ export class Bend {
     this.resize()
   }
   scale(f:number){this.overview=undefined;this.zoom=Math.min(2.75,Math.max(.85,this.zoom*f));this.resize()}
-  home(){this.overview=undefined;this.zoom=1;this.camera.target.set(-.7,0,0);this.resize()}
+  home(){this.overview=undefined;this.zoom=1;this.camera.target.set(-.7,0,this.upriver?4.2:0);this.resize()}
   // Pins and the object beneath them share one gesture. A projected vertical
   // segment catches a roof and its doorstep even when zoomed all the way in.
   hit(x:number,y:number){
@@ -173,10 +174,10 @@ export class Bend {
     if(!g)return -1
     const scale=this.canvas.clientWidth/(2*this.camera.orthoRight!)
     let best=1,hit=-1
-    sites.forEach((s,i)=>{
+    this.sites.forEach((s,i)=>{
       if(!hallVisible(g,i))return
       const b=g.plots[i].building
-      const h=isHall(i)?2.25:s.terrain==='trees'?2.35:b==='field'?.4:b||!i?1.65:s.terrain==='shore'?1.2:.3
+      const h=isHall(i)?this.upriver?4.2:2.25:s.terrain==='trees'||s.terrain==='brush'&&!g.plots[i].cleared?2.35:b==='field'?.4:b||!i?1.65:s.terrain==='shore'?1.2:.3
       const low=this.project(s,0),top=this.project(s,h)
       const dx=(x-low.x)/Math.max(22,scale*(s.terrain==='shore'||isHall(i)||!i?1.8:1.47))
       const dy=(y-Math.min(low.y,Math.max(top.y,y)))/Math.max(19,scale*.84)
@@ -223,7 +224,7 @@ export class Bend {
       }else{
         const factor=2*this.camera.orthoRight!/c.clientWidth,t=this.camera.target
         t.x=Math.min(9,Math.max(-11,t.x-(cur.x-prev.x)*factor))
-        t.z=Math.min(6,Math.max(-6,t.z+(cur.z-prev.z)*factor/.72))
+        t.z=Math.min(this.upriver?15:6,Math.max(-6,t.z+(cur.z-prev.z)*factor/.72))
       }
     }
     surface.onpointerup=surface.onpointercancel=e=>{
@@ -243,7 +244,7 @@ export class Bend {
   // changing walking time. Offset the group with the camera when panning.
   spaceIslandPins(points:Vector3[]){
     const {clientWidth:w,clientHeight:h}=this.canvas
-    const home=this.project({x:-.7,z:0},0)
+    const home=this.project({x:-.7,z:this.upriver?4.2:0},0)
     const dx=home.x-w/2,dy=home.y-h/2
     const gap=46
     const bridge=points[9],field=points[11],grove=points[cedar],hallPin=points[islandHall]
@@ -305,6 +306,7 @@ export class Bend {
     }
   }
   terrain(k:number){
+    const sites=this.sites
     this.ground?.dispose()
     this.colors=k;this.keys=[]
     const r=this.ground=new TransformNode('St Lawrence',this.scene)
@@ -331,8 +333,9 @@ export class Bend {
       m.material=mat;m.parent=r;m.isPickable=false;m.onDisposeObservable.add(()=>mat.dispose())
     }
     const edge=new TransformNode('edge',this.scene);edge.parent=r
-    for(let i=0;i<184;i++){
-      const x=rand(i)*36-18,z=rand(300+i)*24-12
+    for(let i=0;i<(this.upriver?230:184);i++){
+      const x=rand(i)*36-18,z=rand(300+i)*(this.upriver?32:24)-12
+      if(this.upriver&&z>5.9&&z<15.95&&x>-12&&x<11)continue
       if([hall,islandHall].some(at=>distance(sites[at],{x,z})<5.5) || Math.abs(x-river(z))<2.1 || (x>-11.65 && x<10.4 && Math.abs(z)<6.75))continue
       this.tree(edge,x,z,.6+rand(700+i)*.86,i)
     }
@@ -366,6 +369,7 @@ export class Bend {
     for(let i=0;i<5;i++)this.box(r,x,(1.05+.13*i)*s,z,2.1*s,.14*s,(1.4-i*.27)*s,'#c29765')
   }
   plot(g:Game,i:number){
+    const sites=this.sites
     const p=g.plots[i],site=sites[i],j=busy(g,i),b=p.building
     const stage=j?.plan?Math.floor(j.age*3/(j.work+2*j.walk)):-1
     const ripe=p.ripe && p.ripe<=g.time
@@ -374,14 +378,14 @@ export class Bend {
       return
     }
     const hallStage=isHall(i)?[g.hall,!!j,g.meal,g.roofBooked].join(':'):''
-    const key=[p.stock,stage,b,ripe,hallStage,i===0?beds(g)-g.population:0,i===0?g.cold:0].join('.')
+    const key=[p.stock,p.cleared,stage,b,ripe,hallStage,i===0?beds(g)-g.population:0,i===0?g.cold:0].join('.')
     if(key===this.keys[i])return
     this.keys[i]=key;this.plots[i]?.dispose()
     const r=this.plots[i]=new TransformNode(site.name,this.scene)
     if(i && i!==9 && b!=='bridge'){
       const length=distance(site,sites[0])
       if((b||stage>=0)&& !site.far)this.box(r,(sites[0].x-site.x)/2,.015,-site.z/2,.37,.02,length,this.colors===3?'#bdced6':'#ceb17b').rotation.y=Math.atan2(sites[0].x-site.x,-site.z)
-      if(site.terrain==='land')this.ball(r,0,.026,0,3.02,.06,2.66,b?'#ab945f':this.colors===3?'#d8e5eb':'#c1b476')
+      if(site.terrain==='land'||p.cleared)this.ball(r,0,.026,0,3.02,.06,2.66,b?'#ab945f':this.colors===3?'#d8e5eb':'#c1b476')
     }
     if(i===0){
       if(beds(g)<g.population)for(const side of (g.population-beds(g)<=2?[-1]:[-1,1])){
@@ -401,7 +405,28 @@ export class Bend {
           for(let b=-1;b<=1;b++)this.box(r,q*1.24,.15,b*.4,.38,.3,.37,'#9b9286')
         }
       }
-      if(g.hall===2){
+      if(g.upriver){
+        // Courses of dressed slate, then an open timber belfry and a copper cap.
+        const rows=g.hall?6:j?2:1
+        for(let n=0;n<rows;n++){
+          const size=2.22-n*.105
+          this.box(r,0,.16+n*.32,0,size,.316,size*.77,n%2?'#928e84':'#bbb39c')
+          this.box(r,n%2?.33:-.33,.16+n*.32,-size*.39,.038,.30,.04,'#706765')
+        }
+        if(g.hall){
+          this.box(r,0,.61,-.83,.61,1.24,.13,'#513932')
+          this.box(r,0,1.95,0,2.08,.18,1.77,timber)
+          for(const x of [-.72,.72])for(const z of [-.56,.56])this.box(r,x,2.58,z,.15,1.32,.15,timber)
+        }
+        if(g.hall===2){
+          this.cone(r,0,2.56,0,.92,.74,'#db983b',.43)
+          this.cone(r,0,2.21,0,1.05,.12,'#ffc455',.89)
+          this.ball(r,0,2.12,0,.24,.22,.24,timber)
+          this.box(r,0,3.18,0,2.11,.15,1.88,'#354e50')
+          this.cone(r,0,3.86,0,2.48,1.36,'#34726d',.13)
+          this.ball(r,0,4.55,0,.24,.26,.24,'#ffc455')
+        }
+      }else if(g.hall===2){
         this.house(r,0,.18,1.18,i===islandHall?'#8f3d2b':'#315861')
         this.cone(r,0,2.11,.18,.62,.69,straw,.62)
         this.cone(r,0,2.7,.18,.96,.73,i===islandHall?'#76392d':'#2a5254')
@@ -468,6 +493,27 @@ export class Bend {
       for(let n=0;n<5;n++)this.cone(r,-.36,.2+Math.floor(n/3)*.29,n%3*.29-.52,.32,1.34,'#996239',.32).rotation.z=Math.PI/2
       if(b==='mill')this.cone(r,.57,.68,-.58,.92,.12,'#bec4be',.92).rotation.x=Math.PI/2
       if(b==='yard')this.tree(r,-1.05,.92,.92,2)
+    }else if(site.terrain==='rock'){
+      for(let n=0;n<7;n++)this.box(r,Math.sin(n*1.4),.26+n*.061,Math.cos(n*1.4)*.7,.87,.68+n*.15,.74,n%2?'#747985':'#afb2ae').rotation.z=.18*Math.sin(n)
+      if(b==='quarry'){
+        this.box(r,-.58,1.23,-.5,.21,2.46,.21,timber)
+        this.box(r,.16,2.22,-.5,2.19,.17,.19,straw).rotation.z=.16
+        this.box(r,1,1.87,-.5,.04,1,.05,timber)
+        this.box(r,1,1.41,-.5,.63,.43,.54,'#cfc9c3')
+      }
+    }else if(site.terrain==='quay'){
+      for(const z of [-1.24,1.24]){
+        this.box(r,0,.48,z,.15,1.48,.15,timber)
+        this.box(r,0,1.15,z,.23,.15,.23,straw)
+      }
+      if(b==='quay'){
+        for(let n=-2;n<=2;n++)this.box(r,0,.06,n*.48,2.53,.48,.45,n%2?'#867c72':'#aca197')
+        this.house(r,-.72,.29,.65,'#315861')
+        this.ball(r,1.57,-.02,0,.59,.37,2.67,clay)
+        this.ball(r,1.57,.09,0,.45,.3,2.33,straw)
+      }
+    }else if(site.terrain==='brush'&&!p.cleared){
+      for(let n=0;n<4;n++)this.tree(r,Math.sin(n*1.68),Math.cos(n*1.68)*.81,.68+.13*n,n+i)
     }else if(site.terrain==='trees'){
       for(let n=0;n<5;n++){
         const x=Math.sin(n*1.35),z=Math.cos(n*1.35)*.91
@@ -491,6 +537,7 @@ export class Bend {
     if(this.motion)this.builtAt.set(node,performance.now())
   }
   private atmosphere(g:Game,seconds:number){
+    const sites=this.sites
     const now=performance.now()
     for(const [node,started] of this.builtAt){
       const t=this.motion?Math.min(1,(now-started)/330):1
@@ -549,7 +596,7 @@ export class Bend {
   }
   person(i:number){
     const root=new TransformNode('neighbor',this.scene)
-    const coat=['#bb4831','#355477','#a04e29','#415744','#653f69','#c19337'][i]
+    const coat=['#bb4831','#355477','#a04e29','#415744','#653f69','#c19337','#396462','#92394a','#33475e','#ae6825'][i]
     this.cone(root,0,.52,0,.44,.48,coat,.34)
     this.ball(root,0,.91,0,.34,.39,.34,'#dcaa7a')
     this.cone(root,0,1.11,0,.43,.21,i%2?'#733a2c':'#fff2d7',.24)
@@ -593,7 +640,7 @@ export class Bend {
       person.setEnabled(active);load.setEnabled(active)
       if(!active)continue
       const offset=both?(i?.43:-.43):0
-      const start=sites[fishers+i]
+      const start=this.sites[fishers+i]
       const edge=trip.route==='bridge'?6.25:5.45
       const end=trip.route==='bridge'?2.52:2.1
       const points=[
@@ -620,6 +667,7 @@ export class Bend {
   }
   render(g:Game,fraction:number,clock:number){
     this.state=g
+    const sites=this.sites
     const focus=this.gathering||this.delivery?-1:this.hover>=0?this.hover:this.selected
     this.marker.setEnabled(focus>=0)
     if(focus>=0){
@@ -707,14 +755,14 @@ export class Bend {
       let x=origin.x,z=origin.z,step=0,chop=0,deck=0,loaded=false
       if(this.gathering){
         const t=Math.min(1,elapsed/(1.3+.14*i))
-        x=table.x+(i-2.5)*(.56+.12*(1-t));z=table.z-2.52-1.26*(1-t)
+        x=table.x+(i-(g.population-1)/2)*(.56+.12*(1-t));z=table.z-2.52-1.26*(1-t)
         step=t<1?Math.sin(t*13):0
         r.rotation.y=.14*Math.sin(partyTime+i)
         chop=t<1?0:-.85+.55*Math.sin(2*partyTime+i*1.6)
       }else if(j){
         const age=j.age+fraction,back=age>=j.walk+j.work
         const pct=back?1-(age-j.walk-j.work)/j.walk:Math.min(1,age/j.walk)
-        const route=path(j.at,j.route)
+        const route=path(j.at,j.route,sites)
         route[0]=origin
         let d=route.slice(1).reduce((s,p,k)=>s+distance(p,route[k]),0)*pct
         const working=pct===1

@@ -1,3 +1,7 @@
+# Outcome269 — The bell of Cap aux Pins
+
+December 28 · Level 2 opens at `/seasons/?level=2` alongside Two shores with independent saves. Eight woodlots can become building land. A standing mill order keeps twelve planks. The slate quarry can use planks for faster extraction. Build the quay, grow to ten residents, raise the tower and ring the bell for supper. Scripted first runs reached the gathering in Years 2 and 3. Independent play and owner experience remain separate questions.
+
 # Outcome268 — Two shores, before the ice
 
 December 28 summer relief · `00d7d3d` / `5B73C037ABF9`. When Louis is fishing, the summer card names his delivery. Watching Jeanne gather relief no longer exposes Louis's cancellation. The supper sheet labels meals before freeze as consumption. The independent evaluator compared 357 fishing and cancellation timings plus pier and firewood deliveries. The message emphasizes ordinary work and an automatic relief delivery can arrive sooner. Chrome tested the summer transition at 1×, cancellation via Next event, overlapping workers after reload, two pier baskets, both halls, mixed forecasts, tending and a fresh camp. In one isolated Chrome profile the prior installed village opened offline, updated online and reopened offline with the same paid field, four logs and mark. Vigie independently verified the correction through ordinary phone-sized and desktop controls, including finding remaining work after a rough thaw.

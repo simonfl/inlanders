@@ -50,6 +50,56 @@ export async function check({url,call,value,folder,sleep}){
   if(upgrade)await network(true)
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
+  if(url.searchParams.get('level')==='2'){
+    const {buildVillage}=await import('./upriver-checks.mjs')
+    const {trace,g}=buildVillage(true)
+    await click('#sheet button')
+    await click('#play')
+    await capture('upriver')
+    await click('[data-site="19"]')
+    await click('[data-action="clear"]')
+    assert(await value("inlandersYear.observe().jobs.some(j=>j.what==='Clearing')"))
+    await click('[data-site="19"]')
+    await click('[data-action="cancel"]')
+    await click('#goal')
+    await capture('upriver-goal')
+    await value("document.querySelector('dialog').close()")
+    const result=await value(`(()=>{
+      const api=inlandersYear
+      const close=()=>document.querySelector('dialog').close()
+      for(const {time,action,at} of ${JSON.stringify(trace.orders)}){
+        while(api.observe().time<time){
+          api.advance(Math.min(time-api.observe().time,540))
+          close()
+        }
+        if(!api.order({at,action}))return {action,at,reason:api.preview({action,at})}
+      }
+      return api.observe()
+    })()`)
+    assert.deepEqual(result,g)
+    await capture('upriver-bell')
+    await value('window.leaving=true')
+    await call('Page.reload')
+    await wait('!window.leaving&&!!window.inlandersYear')
+    assert.deepEqual(await value('inlandersYear.observe()'),g)
+    await click('#tend')
+    await click('#play')
+    await capture('upriver-tended')
+    const switchLevel=async up=>{
+      await click('#menu')
+      await value('window.leaving=true')
+      await click('#sheet button:nth-of-type(2)')
+      await wait('!window.leaving&&!!window.inlandersYear')
+      assert.equal(await value('!!inlandersYear.observe().upriver'),up)
+    }
+    await switchLevel(false)
+    await click('#sheet button')
+    await click('#play')
+    await switchLevel(true)
+    assert.equal(await value('inlandersYear.observe().celebrated'),g.celebrated)
+    console.log('PASS tap clearing, cancel, full order replay, reload, independent village saves')
+    return
+  }
   if(upgrade){
     const paid=await value('JSON.parse(localStorage.getItem("test-paid-order"))')
     const build='document.documentElement.dataset.build'

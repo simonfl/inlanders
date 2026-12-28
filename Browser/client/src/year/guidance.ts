@@ -1,4 +1,4 @@
-import {beds,built,busy,fishers,frozen,invitationReady,issue,names,plans,quantity,sites,waitForCrossing,woodcutters,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
+import {beds,built,busy,fishers,frozen,invitationReady,issue,names,plans,quantity,sites,sitesFor,waitForCrossing,woodcutters,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
 
 export function openingHint(g:Game){
   if(g.time>=140)return
@@ -9,7 +9,7 @@ export function openingHint(g:Game){
     return 'Grow wheat, build a pier or span the river'
   }
   if(built(g,'field')&&!built(g,'oven'))return 'Clay oven · 4 logs to start baking'
-  if(built(g,'bridge')&&!g.plots.some((p,i)=>sites[i].far&&p.building))return 'Bridge open · try island wheat or cedar'
+  if(built(g,'bridge')&&!g.plots.some((p,i)=>sitesFor(g)[i].far&&p.building))return 'Bridge open · try island wheat or cedar'
   if(built(g,'mill')&&beds(g)<6){
     if(g.stock.planks>=4||g.jobs.some(j=>j.gain.planks))return 'House · 4 planks for two beds'
     return 'Sawmill · turn 2 logs into 4 planks'

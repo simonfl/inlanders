@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import {fresh,apply,advance,replay,tick,beds,options,issue,needs,sitesFor,available,built} from './client/src/year/game.ts'
+
+export function buildVillage(brace=false){
+  const g=fresh(true)
+  const trace={version:1,base:structuredClone(g),orders:[]}
+  const wait=predicate=>{
+    const end=g.time+1100
+    while(!predicate()){
+      tick(g)
+      assert.ok(available(g)>=0&&Object.values(g.stock).every(n=>n>=0))
+      if(g.time>=end)throw Error(JSON.stringify({last:trace.orders.slice(-4),g}))
+    }
+  }
+  const order=(at,action)=>{
+    wait(()=>!issue(g,{at,action}))
+    trace.orders.push({time:g.time,at,action})
+    assert(apply(g,{at,action}))
+  }
+  order(1,'cut');order(3,'cut');order(2,'fish');order(19,'clear')
+  order(1,'yard');order(2,'dock');order(20,'clear')
+  order(21,'clear');order(22,'clear');order(4,'field');order(5,'mill')
+  order(5,'supply');order(3,'yard');order(12,'oven')
+  order(6,'house');order(7,'house');order(8,'house')
+  order(9,'bridge');order(13,'pair');order(14,'pair')
+  order(0,'invite')
+  order(17,'quarry');order(11,'field');if(brace)order(17,'brace');order(19,'house');order(20,'field')
+  order(18,'quay');order(0,'inviteBread');order(21,'house')
+  order(15,'frame');order(0,'invite');order(15,'roof')
+  order(15,'shared')
+  assert.equal(g.population,10)
+  assert.equal(beds(g),10)
+  assert.ok(built(g,'quay')&&g.celebrated)
+  assert.deepEqual(replay(trace,g.time),g)
+  return {trace,g}
+}
+const {g,trace}=buildVillage()
+const fast=buildVillage(true)
+console.log('Final bell, ordinary vs braced',g.time,fast.g.time,fast.g.supperStores)
+assert(fast.g.time<g.time)
+assert.equal(trace.orders.filter(o=>o.action==='supply').length,1)
+assert(!trace.orders.some(o=>o.action==='saw'))
+
+// The two saves can be simulated in either order. No index on one map
+// can issue orders in the other, even with a forged trace.
+const camp=fresh()
+assert.equal(camp.plots.length,17)
+assert.equal(sitesFor(g).length,27)
+assert(!apply(camp,{at:19,action:'clear'}))
+assert(!apply(fresh(true),{at:16,action:'frame'}))
+const grove=fresh(true)
+assert(apply(grove,{at:19,action:'clear'}))
+advance(grove,12)
+assert(apply(grove,{at:19,action:'cancel'}))
+assert.equal(grove.stock.logs,0)
+assert.deepEqual(options(grove,19),['clear'])
+assert(apply(grove,{at:19,action:'clear'}))
+advance(grove,40)
+assert.equal(grove.stock.logs,5)
+assert(options(grove,19).includes('field'))
+assert(!apply(grove,{at:19,action:'clear'}))
+const mill=fresh(true)
+mill.plots[5].building='mill'
+mill.stock.logs=20
+for(const at of [19,20,21,22])assert(apply(mill,{at,action:'clear'}))
+assert.equal(available(mill),0)
+assert(apply(mill,{at:5,action:'supply'}))
+advance(mill,150)
+assert.equal(mill.stock.planks,12)
+assert(apply(mill,{at:6,action:'house'}))
+tick(mill)
+assert(mill.jobs.some(j=>j.gain.planks))
+assert(apply(mill,{at:5,action:'cancel'}))
+advance(mill,40)
+assert.equal(mill.stock.planks,8)
+mill.time=300
+mill.stock.logs=needs(mill).logs+1
+assert(apply(mill,{at:5,action:'supply'}))
+tick(mill)
+assert(!mill.jobs.some(j=>j.gain.planks))
+mill.stock.logs++
+tick(mill)
+assert.equal(mill.stock.logs,needs(mill).logs)
+assert(mill.jobs.some(j=>j.gain.planks))
+console.log('PASS both upriver routes, map isolation, clearing, saw policy, refunds and heating reserve')

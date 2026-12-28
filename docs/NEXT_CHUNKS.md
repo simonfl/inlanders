@@ -1,4 +1,12 @@
-# Active experiment — Is the village worth finishing?
+# Active experiment — The bell of Cap aux Pins
+
+**Keep Two shores.** Simon finished Year 2 at 707s on his phone and loved the progression and balance of manual and automated work. His village filled all twelve building sites in Year 1. Nine saw orders corroborate his report of repeated waiting. Keep that game and its local save available.
+
+**Try a larger settlement.** Does turning a wooded terrace into home sites, then bringing stone across the bridge to raise a bell tower, give a fast builder a reason to keep planning after winter? The rival explanation is a shortage of interesting decisions once production runs itself. More lots and more waiting could make that worse.
+
+Use Rounds 25–30 for one complete upriver comparison. Start with visible clearing and building, ten named residents, a mill that accepts a standing order while everyone works, a quarry, and a final bell and gathering. Preserve the winter forecast and recovery. Watch a builder at phone and desktop sizes. Look for deliberate choices between making room, welcoming hands, and supplying the tower. Reconsider if the second year becomes a wait for a timer or a resource counter. Count ordinary play separately from scripted reachability. Review the integrated candidate before handing it to Simon at Round 31.
+
+## Earlier experiment — Is the village worth finishing?
 
 Use one complete run of [Two shores, before the ice](TWO_SHORES_MORNING_268.md) on `00d7d3d`. Simon enjoyed the first year before the ending was legible. Does caring for the same people sustain interest once they have survived winter? Keep the existing village, the choice of shore, relief and both safe and lean suppers.
 
