@@ -4,6 +4,8 @@ Vigie’s no-pier village came through winter with one food, four grain and no l
 
 Compare the ordinary pantry welcome, baking with two grain and one log, and accepting the island fishers’ help once. With both fishing homes invited and a pier, save two food at the welcome or four at the final table. Make the price and future consequence visible before spending and remember the meal at the gathering. Keep beds, the warm winter and annual trades intact. In one session test lean and abundant stores, a pier rebuilt after accepting help, and a mixed village. Reject if one route always wins, anyone is locked out or the choice needs a tutorial. Ask Vigie what they deliberately saved for later.
 
+**Adjustment from simulation.** A pier welcome alone brought six mouths to a river with only 25 food over the open-water seasons. Both pier routes missed supper in the scripted first comparison. Test two extra ordinary fishing loads at the next seasonal run when the pier, both fishing families and six neighbors are present. Rebuilding the pier cannot refresh a shoal. The present choice is whether to spend the fishers’ help early enough for the next run. Check whether the tradeoff is legible before committing.
+
 ## Earlier experiment — Can I trust the oven and enjoy a prepared winter?
 
 **Decision after play.** Keep the hold and optional sleep. Vigie recovered from a last-log warning, spent held grain on seed and supper, and considered ice fishing after seeing the forecast of one food. Explain when the hall is ready instead of leaving Sleep mysteriously absent.

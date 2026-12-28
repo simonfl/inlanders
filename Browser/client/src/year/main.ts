@@ -231,6 +231,11 @@ function mealPlan(){
   const cost=price(supperOrder(game),game).food
   return cost+' food'+(sharedCatch(game)?' with the fishers':'')+(built(game,'oven')?' or 4 grain + 2 logs':'')
 }
+function fishingDeadline(){
+  if(!sharedCatch(game))return ''
+  const k=season(game)
+  return k<2?'Invite before '+seasons[k+1].toLowerCase()+' for 8 extra fish.':'Six neighbors bring 8 extra fish in spring.'
+}
 function welcomeHint(){
   return sharedCatch(game)?'Fishers help once · save 2 food now or 4 at supper':
     built(game,'dock')?'Help both fishing homes to share their catch':
@@ -248,7 +253,9 @@ function goal(){
     modal.close();select(land);building=b;render()
   }
   const chooseMeal=g.population===4&&g.winters>0&&!frozen(g)&&beds(g)>=6
-  const invite=chooseMeal?'<section id="welcome"><b>Invite Anne &amp; Jacques</b><div></div>'+welcomeHint()+'</section>':
+  const stores=g.stock.food+' food'+(built(g,'oven')?' · '+g.stock.grain+' grain · '+quantity(g.stock.logs,'logs'):'')
+  const invite=chooseMeal?'<section id="welcome"><b>Invite Anne &amp; Jacques</b><br>On hand · '+stores+
+    '<div></div>'+welcomeHint()+(sharedCatch(g)?'<br>'+fishingDeadline():'')+'</section>':
     g.population===4?'<p>Invite Anne and Jacques after thaw with six beds and a meal. '+(built(g,'dock')||built(g,'oven')?welcomeHint()+'.':'Bring 8 food.')+'</p>':''
   const housing=beds(g)<6?button(!built(g,'mill')?'Build a sawmill':g.stock.planks<4?'Saw planks':'Build a house',
     'Each house takes 4 planks and sleeps two',()=>choose(!built(g,'mill')||g.stock.planks<4?'mill':'house')):null
@@ -441,7 +448,7 @@ function caption(i:number){
     if(p.building==='yard')return frozen(game)?'Closed for winter':'Automatic · stores up to 18 logs'
     return plans[p.building].info
   }
-  if(!i&&game.population===4&&game.winters&&beds(game)>=6&&!frozen(game))return 'Invite Anne & Jacques · '+welcomeHint()
+  if(!i&&game.population===4&&game.winters&&beds(game)>=6&&!frozen(game))return 'Invite Anne & Jacques · '+welcomeHint()+(sharedCatch(game)?' · '+fishingDeadline():'')
   if(!i)return beds(game)+' beds · '+game.population+' neighbors'
   if(s.terrain==='trees')return p.stock+' logs standing · '+walk(i)+'s walk'
   if(s.terrain==='fish')return frozen(game)?'Frozen until spring':game.catchLeft+' fish left this season'
@@ -525,7 +532,7 @@ function guide(){
   if(supperReady(g))return 'Select the hall to choose supper'
   if(g.hall===2&&g.warmWinter&&g.population===6&&beds(g)>=6&&homes(g)===4)return 'Supper · '+mealPlan()
   if(frozen(g))return quantity(n.tonight,'nights')+' left · '+g.helped+'/4 supplied this year'
-  if(invitationReady(g))return 'Anne and Jacques can join you · tap Invite above'
+  if(invitationReady(g))return fishingDeadline()||'Anne and Jacques can join you · tap Invite above'
   if(g.winters && g.population===4 && beds(g)<6)return 'Three houses make room for Anne and Jacques'
   if(g.time<45 && !g.jobs.length&&!g.stock.logs)return 'Cut a grove and fish at the bend'
   if(!g.winters&&!built(g,'dock')&&!built(g,'yard')&&day(g)<140){
