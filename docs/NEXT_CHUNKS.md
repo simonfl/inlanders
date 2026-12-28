@@ -14,6 +14,8 @@ Use Rounds 25–30 for one complete upriver comparison. Start with visible clear
 
 **Round 29 · Preserve the option to finish.** Vigie saw eight people busy on the base and later followed the lift through the seasonal recap. The [integrated review](CAP_AUX_PINS_REVIEW_269.md) found a last quarry load that could spend four planks without saving time. Verify that two free haulers protect the bell, that a project in progress leads back to its workers and that changing levels protects both saves. Hold new mechanics until Simon can judge the middle of the level.
 
+**Round 30 · Hold for Simon.** Play [Cap aux Pins](http://127.0.0.1:5180/seasons/?level=2) on build `29B5695CE543`. Vigie finished with one standing saw order and eighteen automatic batches. Cutting and fishing still accounted for 22 of 41 orders after thaw. The [comparison](CAP_AUX_PINS_REVIEW_269.md) leaves one question for Simon. Once the mill ran itself, what did he want to do next?
+
 ## Earlier experiment — Is the village worth finishing?
 
 Use one complete run of [Two shores, before the ice](TWO_SHORES_MORNING_268.md) on `00d7d3d`. Simon enjoyed the first year before the ending was legible. Does caring for the same people sustain interest once they have survived winter? Keep the existing village, the choice of shore, relief and both safe and lean suppers.

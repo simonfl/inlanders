@@ -48,3 +48,23 @@ Keep one deterministic simulation for play, forecast and replay. The standalone 
 The last ordinary pair now saves the four planks. When fishing takes one hand, shoring can still help the remaining hauler. Jobs follow their paid leader. The shortened goal sheet returns to construction in progress. A failed save offers a way to stay and the finished village can hear the bell again.
 
 The seasonal, checkpoint and upriver suites passed, including 160 delayed bell orders and 176 safe winter skips across 420 continuations. Isolated Chrome at 402 × 681 exercised clearing, cancellation, a scripted finish, reload, separate villages, a failed switch write and denied storage. Both private and local hosts served the current build. This covers the revisions after review. Vigie will test the result separately.
+
+## Round 30 · Hold for Simon
+
+Vigie used the ordinary controls at 402 × 681 and 1280 × 800 on `29B5695CE543`. Crossing to a completed Two shores village and back preserved a saw job with two seconds left and a field with 38 seconds left. The goal opened the working mill. With shoring enabled, Luc and Marie brought the last four stone together. The twelve planks remained available to hang the bell. Returning to the gathering left the stocks unchanged.
+
+I replayed the two final recordings against the shipped rules. Both matched their checksums. I counted new automatic saw jobs by their first second of work. A worker can start more than one batch.
+
+| Through the first supper | Two shores | Cap aux Pins |
+| --- | ---: | ---: |
+| Simulation seconds | 866 | 1623 |
+| Manual saw orders | 5 | 0 |
+| Standing saw orders | 0 | 1 |
+| Automatic saw batches | 0 | 18 |
+| Orders from the first thaw | 19 | 41 |
+| Of those, cutting or fishing | 10 | 22 |
+| Seconds with no active job from thaw | 90 of 326 | 161 of 1083 |
+
+The mill did substantial work. More than half the upriver orders after thaw still went to gathering, including three consecutive cuts before each of the final two invitations. This village used neither a wood yard nor a fishing pier. A player might deliberately trade those buildings for more land and more direct control, or feel stuck repeating chores. A lower fraction of idle simulation time cannot distinguish those experiences. See what Simon chooses once the mill is running. Hold the proposed alternate quarry route until we know which problem, if any, he encounters.
+
+Both play links returned the same build locally and over the private network. The service worker and all 58 files in its offline manifest matched byte for byte. This checks delivery. Device testing on an iPhone remains open.
