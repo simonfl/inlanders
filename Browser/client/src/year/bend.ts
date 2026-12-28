@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {isPierTrip,hall,islandHall,hallSite,hallVisible,isHall,crossing,type Goods,fishers,woodcutters,cedar,sites as lowerSites,upriverSites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {isQuarryTrip,isPierTrip,hall,islandHall,hallSite,hallVisible,isHall,crossing,type Goods,fishers,woodcutters,cedar,sites as lowerSites,upriverSites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
 const islandPins=new Set([9,cedar,11,fishers,woodcutters,islandHall])
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
@@ -29,6 +29,7 @@ export class Bend {
   plots:TransformNode[]=[]
   keys:string[]=[]
   actors:TransformNode[]=[]
+  private lift?:{rig:TransformNode,bell:TransformNode,line:Mesh}
   private tackle:{root:TransformNode,rod:Mesh,line:Mesh}[]=[]
   smoke:Mesh[]=[]
   glints:Mesh[]=[]
@@ -153,6 +154,12 @@ export class Bend {
     const aspect=this.canvas.clientWidth/this.canvas.clientHeight
     const reach=Math.max(5,Math.abs(site.x-home.x)/2+2.6,(Math.abs(site.z-home.z)*.37+3.3)*aspect)
     this.overview={target:this.camera.target.clone(),zoom:this.zoom}
+    if(this.upriver&&at===hall){
+      this.camera.target.set(site.x,0,site.z-.6)
+      this.zoom=2.65
+      this.resize()
+      return
+    }
     // Allow for rods extending past the fishing bend on the right.
     this.camera.target.set((site.x+home.x)/2+(at===2?.82:0),0,(site.z+home.z)/2+.38)
     this.zoom=Math.max(1,12.65/reach)
@@ -368,6 +375,44 @@ export class Bend {
     this.box(r,x+.68*s,2.12*s,z+.24*s,.43*s,.13*s,.46*s,timber)
     for(let i=0;i<5;i++)this.box(r,x,(1.05+.13*i)*s,z,2.1*s,.14*s,(1.4-i*.27)*s,'#c29765')
   }
+  private bronzeBell(r:TransformNode,y:number){
+    this.cone(r,0,y,0,.92,.74,'#db983b',.43)
+    this.cone(r,0,y-.35,0,1.05,.12,'#ffc455',.89)
+    this.ball(r,0,y-.44,0,.24,.22,.24,timber)
+  }
+  // Keep the moving rig outside the merged tower. The paid crew's clock
+  // determines its full pose, including after pause, reload or cancellation.
+  private liftBell(g:Game,fraction:number){
+    const job=g.hall===1?busy(g,hall):undefined
+    if(!job){this.lift?.rig.setEnabled(false);return}
+    if(!this.lift){
+      const rig=new TransformNode('Bell tackle',this.scene)
+      rig.position.set(this.sites[hall].x,0,this.sites[hall].z)
+      const bell=new TransformNode('Bronze bell',this.scene)
+      bell.parent=rig;this.bronzeBell(bell,0)
+      const line=this.box(rig,0,0,0,.058,1,.058,straw)
+      for(const q of [-1,1]){
+        this.box(rig,q*.73,3.28,-.6,.14,.18,2.75,timber)
+        this.box(rig,q*.73,1.65,-1.47,.14,3.3,.14,timber)
+        this.cone(rig,q*.76,3.14,-1.53,.35,.14,straw,.35).rotation.z=Math.PI/2
+        // Hauling lines run down each post and out through the two files.
+        this.box(rig,q*.96,1.96,-1.59,.046,2.44,.046,straw)
+        this.box(rig,q*.96,.75,-2.85,.046,.046,2.52,straw)
+      }
+      this.box(rig,0,3.29,-1.53,2.24,.18,.2,timber)
+      this.lift={rig,bell,line}
+    }
+    const {rig,bell,line}=this.lift
+    rig.setEnabled(true)
+    const t=Math.max(0,Math.min(1,(job.age+fraction-job.walk)/job.work))
+    const pull=Math.min(1,t/.8)
+    const height=.62+1.94*(pull-(this.motion?Math.sin(pull*Math.PI*16)/52:0))
+    const z=-1.53*Math.min(1,5*(1-t))
+    bell.position.set(0,height,z)
+    const top=3.27,hook=height+.32
+    line.position.set(0,(top+hook)/2,z)
+    line.scaling.y=top-hook
+  }
   plot(g:Game,i:number){
     const sites=this.sites
     const p=g.plots[i],site=sites[i],j=busy(g,i),b=p.building
@@ -419,9 +464,7 @@ export class Bend {
           for(const x of [-.72,.72])for(const z of [-.56,.56])this.box(r,x,2.58,z,.15,1.32,.15,timber)
         }
         if(g.hall===2){
-          this.cone(r,0,2.56,0,.92,.74,'#db983b',.43)
-          this.cone(r,0,2.21,0,1.05,.12,'#ffc455',.89)
-          this.ball(r,0,2.12,0,.24,.22,.24,timber)
+          this.bronzeBell(r,2.56)
           this.box(r,0,3.18,0,2.11,.15,1.88,'#354e50')
           this.cone(r,0,3.86,0,2.48,1.36,'#34726d',.13)
           this.ball(r,0,4.55,0,.24,.26,.24,'#ffc455')
@@ -746,13 +789,15 @@ export class Bend {
       parts[6].rotation.x=t<1?-1:0
       parts[4].rotation.x=t<1?-.52*step:-.75+.6*Math.sin(2*partyTime+i*2)
     })
+    if(g.upriver)this.liftBell(g,fraction)
+    const stoneCrew=g.jobs.filter(isQuarryTrip)
     const fishing=g.jobs.filter(isPierTrip)
     for(const gear of this.tackle)gear.root.setEnabled(false)
     this.actors.forEach((r,i)=>{
       r.setEnabled(i<g.population)
       const j=g.jobs.find(t=>t.id===i)
       const origin={x:sites[0].x+(i%3-1)*.65,z:-(1.5+Math.floor(i/3)*.57)}
-      let x=origin.x,z=origin.z,step=0,chop=0,deck=0,loaded=false
+      let x=origin.x,z=origin.z,step=0,chop=0,deck=0,loaded=false,pulling=false
       if(this.gathering){
         const t=Math.min(1,elapsed/(1.3+.14*i))
         x=table.x+(i-(g.population-1)/2)*(.56+.12*(1-t));z=table.z-2.52-1.26*(1-t)
@@ -803,10 +848,29 @@ export class Bend {
             line.position.y=line.scaling.y/2-.11
           }
         }
+        if(isQuarryTrip(j)){
+          const q=stoneCrew.indexOf(j)?1:-1
+          const stride=Math.min(1,pct*5)
+          z+=stride*q*.3-Math.max(0,pct-.72)*5
+          x+=pct*q*.52
+          if(working)r.rotation.y=0
+        }
         if(isHall(j.at)){
           const crew=g.jobs.filter(other=>other.at===j.at)
           const file=crew.indexOf(j)-(crew.length-1)/2
-          x+=file*pct*.81;z-=pct*1.2
+          if(g.upriver&&g.hall===1){
+            const index=crew.indexOf(j),q=index%2?1:-1
+            x+=q*pct*1.18
+            z-=pct*(1.86+Math.floor(index/2)*.68)
+            if(working){
+              pulling=true;r.rotation.y=0
+              const tug=this.motion?Math.sin((age-j.walk)*Math.PI*16/(j.work*.8)):0
+              z-=.085*tug;chop=-1.55+.38*tug
+            }
+          }else{
+            x+=file*pct*.81;z-=pct*1.2
+            if(working&&g.upriver)r.rotation.y=0
+          }
         }
         if(j.route==='canoe'){
           const afloat=x>=route[1].x && x<=route[2].x
@@ -824,7 +888,7 @@ export class Bend {
       r.position.set(x,.06+deck+Math.abs(step)*.055,z)
       const parts=r.getChildMeshes()
       parts[3].rotation.x=step*.61;parts[5].rotation.x=-step*.61
-      parts[4].rotation.x=loaded?-.93:-step*.54
+      parts[4].rotation.x=pulling?chop:loaded?-.93:-step*.54
       parts[6].rotation.x=loaded?-.93:chop*.98+step*.54
       parts[7].setEnabled(loaded)
     })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {nextStep} from './client/src/year/upriver.ts'
-import {fresh,apply,advance,replay,tick,beds,options,issue,needs,sitesFor,available,built,winterForecast,stoneTarget,plankTarget,canShoreUp} from './client/src/year/game.ts'
+import {fresh,apply,advance,replay,tick,beds,options,issue,needs,sitesFor,available,built,winterForecast,stoneTarget,plankTarget,canShoreUp,isQuarryTrip,crewSize} from './client/src/year/game.ts'
 
 export function buildVillage(brace=false){
   const g=fresh(true)
@@ -182,3 +182,59 @@ for(const planks of [8,10,12]){
   assert.equal(canShoreUp(quay),planks===12)
 }
 console.log('PASS 160 bell delays, cancellation, rebuilding, guest deliveries and quay priority')
+
+// At eight, pair only on departure and charge just one load of shoring.
+// Jobs at the pier and the bluff can return simultaneously.
+for(const population of [6,8,10])for(const brace of [false,true])for(const stone of [0,6,10]){
+  const village=fresh(true)
+  village.population=population
+  village.plots[17].building='quarry'
+  village.plots[17].brace=brace
+  village.plots[9].building='bridge'
+  Object.assign(village.stock,{stone,planks:12,food:30})
+  tick(village)
+  const crew=village.jobs.filter(isQuarryTrip)
+  const primary=brace?6:2
+  const two=population>=8&&stone+primary<12
+  assert.equal(crew.length,two?2:1)
+  if(two)assert.deepEqual(crew.map(j=>j.id),[6,7])
+  assert.equal(village.stock.planks,brace?8:12)
+  assert(apply(village,{at:17,action:'pause'}))
+  advance(village,50)
+  assert.equal(village.stock.stone,stone+primary+(two?2:0))
+  assert(!village.jobs.some(isQuarryTrip))
+}
+const slowPair=replay(trace,700)
+assert.equal(slowPair.jobs.filter(isQuarryTrip).length,2)
+assert.equal(crewSize(camp,'frame'),2)
+assert.equal(crewSize(camp,'roof'),4)
+const base=replay(fast.trace,fast.trace.orders.find(o=>o.action==='frame').time)
+assert.equal(base.jobs.filter(j=>j.at===15).length,4)
+assert(apply(base,{at:15,action:'cancel'}))
+assert.equal(base.stock.planks,8)
+assert.equal(base.stock.stone,16)
+assert(!base.hallAt)
+const booked=structuredClone(beforeBell)
+for(const at of [21,22,23])assert(apply(booked,{at,action:'clear'}))
+assert(available(booked)<8)
+assert(apply(booked,roofOrder))
+assert(booked.roofBooked)
+assert.equal(booked.stock.stone,0)
+const back=structuredClone(booked)
+assert(apply(back,{at:15,action:'cancel'}))
+assert.deepEqual(back.stock,beforeBell.stock)
+while(booked.roofBooked&&booked.time<roofOrder.time+55)tick(booked)
+const hoist=booked.jobs.filter(j=>j.at===15)
+assert.equal(hoist.length,8)
+assert.equal(new Set(booked.jobs.map(j=>j.id)).size,booked.jobs.length)
+assert.deepEqual(hoist.slice(0,2).map(j=>j.id),[8,9])
+assert.equal(hoist.filter(j=>j.cost.planks).length,1)
+const midway=structuredClone(booked)
+advance(midway,22)
+assert(apply(midway,{at:15,action:'cancel'}))
+assert.equal(midway.stock.stone,8)
+assert.equal(midway.stock.planks,12)
+assert(!midway.jobs.some(j=>j.at===15))
+advance(booked,48)
+assert.equal(booked.hall,2)
+console.log('PASS paired quarry, 4 builders, booked 8-person hoist, cancellation and payment')

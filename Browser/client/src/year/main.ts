@@ -1,6 +1,6 @@
 import './style.css'
 import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
-import {stoneTarget,plankTarget,canShoreUp,clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
+import {crewSize,isQuarryTrip,stoneTarget,plankTarget,canShoreUp,clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {reviewMirror} from './mirror.ts'
 import {openCheckpoint,preference} from './checkpoint.ts'
@@ -145,10 +145,10 @@ const back=()=>button('Back to the river','',()=>modal.close())
 function crewStatus(g:Game){
   const ready=available(g)
   if(!g.roofBooked)return ready+' free'
-  // A six-person village can set off before the last two jobs finish.
+  const size=crewSize(g,'roof')
   const left=(j:Game['jobs'][number])=>j.work+2*j.walk-j.age
-  const last=[...g.jobs].sort((a,b)=>left(a)-left(b))[3-ready]
-  return 'Roof crew · '+Math.min(4,ready)+'/4 ready'+(last?' · '+names[last.id]+' back in '+left(last)+'s':'')
+  const last=[...g.jobs].sort((a,b)=>left(a)-left(b))[size-1-ready]
+  return (g.upriver?'Bell crew · ':'Roof crew · ')+Math.min(size,ready)+'/'+size+' ready'+(last?' · '+names[last.id]+' back in '+left(last)+'s':'')
 }
 function workerButtons(){
   return names.slice(0,game.population).map((name,i)=>{
@@ -195,7 +195,7 @@ const otherLevel=()=>button(upriver?'Level 1 · Two shores':'Level 2 · Sail upr
 const menu=()=>sheet('Your village',
   '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
   '<p class="fine"><span id="save-status">'+menuStatus()+'</span><br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
-  [back(),otherLevel(),button('Neighbors',game.roofBooked?'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
+  [back(),otherLevel(),button('Neighbors',game.roofBooked?upriver?'Gathering bell crew':'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
     enabled=!enabled;preference('year-audio',enabled)
     if(enabled)unlock();else void audio?.suspend()
     menu()
@@ -331,7 +331,9 @@ function goal(){
     for(const i of [9,quarrySite,quaySite,hall])if(i!==step.at)steps.push(place(i,sites[i].name))
     sheet(riverTitle,'<p>'+g.population+'/10 neighbors · '+beds(g)+' beds · '+homes(g)+'/4 island guests<br>'+
       (built(g,'quay')?'✓':'○')+' Stone quay · '+g.hall+'/2 tower stages</p>'+
-      '<p>Six can settle this year. After thaw the quay brings two more. Raise the stone base to welcome the last pair.</p>',
+      (g.population===4?'<p>Six can settle this year. The stone quay brings two more after thaw.</p>':
+       g.population===6?'<p>Luc and Marie can haul stone together. Four neighbors raise the base.</p>':
+       g.population===8?'<p>Raise the base to welcome Émile and Margot. Eight lift the bell together.</p>':''),
       [...steps,button('Invite island guests','Help both pairs',river),back()])
     return
   }
@@ -557,15 +559,20 @@ function pierTrip(){
 function caption(i:number){
   const p=game.plots[i],s=sites[i],j=busy(game,i)
   if(upriver){
-    if(i===0)return game.population===10?'Ten neighbors · '+beds(game)+' beds':'Invite '+nextPair(game)+' · '+beds(game)+' beds'
+    if(i===0)return game.population===10?'Ten neighbors · '+beds(game)+' beds':
+      'Invite '+nextPair(game)+' · '+(game.population===6?'pair at quarry':game.population===8?'8 lift the bell':beds(game)+' beds')
     if(i===quarrySite&&!j&&!stoneTarget(game))return 'Tower supplied · no more stone needed'
     if(p.building==='quarry'&&!p.rest){
-      if(j)return j.gain.stone+' stone in '+(2*j.walk+j.work-j.age)+'s'+(p.brace?' · shoring on':'')
+      if(j){
+        const team=game.jobs.filter(isQuarryTrip)
+        const amount=team.reduce((n,t)=>n+t.gain.stone!,0)
+        return (team.length===2?'Two hauling · ':'')+amount+' stone in '+(2*j.walk+j.work-j.age)+'s'+(j.cost.planks?' · shored':'')
+      }
       const target=stoneTarget(game)
       if(game.stock.stone!>=target)return target===8?'Bell stone ready · saving planks':'Store full · '+game.stock.stone+' stone'
-      if(!p.brace)return '2 stone per trip · shore up for 6'
-      if(canShoreUp(game))return 'Shoring · 4 planks for 6 stone'
-      return game.stock.planks<8?'2 stone · shore up at 8 planks':'2 stone · saving project planks'
+      if(!p.brace)return game.population>=8?'Two can haul 4 · shore up for 8':'2 stone per trip · shore up for 6'
+      if(canShoreUp(game))return game.population>=8?'Shoring · up to 8 stone with two':'Shoring · 4 planks for 6 stone'
+      return game.stock.planks<8?'Shoring needs 8 planks in store':'Saving project planks'
     }
     if(p.building==='mill'&&p.supply){
       const target=plankTarget(game)
@@ -680,10 +687,10 @@ function action(i:number,a:Action){
     b.dataset.action=a
     return b
   }
-  const title=a==='roof'&&available(game)<4?'Gather crew':a in hallNames?(upriver?towerNames:hallNames)[a as keyof typeof hallNames]:a in plans?plans[a as Plan].name:
+  const title=a==='roof'&&available(game)<crewSize(game,a)?'Gather crew':a in hallNames?(upriver?towerNames:hallNames)[a as keyof typeof hallNames]:a in plans?plans[a as Plan].name:
     a==='pair'?'Both homes':a==='share'?'One home':a==='ice'?'Ice fish':a==='cut'?'Cut once':a==='fish'?'Fish once':a==='pause'?(p.rest?'Resume':'Pause'):
     a==='cancel'?'Cancel order':a==='saw'?'Saw 4 planks':confirmRemove?'Confirm removal':'Dismantle'
-  const detail=a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'?' · 2 hands':a==='roof'?' · 4 hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
+  const detail=a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'||a==='roof'?' · '+crewSize(game,a)+' hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
     a==='cut'?Math.min(p.stock,sites[i].far?5:3)+' logs'+(i===cedar?' · '+tripTime(game,a)+'s':upriver?' · '+(10+2*walk(i))+'s':''):
     a==='fish'?Math.min(game.catchLeft,3)+' food':
     a==='ice'?'2 food · 27s':a==='pause'?(p.rest?p.hold?'Hold 4 grain':'Restart work':busy(game,i)?'After this trip':'Stop work'):a==='remove'?'Recover half':resources(price(a,game,i)))
@@ -715,6 +722,9 @@ function guide(){
   }
   if(g.hunger||g.cold)return 'Needed now · '+owed(g)+' · gathering relief'
   if(upriver&&!g.celebrated){
+    if(g.roofBooked)return crewStatus(g)
+    const lift=busy(g,hall)
+    if(lift)return (g.hall?'Eight lifting the bell':'Four raising the base')+' · '+(2*lift.walk+lift.work-lift.age)+'s · Tap tower to watch'
     if(frozen(g))return quantity(n.tonight,'nights')+' left · '+g.helped+'/4 supplied this year'
     if(g.time<140&&!g.plots.some(p=>p.building))return 'Cut for quick logs · clear for space · fish for food'
     if(plankTarget(g)&&built(g,'mill')&&!g.plots.some(p=>p.supply)&&g.stock.planks<4)return 'Tap the sawmill to stock planks automatically'
@@ -772,7 +782,7 @@ function orders(safe:number){
   const relief=watchedJob?.kind==='rescue'&&watchedJob.at===i?watchedJob:undefined
   el('title').textContent=relief?names[relief.id]+' · '+(game.jobs.includes(relief)?
     'Relief · '+relief.what+' · '+(2*relief.walk+relief.work-relief.age)+'s':'Relief delivered'):
-    i<0?waiting?'Supplies held · new orders can delay the roof':guide():building==='house'&&upriver?'House · '+beds(game)+'/10 beds · sleeps two, saves up to 2 logs/night':
+    i<0?waiting?upriver?'Bell supplies held · new orders can delay the lift':'Supplies held · new orders can delay the roof':guide():building==='house'&&upriver?'House · '+beds(game)+'/10 beds · sleeps two, saves up to 2 logs/night':
     building?plans[building].name+' · '+plans[building].info+bonus:
     (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
   const oven=ovenSite()
@@ -793,6 +803,9 @@ function orders(safe:number){
     [...(isHall(i)&&game.celebrated?[button('Revisit the gathering',menuName(game),revisit)]:
       isHall(i)&&supperReady(game)?[button(upriver?'Ring the bell':'Choose supper',mealPlan(),supperMenu)]:
       (building?[building]:options(game,i)).map(a=>action(i,a))),
+      ...(upriver&&i===hall&&busy(game,i)&&!watchedJob?[button('Watch crew','Close up',()=>{
+        select(i,busy(game,i));view.watch(i)
+      })]:[]),
       ...policy,
       ...(!accessible(game,i)?[button('See bridge','6 logs',()=>select(9))]:[]),
       ...(!upriver&&isHall(i)&&game.winters&&!game.hallAt?[button('Compare sites','',compareHalls)]:[]),
@@ -831,9 +844,9 @@ function render(){
   // Relief workers can be on the same bank as a pair of fishers.
   const watching=watchedJob&&g.jobs.includes(watchedJob)?watchedJob:undefined
   const job=watching||(selected>=0?busy(g,selected):g.jobs.find(j=>j.kind==='rescue')||g.jobs.find(j=>j.route)||g.jobs[0])
-  const pair=job&&isPierTrip(job)&&selected===2?g.jobs.filter(isPierTrip):[]
+  const pair=job&&isPierTrip(job)&&selected===2?g.jobs.filter(isPierTrip):job&&isQuarryTrip(job)&&selected===quarrySite?g.jobs.filter(isQuarryTrip):[]
   const free=available(g),hands=el('hands')
-  const summary=g.roofBooked?'Roof crew · '+free+'/4':g.population+' hands · '+free+' free'
+  const summary=g.roofBooked?(upriver?'Bell crew · ':'Roof crew · ')+free+'/'+crewSize(g,'roof'):g.population+' hands · '+free+' free'
   const next=job?names[job.id]+' · '+(2*job.walk+job.work-job.age)+'s':''
   const detail=g.roofBooked?'Gathering':pair.length===2?pair.map(j=>names[j.id]).join(' & '):next
   hands.firstElementChild!.innerHTML=summary+(detail?'<small>'+detail+'</small>':'')

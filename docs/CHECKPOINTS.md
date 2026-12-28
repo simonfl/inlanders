@@ -1,5 +1,7 @@
 # Outcome269 — The bell of Cap aux Pins
 
+Round 28 · With eight residents two people can bring stone back together. Four build the base. Eight hoist the bell with two neighbors left to tend the village. A close view follows the tackle and crew. A scripted unshored village reached supper at 1038 seconds, compared with 1224 in the previous build. The shored route took 861 seconds. Both are simulations.
+
 Round 27 · Once the base is paid for, eight stone is enough. Once the bell is paid for, automatic production covers outstanding housing and guest needs only. In a replay starting at 804 seconds with 8 stone and 12 planks, the previous build lost the option to hang the bell for 25 of the next 160 order times. The revised village kept the option at all 160 times. A manual batch remains available for optional trade.
 
 Round 26 · Vigie's first run left five empty cleared plots. Three lower plots now start wooded, bringing the total to eleven. Clearing yields the same logs as a quick cut and takes longer. Two upper plots grow twelve grain. The winter plan can include automated work. Of 420 simulated winter continuations, 176 offered sleep and all matched actual thaw stores. Manual jobs still block the shortcut. Level 2 starts a fresh save for the new terrain. Level 1 is unchanged.
