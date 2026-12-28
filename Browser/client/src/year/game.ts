@@ -15,11 +15,11 @@ export const sites:Site[]=[
   {name:'River field',x:.7,z:-2.5,terrain:'land'},
   {name:'Landing',x:.65,z:2,terrain:'land'},
   {name:'Narrows',x:4.4,z:0,terrain:'water'},
-  {name:'Cedar island',x:7.6,z:-3.8,terrain:'trees',far:true},
-  {name:'Rich alluvium',x:8.7,z:2.1,terrain:'land',far:true},
+  {name:'Cedar island',x:7.6,z:-4.95,terrain:'trees',far:true},
+  {name:'Rich alluvium',x:9.15,z:3.6,terrain:'land',far:true},
   {name:'Upper pasture',x:-10,z:.5,terrain:'land'},
-  {name:'Fishers',x:6.95,z:-.45,terrain:'shore'},
-  {name:'Woodcutters',x:10.25,z:-.7,terrain:'shore'},
+  {name:'Fishers',x:7.4,z:.15,terrain:'shore'},
+  {name:'Woodcutters',x:10.45,z:.05,terrain:'shore'},
 ]
 export const plans={
   yard:{name:'Wood yard',cost:5,terrain:'trees',info:'Renew and cut 4 logs at a time. Stops at 18 in store.'},
@@ -40,11 +40,11 @@ export type Plot={building?:Plan,rest:boolean,stock:number,next:number,ripe:numb
 export type Job={id:number,at:number,what:string,kind:'manual'|'build'|'auto'|'rescue',cost:Goods,gain:Goods,
   plan?:Plan,route?:'canoe'|'ice'|'bridge',load?:number,walk:number,work:number,age:number}
 export type Game={time:number,stock:Record<Resource,number>,plots:Plot[],jobs:Job[],population:number,
-  thawCargo?:Goods,shore:{served:number,homes:number,returned:boolean}[],helped:number,lastHelped:number,hunger:number,cold:number,hard:number,lastHard:number,winters:number,catchLeft:number,totalBread:number,log:string[]}
+  thawCargo?:Goods,shore:{served:number,homes:number,returned:number}[],helped:number,lastHelped:number,hunger:number,cold:number,hard:number,lastHard:number,winters:number,catchLeft:number,totalBread:number,log:string[]}
 export function fresh():Game{
   return {time:0,stock:{food:5,logs:0,grain:0,planks:0},plots:sites.map(p=>({rest:false,
     stock:p.terrain==='trees'?(p.far?15:6):0,next:0,ripe:0})),jobs:[],population:4,
-    shore:[0,1].map(()=>({served:0,homes:0,returned:false})),helped:0,lastHelped:0,hunger:0,cold:0,hard:0,lastHard:0,winters:0,catchLeft:8,totalBread:0,log:[]}
+    shore:[0,1].map(()=>({served:0,homes:0,returned:0})),helped:0,lastHelped:0,hunger:0,cold:0,hard:0,lastHard:0,winters:0,catchLeft:8,totalBread:0,log:[]}
 }
 export const day=(g:Game)=>g.time%yearLength
 export const season=(g:Game)=>Math.floor(day(g)/140)
@@ -63,7 +63,11 @@ export function needs(g:Game){
 }
 export const cedar=10,fishers=13,woodcutters=14
 export const crossing=(g:Game)=>built(g,'bridge')?'bridge':frozen(g)?'ice':'canoe'
-export const cargo=(i:number):Goods=>i===fishers?{food:5}:{logs:6}
+// Each household contributes. The second fisher adds an extra smoked fish.
+export const cargo=(i:number,homes:number,paid=0):Goods=>{
+  if(homes<=paid)return {}
+  return i===fishers?{food:Math.floor(homes*2.5)-Math.floor(paid*2.5)}:{logs:(homes-paid)*3}
+}
 const tripWalk=(route:Job['route'])=>route==='canoe'?13:8
 const unloading=(load:number)=>load===2?12:3
 export const tripTime=(g:Game,a:Action)=>2*tripWalk(crossing(g))+(a==='cut'?10:unloading(a==='pair'?2:1))
@@ -206,7 +210,7 @@ function finish(g:Game,j:Job){
     g.helped+=j.load
     shore.served+=j.load
     shore.homes=Math.max(shore.homes,shore.served)
-    note(g,sites[j.at].name+' · '+shore.served+'/2 supplied'+(shore.served===2?' · return at '+(day(g)>420?'thaw':'freeze'):''))
+    note(g,sites[j.at].name+' · '+shore.served+'/2 supplied · return at '+(day(g)>420?'thaw':'freeze'))
     return
   }
   change(g,j.gain)
@@ -227,14 +231,14 @@ function finish(g:Game,j:Job){
 export function returns(g:Game,received=false){
   const goods:Goods={}
   g.shore.forEach((s,index)=>{
-    if(s.served===2 && s.returned===received)Object.assign(goods,cargo(fishers+index))
+    Object.assign(goods,received?cargo(fishers+index,s.returned):cargo(fishers+index,s.served,s.returned))
   })
   return goods
 }
 function bringReturns(g:Game){
   const goods=returns(g)
   change(g,goods)
-  for(const s of g.shore)if(s.served===2)s.returned=true
+  for(const s of g.shore)s.returned=s.served
   return goods
 }
 function settle(g:Game){
@@ -307,8 +311,9 @@ export function tick(g:Game){
     // (and sowing) for the first tick after the thaw recap.
     g.winters++
     g.lastHard=g.hard;g.hard=0;g.lastHelped=g.helped;g.helped=0
+    for(const j of g.jobs)if(j.kind==='rescue'&&j.what==='Ice fishing')j.what='Finding food'
     g.thawCargo=bringReturns(g)
-    for(const s of g.shore){s.served=0;s.returned=false}
+    for(const s of g.shore){s.served=0;s.returned=0}
     settle(g)
     note(g,g.lastHard?'The thaw · '+g.lastHard+' difficult nights':'The thaw · four warm nights')
     return

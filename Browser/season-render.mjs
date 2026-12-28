@@ -25,6 +25,25 @@ export async function check({url,call,value,folder,sleep}){
   await click('#sheet button')
   await value('if(document.querySelector("#play").textContent.includes("Pause"))document.querySelector("#play").click()')
   await capture('spring')
+  const size=await value('({width:innerWidth,height:innerHeight})')
+  for(const [width,height] of [[1280,800],[402,681],...(size.width===402&&size.height===681?[]:[[size.width,size.height]])]){
+    await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true})
+    await sleep(800)
+    await wait('document.querySelector("canvas").width===document.querySelector("canvas").clientWidth')
+    const misses=await value(`[...document.querySelectorAll('#pins button')].filter(b=>{
+      const r=b.getBoundingClientRect()
+      return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==b
+    }).map(b=>b.title)`)
+    assert.deepEqual(misses,[],'All pin centers should be reachable at '+width)
+    await capture('resize-'+width)
+  }
+  await click('[data-site="10"]')
+  await click('[data-action="cut"]')
+  await value('inlandersYear.advance(6)')
+  await capture('canoe')
+  assert.equal(await value('inlandersYear.observe().jobs[0].route'),'canoe')
+  await click('[data-site="10"]')
+  await click('[data-action="cancel"]')
   await click('[data-site="1"]')
   await click('[data-action="cut"]')
   await click('[data-site="2"]')
@@ -44,11 +63,22 @@ export async function check({url,call,value,folder,sleep}){
   await wait('!!window.inlandersYear && document.querySelector("#play").textContent.includes("Play")')
   assert.deepEqual(await value('inlandersYear.observe()'),g)
   console.log('PASS offline reload and Node replay')
+  await click('[data-site="13"]')
+  await capture('island')
+  assert.match(await value('document.querySelector("[data-action=share]").textContent'),/2 food ·|→ 2 food/)
+  await click('[data-action="share"]')
+  await value('inlandersYear.advance(29)')
+  assert.equal(await value('inlandersYear.observe().helped'),1)
   for(const name of ['summer','autumn','winter','thaw']){
     await value('inlandersYear.advance(150)')
     await wait('document.querySelector("dialog").open')
+    const then=await value('inlandersYear.observe().time')
+    await value('inlandersYear.advance(10)')
+    assert.equal(await value('inlandersYear.observe().time'),then)
     await value('document.querySelector("dialog").close()')
     await capture(name)
   }
   assert.equal(await value('inlandersYear.observe().winters'),1)
+  const final=await value('inlandersYear.trace()')
+  assert.deepEqual(replay(final.trace,540),await value('inlandersYear.observe()'))
 }
