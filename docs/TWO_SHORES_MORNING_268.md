@@ -28,3 +28,21 @@ If the player feels done at the first thaw, consider replacing the frame and roo
 Keep the native campaign's land conflicts, public Normal's cost pressure, Relaxed tending, Creative placement and the earlier browser supply boats as comparisons. Their larger catalogues and recurring service checks would obscure this test. Fixed sites restrict authorship. Revisit geography before adding more levels if the second opening has no appeal.
 
 **Evidence limits.** The reviews combined direct early browser play, replay, simulation, source, candidate stills, earlier presentation evidence and prior assessments of older modes. Vigie separately finished, reloaded the gathering and returned to tending on this build. No fresh native campaign or Creative play, physical iPhone, live speaker mix or owner preference test was observed. An installed older offline copy during a partial update remains a separate risk.
+
+## Follow-up on the playable revision
+
+Game `00d7d3d` · Browser `5B73C037ABF9` · The [verification notes](CHECKPOINTS.md) cover the corrected worker controls, summer advice, supper wording and interrupted background update.
+
+**Vigie's uninterrupted run.** The first stretch felt routine when the second house and last fishing trip were queued at 368 simulation seconds. The first recorded switch to 3× followed at 376s. The player skipped the prepared winter and returned to 1× to compare shores, welcome two neighbors and organize the roof crew, then reconsider supper. The village served bread at the island hall in the second autumn. Of 19 orders after thaw, 13 were cutting, fishing or sawing. Vigie still found a reason to slow down. These are agent impressions and simulation times.
+
+**Castor's comparison.** At the first supper check, 823s, the village had 25 food, eight logs, 24 grain and four planks. Either supper forecast a fuel shortage in 197s. I replayed all subsets of the six following orders, retaining their original times, and tried both menus at 866s. I then ran to thaw without additional orders. All 128 combinations were legal. The forecast agreed with the presence or absence of a difficult night in every branch.
+
+| Orders before serving at 866s | Hard nights after the harvest supper | Hard nights after the bread supper |
+| --- | ---: | ---: |
+| Wait without orders | 3 | 3 |
+| Cut birch and pine | 0 | 1 |
+| Cut birch and cedar | 0 | 0 |
+| Cut birch and pine, fish once | 0 | 0 |
+| Vigie's three cuts, two fishing trips and one delivery to both fishing homes | 0 | 0 |
+
+Here the bread supper spends fuel directly. One catch can also spare oven fuel. In this village there was more than one way out, and the meal itself mattered. That supports keeping the forecast and leaving both menus available. Whether Simon wants to make that choice remains the open question.
