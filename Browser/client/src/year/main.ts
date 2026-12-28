@@ -280,23 +280,25 @@ function goal(){
   const missing=[fishers,woodcutters].filter(i=>g.shore[i-fishers].homes<2)
   const guests=missing.length===1?button('Help the '+sites[missing[0]].name.toLowerCase(),guestStatus(missing[0]),go(missing[0])):
     button('Island homes',missing.length?'Help both pairs to invite them':'All invited · optional trade',river)
+  const ready=supperReady(g)
+  const visitHall=g.winters&&!g.hallAt?button('Choose a hall site','Hearth or island · compare costs',compareHalls):
+    button(ready?'Host the veillée':sites[hallSite(g)].name,ready?'Choose supper · '+sites[hallSite(g)].name:caption(hallSite(g)),go(hallSite(g)))
+  const close=back()
+  if(ready)visitHall.className='primary'
+  if(ready||chooseMeal)close.className='secondary'
   sheet('A veillée for both shores',
     '<p>'+(!g.winters?'○ Reach the first thaw':g.warmWinter?'✓ Warm winter · Year '+g.warmWinter:'✓ Through a hard winter')+
     (g.winters&&owed(g)?'<br>○ Needed now · '+owed(g):'')+
     '<br>'+(g.population===6&&beds(g)>=6?'✓':'○')+' '+g.population+'/6 neighbors · '+beds(g)+'/6 beds'+
     '<br>'+(homes(g)===4?'✓':'○')+' Island guests · Fishers '+g.shore[0].homes+'/2 · Woodcutters '+g.shore[1].homes+'/2'+
-    '<br>'+(g.hall===2?'✓':'○')+' '+g.hall+'/2 hall stages</p>'+
+    '<br>'+(g.hall===2?'✓':'○')+' '+g.hall+'/2 hall stages'+
+    (g.hall===2&&g.population===6&&homes(g)===4?'<br>○ Serve supper · '+mealPlan():'')+'</p>'+
     invite,
-    [back(),...(housing?[housing]:[]),
-      guests,
-      g.winters&&!g.hallAt?button('Choose a hall site','Hearth or island · compare costs',compareHalls):
-        button(supperReady(g)?'Host the veillée':sites[hallSite(g)].name,caption(hallSite(g)),go(hallSite(g))),
-      button('Winter plan','',report)])
+    [close,...(housing?[housing]:[]),guests,visitHall,button('Winter plan','',report)])
   if(chooseMeal){
     const meals=welcomes(g).map(a=>action(0,a))
     const enabled=meals.filter(b=>!b.disabled)
     if(enabled.length===1)enabled[0].className='primary'
-    el('sheet').querySelector('button')!.className='secondary'
     el('welcome').querySelector('div')!.append(...meals)
   }
 }

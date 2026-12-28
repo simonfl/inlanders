@@ -224,9 +224,12 @@ export async function check({url,call,value,folder,sleep}){
     const duplicate=async selector=>value(`(()=>{
       const r=document.querySelector('${selector}').getBoundingClientRect()
       const x=r.left+r.width/2,y=r.top+r.height/2
-      return [1,2].map(detail=>{
+      // Queue both before dispatch. Starting Web Audio can take longer
+      // than the entire double tap on a software-rendered machine.
+      const taps=[1,2].map(detail=>new MouseEvent('click',{bubbles:true,clientX:x,clientY:y,detail}))
+      return taps.map(click=>{
         const target=document.elementFromPoint(x,y),b=target.closest('button')
-        target.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y,detail}))
+        target.dispatchEvent(click)
         return b?.dataset.action||b?.id||b?.firstChild.textContent
       })
     })()`)
@@ -271,7 +274,8 @@ export async function check({url,call,value,folder,sleep}){
     await click('#goal')
     await capture('rough-ready')
     assert.match(await value('document.querySelector("#sheet").innerText'),/Through a hard winter/)
-    await click('#sheet button:nth-last-child(2)')
+    assert.match(await value('document.querySelector("#sheet .primary").textContent'),/Host the veillée/)
+    await click('#sheet .primary')
     await click('[data-action=feast]')
     const final=await value('inlandersYear.observe()')
     assert.equal(final.celebrated,762)
