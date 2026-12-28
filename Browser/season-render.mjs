@@ -1,4 +1,4 @@
-import {writeFile} from 'node:fs/promises'
+import {readFile,writeFile,unlink} from 'node:fs/promises'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {replay} from './client/src/year/game.ts'
@@ -55,6 +55,33 @@ export async function check({url,call,value,folder,sleep}){
     console.log('Opening map colors',colors)
   }
   await arrival()
+  if(url.searchParams.has('beacon')){
+    // Fresh isolated profile only. Leave immediately after a burst of saves.
+    await capture('arrival-desktop')
+    await click('#sheet button')
+    const trace=await value(`(()=>{
+      const api=window.inlandersYear
+      api.advance(7)
+      for(let i=0;i<5;i++)document.querySelector('#mark').click()
+      return api.trace()
+    })()`)
+    assert.match(trace.id,/^[0-9a-f-]{36}$/)
+    await call('Page.navigate',{url:'about:blank'})
+    const file=join('artifacts','browser','years',trace.id.replaceAll('-','')+'.json')
+    let mirrored
+    for(let i=0;i<60;i++){
+      try{mirrored=JSON.parse(await readFile(file,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+      if(mirrored?.revision>trace.revision)break
+      await sleep(100)
+    }
+    assert.equal(mirrored?.id,trace.id)
+    assert(mirrored.revision>trace.revision,'Final pagehide snapshot missing')
+    assert.deepEqual(mirrored.marks,trace.marks)
+    assert.equal(mirrored.marks.length,5)
+    await unlink(file)
+    console.log('PASS last beacon on navigation, revision',mirrored.revision)
+    return
+  }
   if(url.searchParams.has('ending')){
     const prepare=await value(`(()=>{
       const api=window.inlandersYear

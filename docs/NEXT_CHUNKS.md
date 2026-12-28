@@ -8,6 +8,8 @@ Alternative explanation: the second year needs different decisions, and a constr
 
 The scene now uses the three original MusicComposition.cs themes arranged for browser playback, quieter rests, a reprise at supper, smoke from working chimneys and seasonal light. On 1038826 / DF35E0F1F903, isolated Chrome completed the invitation, supper, reload and continued play at 674s, detected opening and celebration signal and replayed an offline winter. Short normalized Web Audio renders were auditioned. Physical iPhone mix and long-session fatigue remain unobserved. Browser/check-year-sync.ps1 exercised both temporary and sustained Windows locks, recovery and rejection of stale revisions. This is the same experiment.
 
+**Follow-up, December 27.** Critic played without a wood yard and reached supper in the third autumn, reporting roughly 0–20 seconds of waiting with 6× and Next event. Keep the staggered regrowth for this comparison. The revised opening shows the actual camp before play. On 928b8a0 / ECADD89B5FA3, isolated Chrome checked the opening after load, reload and reset, selected a fisher from the phone roster and played through supper, reload and free play. A separate desktop run left immediately after five marks and the laptop received all five. These checks establish reachability and delivery in Chrome. Simon has yet to play the revised ending.
+
 ---
 
 # Earlier experiment — Two shores, before the ice
