@@ -159,11 +159,12 @@ export async function check({url,call,value,folder,sleep}){
     return
   }
   if(url.searchParams.has('ending')){
+    const crew=url.searchParams.has('crew')
     const prepare=await value(`(()=>{
       const api=window.inlandersYear
       document.querySelector('dialog').close()
       const step=n=>{api.advance(n);document.querySelector('dialog').close()}
-      for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut'],[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock'],[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house'],[13,'pair'],[14,'pair'],[6,'saw'],[12,'house']]){
+      for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut'],[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock'],[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house'],[13,'pair'],[14,'pair'],[6,'saw'],...${crew?"[[15,'frame'],[6,'saw']]":"[[12,'house']]" }]){
         if(at===6&&action==='saw'&&api.observe().helped===4){
           while(api.observe().time<540)step(540-api.observe().time)
         }
@@ -171,9 +172,38 @@ export async function check({url,call,value,folder,sleep}){
         for(let t=0;t<540&&api.preview(o);t++)step(1)
         if(!api.order(o))throw Error('failed '+action)
       }
+      if(${crew}){
+        while(api.observe().time<850&&api.preview({at:15,action:'roof'}))step(1)
+        for(const at of [3,10])if(!api.order({at,action:'cut'}))throw Error('cut '+at)
+        return api.observe().time
+      }
       while(api.observe().time<850&&api.preview({at:0,action:'invite'}))step(1)
       return document.querySelector('#goal').innerText
     })()`)
+    if(crew){
+      assert.equal(prepare,580)
+      await click('[data-site="15"]')
+      await click('[data-action="roof"]')
+      await value('inlandersYear.advance(8)')
+      const status='Roof crew · 2/4 ready · Louis back in 28s'
+      assert.equal(await value('document.querySelector("#hands span").innerText'),status)
+      await click('#hands')
+      await capture('waiting')
+      assert.equal(await value('document.querySelectorAll("#sheet [data-worker]").length'),4)
+      assert.match(await value(`document.querySelector('#sheet [data-worker="2"]').innerText`),/Waiting/)
+      await click('#sheet [data-worker="2"]')
+      assert((await value('document.querySelector("#title").innerText')).includes(status))
+      await call('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false})
+      await sleep(500)
+      assert.equal(await value('[...document.querySelectorAll("#activity button")].filter(x=>x.innerText.includes("Waiting")).length'),2)
+      await capture('waiting-desktop')
+      await value('inlandersYear.advance(28)')
+      assert(!await value('inlandersYear.observe().roofBooked'))
+      assert.equal(await value('inlandersYear.observe().jobs.filter(j=>j.at===15).length'),4)
+      assert(!await value('document.querySelector("#activity").innerText.includes("Waiting")'))
+      console.log('PASS queued hands, last required return, hall selection and departure')
+      return
+    }
     console.log(prepare)
     assert.match(prepare,/Invite Anne/)
     await click('#goal')
@@ -182,6 +212,34 @@ export async function check({url,call,value,folder,sleep}){
     assert.equal(await value('inlandersYear.observe().population'),6)
     const island=url.searchParams.has('island')
     if(island){
+      await call('Emulation.setTouchEmulationEnabled',{enabled:true})
+      for(const width of [375,430,402]){
+        await call('Emulation.setDeviceMetricsOverride',{width,height:681,deviceScaleFactor:1,mobile:true})
+        await sleep(600)
+        const ids=[9,10,11,13,14,16]
+        const rects=await value(`${JSON.stringify(ids)}.map(i=>document.querySelector('[data-site="'+i+'"]').getBoundingClientRect().toJSON())`)
+        for(const [k,r] of rects.entries()){
+          assert.equal(r.width,44)
+          assert.equal(r.height,44)
+          assert(r.right<=width-5,JSON.stringify(r))
+          for(const other of rects.slice(k+1)){
+            const dx=Math.abs(r.x-other.x),dy=Math.abs(r.y-other.y)
+            assert(Math.max(dx,dy)>=45,JSON.stringify({width,k,dx,dy,rects}))
+          }
+        }
+        for(const i of ids){
+          const point=await value(`(()=>{
+            const r=document.querySelector('[data-site="${i}"]').getBoundingClientRect()
+            return {x:r.x+5,y:r.y+6}
+          })()`)
+          await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+          await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+          await wait(`document.querySelector('[data-site="${i}"]').classList.contains('active')`)
+        }
+        await click('#actions button:last-child')
+        console.log('PASS separated island pins and off-center touch at',width)
+      }
+      await call('Emulation.setTouchEmulationEnabled',{enabled:false})
       await click('#goal')
       await click('#sheet button:nth-last-child(2)')
       await capture('compare-halls')
@@ -233,7 +291,8 @@ export async function check({url,call,value,folder,sleep}){
     await table()
     await capture(island?'island-party':'party')
     await click('#recap')
-    await capture('ending')
+    await capture(island?'island-ending':'ending')
+    assert.match(await value('document.querySelector("#sheet").innerText'),island?/Island hall · Year 2[\s\S]*Fresh bread/:/Hearth hall · Year 2[\s\S]*Harvest supper/)
     assert.match(await value('document.querySelector("dialog h1").innerText'),/one table/)
     await click('#sheet button')
     await table()

@@ -11,8 +11,9 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {hall,islandHall,hallSite,hallVisible,isHall,fishers,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {hall,islandHall,hallSite,hallVisible,isHall,fishers,woodcutters,cedar,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
+const islandPins=new Set([9,cedar,11,fishers,woodcutters,islandHall])
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
 const rand=(i:number)=>Math.abs(Math.sin(i*478.13+16.7)*1943.88)%1
 const leaf=['#82ab63','#739342','#d07936','#96b3af']
@@ -89,7 +90,8 @@ export class Bend {
     for(let i=0;i<6;i++)this.actors.push(this.person(i))
     for(let i=0;i<4;i++)this.guests.push(this.person(i+2))
     const air=new TransformNode('River air',this.scene)
-    for(let i=0;i<30;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
+    // Hearth, three houses, oven, hall and four island households.
+    for(let i=0;i<10*5;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
     for(let i=0;i<15;i++)this.glints.push(this.box(air,0,0,0,.065,.025,.53,'#ace6df'))
     for(let i=0;i<3;i++)this.lights.push(this.ball(air,0,0,0,1.3,.74,1.3,'#ffc455'))
   }
@@ -137,7 +139,8 @@ export class Bend {
       const pin=(e.target as Element).closest<HTMLElement>('[data-site]')
       if(pin){
         const r=pin.getBoundingClientRect()
-        if(Math.hypot(e.clientX-r.left-22,e.clientY-r.top-22)<15)return Number(pin.dataset.site)
+        const i=Number(pin.dataset.site)
+        if(islandPins.has(i)||Math.hypot(e.clientX-r.left-22,e.clientY-r.top-22)<15)return i
       }
       const rect=c.getBoundingClientRect()
       return this.hit(e.clientX-rect.left,e.clientY-rect.top)
@@ -177,6 +180,32 @@ export class Bend {
   project(p:Point,height=.25){
     return Vector3.Project(new Vector3(p.x,height,p.z),Matrix.Identity(),this.scene.getTransformMatrix(),
       this.camera.viewport.toGlobal(this.canvas.clientWidth,this.canvas.clientHeight))
+  }
+  // Separate the six island hit targets without moving the actual plots or
+  // changing walking time. Offset the group with the camera when panning.
+  spaceIslandPins(points:Vector3[]){
+    const {clientWidth:w,clientHeight:h}=this.canvas
+    const home=this.project({x:-.7,z:0},0)
+    const dx=home.x-w/2,dy=home.y-h/2
+    const gap=46
+    const bridge=points[9],field=points[11],pine=points[cedar],hallPin=points[islandHall]
+    const fish=points[fishers],wood=points[woodcutters]
+    if(this.zoom<=1){
+      wood.x=Math.min(wood.x,w-28+dx)
+      hallPin.x=Math.min(hallPin.x,w-28+dx)
+      field.x=Math.min(field.x,w-28+dx)
+    }
+    fish.x=Math.min(fish.x,wood.x-gap)
+    bridge.x=Math.min(bridge.x,fish.x-gap)
+    pine.x=Math.min(pine.x,hallPin.x-gap)
+    // Leave the zoom controls accessible above the field on a phone.
+    const top=dy+Math.min(73,h-2*gap-23)
+    const pad=this.zoom<=1?Math.max(0,top+gap-Math.min(fish.y,wood.y)):0
+    fish.y+=pad;wood.y+=pad
+    field.y=Math.min(field.y,fish.y-gap,wood.y-gap)
+    if(this.zoom<=1)field.y=Math.max(field.y,top)
+    pine.y=Math.max(pine.y,fish.y+gap,wood.y+gap)
+    hallPin.y=Math.max(hallPin.y,fish.y+gap,wood.y+gap)
   }
   paint(m:Mesh,parent:TransformNode,x:number,y:number,z:number,c:string){
     let mat=this.mats.get(c)
@@ -448,6 +477,11 @@ export class Bend {
       })
       if(g.hall===2)plume(sites[hallSite(g)].x+.8,2.6,sites[hallSite(g)].z+.46)
     }
+    // Each household lights its own hearth when the tent becomes a cottage.
+    g.shore.forEach((shore,k)=>{
+      const {x,z}=sites[fishers+k]
+      for(let n=0;n<shore.homes;n++)plume(x+(n-.5)*1.45+.38,1.23,z-n*.42+.13)
+    })
     for(let i=emitters*5;i<this.smoke.length;i++)this.smoke[i].setEnabled(false)
   }
   person(i:number){

@@ -150,11 +150,19 @@ function sheet(title:string,text:string,buttons:HTMLButtonElement[]){
   if(!modal.open)modal.showModal()
 }
 const back=()=>button('Back to the river','',()=>modal.close())
+function crewStatus(g:Game){
+  const ready=available(g)
+  if(!g.roofBooked)return ready+' free'
+  // A six-person village can set off before the last two jobs finish.
+  const left=(j:Game['jobs'][number])=>j.work+2*j.walk-j.age
+  const last=[...g.jobs].sort((a,b)=>left(a)-left(b))[3-ready]
+  return 'Roof crew · '+Math.min(4,ready)+'/4 ready'+(last?' · '+names[last.id]+' back in '+left(last)+'s':'')
+}
 function workerButtons(){
   return names.slice(0,game.population).map((name,i)=>{
     const j=game.jobs.find(job=>job.id===i)
-    const at=j?.at??0
-    const detail=j?(j.kind==='rescue'?'Relief · ':'')+j.what+' · '+(j.work+2*j.walk-j.age)+'s':'Free · Hearth'
+    const at=j?.at??(game.roofBooked?hallSite(game):0)
+    const detail=j?(j.kind==='rescue'?'Relief · ':'')+j.what+' · '+(j.work+2*j.walk-j.age)+'s':game.roofBooked?'Waiting · Hall roof':'Free · Hearth'
     const b=button(name,detail,()=>{
       if(modal.open)modal.close()
       select(at)
@@ -167,13 +175,13 @@ function workerButtons(){
   })
 }
 function neighbors(){
-  sheet('Neighbors','<p>'+available(game)+' free · Select a neighbor to see their workplace.</p>',[back(),...workerButtons()])
+  sheet('Neighbors','<p>'+crewStatus(game)+(game.roofBooked?'<br>Supplies held. New orders can delay the crew.':' · Select a neighbor to see their workplace.')+'</p>',[back(),...workerButtons()])
 }
 const menu=()=>sheet('Your village',
   '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
   '<p class="fine">'+(savedOk?'Saved here':'Local save unavailable')+' · '+(offline?'Ready offline':'Offline copy pending')+
   (synced?' · Review synced':'')+'<br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
-  [back(),button('Neighbors',available(game)+' free',neighbors),button('Village goal',game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
+  [back(),button('Neighbors',game.roofBooked?'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
     enabled=!enabled;preference('year-audio',enabled)
     if(enabled)unlock();else void audio?.suspend()
     menu()
@@ -270,9 +278,15 @@ function ending(){
 }
 el('recap').onclick=()=>{
   const g=game
+  const site=hallSite(g)
+  const welcome=site===islandHall?'Anne and Jacques crossed the bridge to the old stone footings. The island families had lit the lamps.':
+    'At the hearth hall, Jacques pulled up a bench for the four guests from across the river.'
+  const meal=g.meal==='loaves'?'Anne broke the first warm loaf. The crust crackled as she passed it down the table.':
+    'The fishers passed around their catch. Anne set the last of the harvest beside it.'
   sheet('Both shores, one table',
-    '<p>Anne sets out six places. Jacques pulls up another bench for the island families. Tonight, there’s room for everyone.</p>'+
-    '<p>✓ Village complete · Year '+(Math.floor(g.celebrated/540)+1)+'<br>First warm winter · Year '+g.warmWinter+'<br>Six neighbors · four island homes</p>',
+    '<p>'+welcome+' '+meal+'</p>'+
+    '<p>First warm winter · Year '+g.warmWinter+'<br>'+sites[site].name+' · Year '+(Math.floor(g.celebrated/540)+1)+
+    '<br>'+(g.meal==='loaves'?'Fresh bread':'Harvest supper')+' · Six neighbors and four guests</p>',
     [button('Back to the table','',()=>modal.close())])
 }
 el('tend').onclick=()=>{
@@ -342,7 +356,7 @@ function caption(i:number){
     if(!game.winters)return 'Choose a shore after the first thaw'
     if(game.celebrated)return 'Both shores together'
     if(game.hall===2)return supperReady(game)?'Ready for supper':'12 food or bake with 4 grain + 2 logs'
-    if(game.roofBooked)return 'Supplies held · '+available(game)+'/4 hands free'
+    if(game.roofBooked)return 'Supplies held · '+crewStatus(game)
     if(game.hall)return 'Four raise the roof · '+(game.population===4?'invite two to keep working':'two can keep working')
     return i===islandHall?'Stone footings save 4 planks · bridge required':'Short walk · no bridge needed'
   }
@@ -415,6 +429,7 @@ function guide(){
   const g=game,n=needs(game)
   if(g.hunger||g.cold)return 'Needed now · '+owed(g)+' · gathering relief'
   if(g.celebrated)return view.gathering?'Both shores together · Play to keep tending':'Your village is complete · tend it freely'
+  if(g.roofBooked)return crewStatus(g)
   if(supperReady(g))return 'Select the hall to choose supper'
   if(g.hall===2&&g.warmWinter&&g.population===6&&beds(g)>=6&&homes(g)===4)return 'Save 12 food or bake with 4 grain and 2 logs'
   if(frozen(g))return quantity(n.tonight,'nights')+' left · '+g.helped+'/4 supplied this year'
@@ -429,7 +444,6 @@ function guide(){
     if(!g.hallAt)return 'Compare hall sites · tap the goal or either star'
     const j=busy(g,g.hallAt)
     if(j)return j.what+' · '+(j.work+2*j.walk-j.age)+'s left'
-    if(g.roofBooked)return 'Roof crew · '+available(g)+'/4 free · other jobs finishing'
     if(g.stock.planks<4)return built(g,'mill')?'Saw 4 planks for the hall roof':'Build a sawmill for the hall'
     return g.stock.logs<4?'Roof · '+g.stock.logs+'/4 logs':'Select the hall to fit the roof'
   }
@@ -444,7 +458,8 @@ let key=''
 function orders(){
   const i=selected,p=game.plots[i]
   const bonus=building==='field'&&sites[i].far?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
-  el('title').textContent=i<0?guide():building?plans[building].info+bonus:
+  const waiting=game.roofBooked&&!game.hunger&&!game.cold&&el('hands').offsetWidth
+  el('title').textContent=i<0?waiting?'Supplies held · new orders can delay the roof':guide():building?plans[building].info+bonus:
     (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
   const actions=i<0&&frozen(game)?[button('Island',game.helped+'/4 this year',river),
     button('Ice fish','2 food',()=>select(2)),button('Places','All sites',directory)]:
@@ -483,8 +498,8 @@ function render(){
   el('play').textContent=paused?'▶ Play':'Ⅱ Pause'
   el('speed').textContent=speed+'×'
   const job=g.jobs.find(j=>j.kind==='rescue')||g.jobs.find(j=>j.route)||g.jobs[0]
-  el('hands').firstElementChild!.textContent=g.population+' hands · '+available(g)+' free'+(job?' · '+names[job.id]+' · '+job.what+' '+(2*job.walk+job.work-job.age)+'s':'')
-  el('hands').lastElementChild!.textContent=(g.jobs.length>1?' · +'+(g.jobs.length-1)+' ':'')+'›'
+  el('hands').firstElementChild!.textContent=g.roofBooked?crewStatus(g):g.population+' hands · '+available(g)+' free'+(job?' · '+names[job.id]+' · '+job.what+' '+(2*job.walk+job.work-job.age)+'s':'')
+  el('hands').lastElementChild!.textContent=(!g.roofBooked&&g.jobs.length>1?' · +'+(g.jobs.length-1)+' ':'')+'›'
   const workers=workerButtons()
   // Preserve focus and taps across a timer tick.
   const activity=el('activity')
@@ -603,11 +618,15 @@ view.engine.runRenderLoop(()=>{
   const audible=scoreOn&&enabled&&!document.hidden
   music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering)
   view.render(game,part,clock)
-  pins.forEach((pin,i)=>{
-    if(pin.hidden)return
-    const p=view.project(sites[i],pin.classList.contains('quiet')?.48:i===0?1.1:sites[i].terrain==='shore'?1.32:game.plots[i].building||sites[i].terrain==='trees'?1.72:.48)
-    pin.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)'
-  })
+  if(!view.gathering){
+    const points=pins.map((pin,i)=>view.project(sites[i],pin.classList.contains('quiet')?.48:i===0?1.1:sites[i].terrain==='shore'?1.32:game.plots[i].building||sites[i].terrain==='trees'?1.72:.48))
+    view.spaceIslandPins(points)
+    pins.forEach((pin,i)=>{
+      if(pin.hidden)return
+      const p=points[i]
+      pin.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)'
+    })
+  }
   const news=view.gathering?'':now<hideAt?message:game.log[0]||''
   if(el('news').textContent!==news)el('news').textContent=news
 })
