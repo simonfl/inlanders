@@ -141,12 +141,32 @@ export async function check({url,call,value,folder,sleep}){
       await wait('!window.leaving&&!!window.inlandersYear')
       assert.equal(await value('!!inlandersYear.observe().upriver'),up)
     }
+    // Failure can arrive on the write immediately before navigation.
+    await value(`(()=>{
+      window.originalWrite=Storage.prototype.setItem
+      Storage.prototype.setItem=function(k,v){
+        if(k==='inlanders-cap-2')throw new DOMException('Test quota','QuotaExceededError')
+        window.originalWrite.call(this,k,v)
+      }
+    })()`)
+    await click('#menu')
+    await click('#sheet button:nth-of-type(2)')
+    assert.match(await value("document.querySelector('#sheet').innerText"),/Leave without saving/)
+    await click('#sheet button')
+    assert.equal(await value('inlandersYear.observe().celebrated'),g.celebrated)
+    await value('Storage.prototype.setItem=window.originalWrite')
     await switchLevel(false)
     await click('#sheet button')
     await click('#play')
     await switchLevel(true)
     assert.equal(await value('inlandersYear.observe().celebrated'),g.celebrated)
-    console.log('PASS tap clearing, cancel, full order replay, reload, independent village saves')
+    await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+      Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Denied','SecurityError')}})`})
+    await value('window.leaving=true')
+    await call('Page.reload')
+    await wait('!window.leaving&&!!window.inlandersYear')
+    assert.match(await value("document.querySelector('#sheet').innerText"),/storage unavailable/)
+    console.log('PASS tap clearing, cancel, full replay, reload, independent saves, failed switch write and denied storage')
     return
   }
   if(upgrade){

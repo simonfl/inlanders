@@ -238,13 +238,13 @@ export function plankTarget(g:Game){
   const guests=g.shore.reduce((n,s,k)=>n+Math.max(0,2-s.homes-(busy(g,fishers+k)?.load??0)),0)
   return Math.min(12,houses*4+guests*(request(g).cost.planks??0))
 }
-export function canShoreUp(g:Game){
+export function canShoreUp(g:Game,paired=g.population>=8&&available(g)>=2){
   if(!g.upriver||g.stock.planks<8)return false
   const stone=g.stock.stone!
   // Do not break a payable quay to pre-stock the tower. On the final
   // trip two remaining blocks take the same time as a shored load.
   if(!built(g,'quay')&&!busy(g,quaySite)&&stone>=projects.quay.stone&&g.stock.planks<projects.quay.planks+4)return false
-  return !paidStages(g)||projects.roof.stone-stone>2
+  return !paidStages(g)||projects.roof.stone-stone>(paired?4:2)
 }
 export const nextPair=(g:Game)=>names.slice(g.population,g.population+2).join(' & ')
 export function welcomeBlock(g:Game){
@@ -321,8 +321,10 @@ function start(g:Game,at:number,kind:Job['kind'],what:string,work:number,cost:Go
   change(g,cost,-1)
   const aid=sitesFor(g)[at].terrain==='shore'
   const route=aid||at===cedar&&kind==='manual'?crossing(g):undefined
-  g.jobs.push({id,at,kind,what,plan,route,load,
-    work,walk:route?tripWalk(route):walk(at),age:0,cost,gain})
+  const job:Job={id,at,kind,what,plan,route,load,
+    work,walk:route?tripWalk(route):walk(at),age:0,cost,gain}
+  g.jobs.push(job)
+  return job
 }
 // A corvée keeps one crew together. The lead job holds the full refund.
 export const towerNames={...hallNames,frame:'Raise stone base',roof:'Hang the bell'}
@@ -423,7 +425,8 @@ export function apply(g:Game,o:Order):boolean{
 function finish(g:Game,j:Job,partner?:Job){
   const p=g.plots[j.at]
   if(isHall(j.at)){
-    if(j.what!=='Helping at hall'&&j.what!=='Helping at tower'){
+    // Only the lead carries the paid materials and completes this stage.
+    if(Object.keys(j.cost).length){
       g.hall++
       note(g,g.upriver?g.hall===1?'Stone base ready · invite the bell ringers':'The bell is hung · gather both shores':g.hall===1?'The frame stands · bring planks for the roof':'The hall is ready for the veillée')
     }
@@ -499,7 +502,7 @@ export const foodTarget=(g:Game)=>g.upriver?Math.max(24,4*g.population)+(g.hall=
   24+price(supperOrder(g),g).food!:24
 function automate(g:Game){
   const sites=sitesFor(g)
-  let launching=false,extraStone=false
+  let launching=false,quarry:Job|undefined
   const target=foodTarget(g)
   const expected=()=>g.jobs.reduce((sum,j)=>sum+(j.gain.food||0),g.stock.food)
   for(const [i,p] of g.plots.entries()){
@@ -508,12 +511,7 @@ function automate(g:Game){
     const auto=(what:string,duration:number,gain:Goods,cost:Goods={})=>start(g,i,'auto',what,duration,cost,gain)
     switch(p.building){
       case 'quarry':
-        if(g.stock.stone!<stoneTarget(g)){
-          const braced=p.brace&&canShoreUp(g)
-          const load=braced?6:2
-          auto('Cutting stone',24,{stone:load},braced?{planks:4}:{})
-          extraStone=g.population>=8&&g.stock.stone!+load<stoneTarget(g)
-        }
+        if(g.stock.stone!<stoneTarget(g))quarry=auto('Cutting stone',24,{stone:2})
         break
       case 'yard':if(!frozen(g)&&g.stock.logs<18)auto('Logging',14,{logs:sites[i].far?7:4});break
       case 'dock':
@@ -538,9 +536,18 @@ function automate(g:Game){
   if(launching&&available(g)&&g.catchLeft&&deepWater(g)){
     if(expected()<target)sendFisher(g)
   }
-  // Share a departure and a single shoring charge. Never pull the last
-  // worker from ordinary food production to haul an unnecessary load.
-  if(extraStone&&available(g))start(g,quarrySite,'auto','Hauling slate',24,{},{stone:2})
+  // Size the load after food and ordinary jobs have claimed their hands.
+  // Two free haulers can finish the final four without spending bell planks.
+  if(quarry){
+    const paired=g.population>=8&&available(g)>0
+    const remaining=stoneTarget(g)-g.stock.stone!
+    if(g.plots[quarrySite].brace&&canShoreUp(g,paired)){
+      quarry.cost={planks:4}
+      change(g,quarry.cost,-1)
+      quarry.gain.stone=6
+    }
+    if(paired&&remaining>quarry.gain.stone!)start(g,quarrySite,'auto','Hauling slate',24,{},{stone:2})
+  }
   // Standing orders have last claim on labor, after food and relief.
   if(g.upriver&&available(g)&&g.stock.planks<plankTarget(g)&&g.stock.logs>=sawReserve(g)+2){
     const i=g.plots.findIndex(p=>p.building==='mill'&&p.supply)

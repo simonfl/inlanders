@@ -185,13 +185,25 @@ function updateMenuStatus(){
   const earlier=el('sheet').querySelector<HTMLButtonElement>('button:last-child')
   if(earlier)earlier.disabled=!navigator.onLine
 }
+function leaveVillage(link:URL|string){
+  if(run.revision||restored){
+    save()
+    if(stale)return
+    if(!savedOk){
+      sheet('Leave without saving?','<p>This browser could not save your latest progress. Stay here to keep playing.</p>',[
+        button('Stay here','',()=>modal.close()),button('Leave anyway','Unsaved work will be lost',()=>location.assign(link))])
+      return
+    }
+  }
+  location.assign(link)
+}
 function sail(){
   const link=new URL(location.href)
   if(upriver)link.searchParams.delete('level')
   else link.searchParams.set('level','2')
-  location.assign(link)
+  leaveVillage(link)
 }
-const otherLevel=()=>button(upriver?'Level 1 · Two shores':'Level 2 · Sail upriver','Separate village · saves stay here',sail)
+const otherLevel=()=>button(upriver?'Level 1 · Two shores':'Level 2 · Sail upriver',savedOk?'Separate village · saves stay here':'Local save unavailable',sail)
 const menu=()=>sheet('Your village',
   '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
   '<p class="fine"><span id="save-status">'+menuStatus()+'</span><br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
@@ -204,7 +216,7 @@ const menu=()=>sheet('Your village',
     if(scoreOn)unlock()
     menu()
   }),button(game.celebrated?'New village':'Start over','',()=>confirmNewVillage(false)),
-    button('Earlier villages','Leave for older prototypes',()=>location.assign('/?scenario=camp-home'),!navigator.onLine)])
+    button('Earlier villages','Leave for older prototypes',()=>leaveVillage('/?scenario=camp-home'),!navigator.onLine)])
 function confirmNewVillage(fromStory:boolean){
   const finished=!!game.celebrated
   const cancel=fromStory?button('Back to our story','',story):back()
@@ -324,17 +336,19 @@ function goal(){
     const place=(at:number,label:string)=>button(label,caption(at),go(at))
     const clearing=landToClear(g)
     const steps=[button(step.label,sites[step.at]?.name||'Find a place',step.at<0?directory:go(step.at))]
-    if(g.population<10&&step.at!==0)steps.push(place(0,'Invite '+nextPair(g)))
-    if(clearing>=0&&step.at!==clearing)steps.push(place(clearing,'Clear a new plot'))
+    steps.push(back())
+    if(g.population<10&&step.at!==0&&beds(g)>=g.population+2)steps.push(place(0,'Hearth'))
+    if(openLand()<0&&clearing>=0&&step.at!==clearing&&!frozen(g))steps.push(place(clearing,'Clear a new plot'))
     const mill=g.plots.findIndex(p=>p.building==='mill')
     if(mill>=0&&step.at!==mill)steps.push(place(mill,'Sawmill'))
-    for(const i of [9,quarrySite,quaySite,hall])if(i!==step.at)steps.push(place(i,sites[i].name))
+    if(stoneTarget(g)&&step.at!==quarrySite&&built(g,'quarry'))steps.push(place(quarrySite,'Slate quarry'))
+    if(homes(g)<4&&step.at!==fishers&&step.at!==woodcutters)steps.push(button('Invite island guests','Help both pairs',river))
     sheet(riverTitle,'<p>'+g.population+'/10 neighbors · '+beds(g)+' beds · '+homes(g)+'/4 island guests<br>'+
       (built(g,'quay')?'✓':'○')+' Stone quay · '+g.hall+'/2 tower stages</p>'+
       (g.population===4?'<p>Six can settle this year. The stone quay brings two more after thaw.</p>':
        g.population===6?'<p>Luc and Marie can haul stone together. Four neighbors raise the base.</p>':
        g.population===8?'<p>Raise the base to welcome Émile and Margot. Eight lift the bell together.</p>':''),
-      [...steps,button('Invite island guests','Help both pairs',river),back()])
+      steps)
     return
   }
   const choose=(b:Plan)=>{
@@ -381,7 +395,7 @@ function goal(){
 }
 function revisit(){
   if(stale||!game.celebrated)return
-  modal.close();unlock();ending(true)
+  modal.close();unlock();if(upriver&&enabled)sounds?.cue('bell');ending(true)
   record('revisit supper');save()
 }
 function ending(animate=false){
@@ -957,9 +971,9 @@ else if(restored)mirror?.queue(JSON.stringify(run))
 if(!restored){
   const last=upriver?undefined:previousGatherings(game)[0]
   const memory=last?'<p class="last-table">Last gathering · '+describe(last)+'</p>':''
-  sheet(upriver?riverTitle:'Two shores, before the ice',upriver?
+  sheet(upriver?riverTitle:'Two shores, before the ice',(upriver?
     '<p>Cut groves for quick logs. Clear woods for land. Gold trees mark rich soil. Grow from four to ten, quarry stone across the river and ring the village bell.</p>':memory+
-    '<p>Cut wood and fish to keep four neighbors warm and fed. After winter, welcome two more and host a veillée for both shores.</p>'+
+    '<p>Cut wood and fish to keep four neighbors warm and fed. After winter, welcome two more and host a veillée for both shores.</p>')+
     '<p class="fine">'+(savedOk?'Orders, view and marks save here and sync to your laptop.':'Local storage unavailable. Keep this tab open to play.')+'</p>',
     [button('Make camp','',()=>{unlock();modal.close();paused=false;save();render()}),otherLevel()])
 }

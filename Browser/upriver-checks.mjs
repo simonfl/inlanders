@@ -206,3 +206,46 @@ assert(!midway.jobs.some(j=>j.at===15))
 advance(booked,48)
 assert.equal(booked.hall,2)
 console.log('PASS paired quarry, 4 builders, booked 8-person hoist, cancellation and payment')
+
+// A full crew needs no shoring to bring the last four blocks. When only
+// one hand remains, ordinary jobs (including fishing) retain first claim.
+for(const free of [1,2,3])for(const pier of [false,true]){
+  const short=structuredClone(beforeBell)
+  short.jobs=[]
+  short.stock.stone=4
+  short.stock.food=15
+  short.stock.logs=4
+  short.catchLeft=pier?4:0
+  for(const p of short.plots){p.next=0;p.rest=p.building!=='dock'&&p.building!=='quarry'}
+  const busy=short.population-free
+  for(let i=0;i<busy;i++)short.jobs.push({id:i,at:1,kind:'rescue',what:'Collecting deadwood',cost:{},gain:{logs:2},age:0,work:90,walk:5})
+  tick(short)
+  const haulers=short.jobs.filter(isQuarryTrip)
+  const spare=free-Number(pier)
+  assert.equal(haulers.length,Math.min(2,spare))
+  assert.equal(short.stock.planks,spare===1?8:12)
+  assert.equal(short.jobs.some(j=>j.at===2),pier)
+  const restored=JSON.parse(JSON.stringify(short))
+  advance(short,48)
+  advance(restored,48)
+  assert.equal(JSON.stringify(restored),JSON.stringify(short))
+  if(spare>=2){
+    assert.equal(short.stock.stone,8)
+    assert.equal(issue(short,roofOrder),null)
+  }else if(spare===1)assert.equal(short.stock.stone,10)
+}
+console.log('PASS final four blocks with 1–3 free hands, pier priority and save round trip')
+for(const plan of ['mill','house','bridge']){
+  const order=fast.trace.orders.find(o=>o.action===plan)
+  const planned=replay(fast.trace,order.time)
+  if(plan==='bridge'){
+    // The real village can already invite a pair. That remains higher priority.
+    assert.equal(nextStep(planned,22).at,0)
+    planned.population=6
+    planned.plots[19].building='house'
+  }
+  const goal=nextStep(planned,22)
+  assert.equal(goal.at,order.at)
+  assert.match(goal.label,/building/)
+}
+console.log('PASS project goal follows work already paid for')
