@@ -127,6 +127,41 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS mark retention at compaction, corrupt primary, failed recovery write and denied preferences')
     return
   }
+  if(url.searchParams.has('fuel')){
+    await value(`(()=>{
+      const api=inlandersYear,modal=document.querySelector('dialog')
+      modal.close()
+      // Build two homes, stop the yard and spend the surplus logs on planks.
+      const orders=[[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut'],[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock'],[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house'],[6,'saw']]
+      for(let t=0;t<420;t++){
+        if(t===100)api.order({at:5,action:'hold'})
+        if(t===270)api.order({at:1,action:'pause'})
+        if(orders.length&&api.order({at:orders[0][0],action:orders[0][1]}))orders.shift()
+        api.advance(1)
+        if(t<419)modal.close()
+      }
+    })()`)
+    await click('#sheet button:last-of-type')
+    assert.equal(await value('inlandersYear.observe().stock.logs'),4)
+    await click('[data-site="5"]')
+    await click('[data-action="release"]')
+    assert.match(await value('document.querySelector("#forecast").innerText'),/heating logs/)
+    assert.doesNotMatch(await value('document.querySelector("#actions").innerText'),/To thaw/)
+    await click('#ledger')
+    await capture('fuel-warning')
+    assert.match(await value('document.querySelector("#sheet button").innerText'),/Check the oven/)
+    await click('#sheet button')
+    await click('[data-action="pause"]')
+    await click('#actions button:last-child')
+    await capture('fuel-saved')
+    assert.match(await value('document.querySelector("#sheet button").innerText'),/Sleep until thaw/)
+    await click('#sheet button')
+    assert.equal(await value('inlandersYear.observe().time'),540)
+    assert.equal(await value('inlandersYear.observe().lastHard'),0)
+    assert.equal(await value('inlandersYear.observe().stock.logs'),0)
+    console.log('PASS heating fuel warning, recovery and last log spent on warmth')
+    return
+  }
   if(url.searchParams.has('reserve')){
     await value(`(()=>{
       const api=inlandersYear,modal=document.querySelector('dialog')
@@ -151,6 +186,8 @@ export async function check({url,call,value,folder,sleep}){
     assert.match(await value('document.querySelector("#actions button:last-child").innerText'),/4 safe nights/)
     await click('#actions button:last-child')
     await capture('sleep-plan')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/At thaw · 13 food · 15 logs/)
+    assert.doesNotMatch(await value('document.querySelector("#sheet").innerText'),/Fishers need/)
     assert.match(await value('document.querySelector("#sheet button").innerText'),/Sleep until thaw/)
     await click('#sheet button')
     assert.equal(await value('inlandersYear.observe().time'),540)

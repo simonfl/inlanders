@@ -1,7 +1,7 @@
 import './style.css'
 import {openCheckpoint,preference} from './checkpoint.ts'
 import {Bend} from './bend.ts'
-import {quantity,quietNights,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
+import {quantity,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
 import {RiverMusic} from './riverMusic.ts'
 import {VillageSound} from '../workSound.ts'
@@ -298,6 +298,7 @@ function leaveParty(){
   view.gathering=false;view.home()
 }
 function appeal(){
+  if(game.helped===4)return 'All four island homes supplied.'
   if(year(game)%3===1)return 'Fishers need 2 logs each. Woodcutters need 3 food each.'
   const {reason,cost}=request(game)
   const oven=game.plots[ovenSite()]
@@ -332,14 +333,17 @@ function restUntilThaw(){
 function report(){
   const n=needs(game)
   const incoming=resources(returns(game))
-  const safe=quietNights(game)
-  const sleep=safe?[button('Sleep until thaw',quantity(safe,'safe nights')+' · Skip remaining ice trips',restUntilThaw)]:[]
+  const forecast=winterForecast(game)
+  const stock=forecast?.stock
+  const sleep=stock?[button('Sleep until thaw',quantity(forecast.nights,'safe nights')+' · Skip remaining ice trips',restUntilThaw)]:
+    forecast?.fuelRisk?[button('Check the oven','Pause it to save heating logs',()=>{modal.close();select(ovenSite())})]:[]
   const meals=(9-Math.floor(day(game)/45))*game.population/2
   sheet('Winter plan','<p><b>Food '+game.stock.food+' / '+n.food+' · Logs '+game.stock.logs+' / '+n.logs+'</b><br>'+
     quantity(n.tonight,'nights')+' · '+game.population+' food and '+quantity(n.fuel,'logs')+' each'+
     (owed(game)?'<br>Includes '+owed(game)+' owed now':'')+'</p>'+
     (frozen(game)?'':'<p>'+(meals?'Allow another '+meals+' food before winter. ':'')+'The pier and wood yard stop at freeze.</p>')+
-    '<p>Island request · '+appeal()+(incoming?'<br>Due at '+(frozen(game)?'thaw':'freeze')+' · '+incoming:'')+'</p>'+
+    (stock?'<p><b>At thaw · '+stock.food+' food · '+quantity(stock.logs,'logs')+'</b></p>':forecast?.fuelRisk?'<p>The oven will use logs needed for heat.</p>':'')+
+    '<p>'+appeal()+(incoming?'<br>Due at '+(frozen(game)?'thaw':'freeze')+' · '+incoming:'')+'</p>'+
     '<details><summary>Winter tips & recent news</summary><p>Each bed used saves a log per night. Even years cost one extra log each night. New fields ripen in 60s. Spring regrowth takes 90s. The oven works all winter. Free neighbors find emergency food or fuel.</p>'+
     '<p>'+game.log.slice(0,3).join('<br>')+'</p></details>',[...sleep,back(),button('Across the river',game.helped+'/4 this year',river),button('Check the hearth','',()=>{modal.close();select(0)})])
 }
@@ -508,13 +512,12 @@ function guide(){
   return n.logs>g.stock.logs||n.food>g.stock.food?'Fill the stores or trade across the river':appeal()
 }
 let key=''
-function orders(){
+function orders(safe:number){
   const i=selected,p=game.plots[i]
   const bonus=building==='field'&&sites[i].far?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
   const waiting=game.roofBooked&&!game.hunger&&!game.cold&&el('hands').offsetWidth
   el('title').textContent=i<0?waiting?'Supplies held · new orders can delay the roof':guide():building?plans[building].info+bonus:
     (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
-  const safe=i<0?quietNights(game):0
   const oven=ovenSite()
   const policy=isHall(i)&&game.hall===2&&!game.celebrated&&oven>=0?
     [game.plots[oven].hold?button('Oven',Math.min(4,game.stock.grain)+'/4 held',()=>select(oven)):action(oven,'hold')]:[]
@@ -553,7 +556,8 @@ function render(){
   const hold=g.plots[ovenSite()]?.hold
   el('stores').innerHTML=Object.entries(g.stock).map(([k,v])=>'<span>'+k+' <b>'+v+'</b>'+(hold&&k==='grain'?' · hold 4':'')+'</span>').join('')
   el('aim').textContent=frozen(g)?'Next night in '+fmt(n.until):'Freeze in '+fmt(n.until)
-  el('forecast').innerHTML='Reserve &nbsp; · &nbsp; <b class="'+(g.stock.food>=n.food?'ready':'')+'">Food '+g.stock.food+'/'+(n.food-g.hunger)+'</b> &nbsp; · &nbsp; <b class="'+(g.stock.logs>=n.logs?'ready':'')+'">Logs '+g.stock.logs+'/'+(n.logs-g.cold)+'</b> &nbsp; · &nbsp; '+beds(g)+' beds'
+  const outlook=winterForecast(g)
+  el('forecast').innerHTML=outlook?.fuelRisk?'<b>Oven will use heating logs · check winter plan</b>':'Reserve &nbsp; · &nbsp; <b class="'+(g.stock.food>=n.food?'ready':'')+'">Food '+g.stock.food+'/'+(n.food-g.hunger)+'</b> &nbsp; · &nbsp; <b class="'+(g.stock.logs>=n.logs?'ready':'')+'">Logs '+g.stock.logs+'/'+(n.logs-g.cold)+'</b> &nbsp; · &nbsp; '+beds(g)+' beds'
   el('track').firstElementChild!.setAttribute('style','width:'+(day(g)/540*100)+'%')
   el('play').textContent=paused?'▶ Play':'Ⅱ Pause'
   el('speed').textContent=speed+'×'
@@ -582,7 +586,7 @@ function render(){
     pin.setAttribute('aria-label',s.name+' · '+(b?plans[b].name+' · ':'')+caption(i))
     pin.title=pin.ariaLabel||s.name
   })
-  orders()
+  orders(outlook?.nights??0)
 }
 function progress(n:number,stop:boolean){
   if(modal.open||stale)return

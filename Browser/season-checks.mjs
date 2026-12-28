@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights} from './client/src/year/game.ts'
+import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
 const grammar=fresh()
@@ -76,8 +76,10 @@ prepared.time=420
 Object.assign(prepared.stock,{grain:4,food:16,logs:20})
 prepared.plots[5].building='oven'
 assert.equal(quietNights(prepared),0)
+assert(winterForecast(prepared).fuelRisk)
 assert(order(prepared,5,'hold'))
 const still=structuredClone(prepared)
+const prediction=winterForecast(prepared)
 assert.equal(quietNights(prepared),4)
 assert.deepEqual(prepared,still)
 assert(order(prepared,2,'ice'))
@@ -85,6 +87,7 @@ assert.equal(quietNights(prepared),0)
 assert(order(prepared,2,'cancel'))
 advance(prepared,120)
 assert.equal(prepared.lastHard,0)
+assert.deepEqual(prepared.stock,prediction.stock)
 assert.equal(prepared.stock.food,0)
 assert.equal(prepared.stock.logs,0)
 assert.equal(quietNights(prepared),0)

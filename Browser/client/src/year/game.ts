@@ -423,16 +423,22 @@ export function supperReady(g:Game){
 }
 // A stock comparison misses logs the baker will burn and bread on its way.
 // Forecast at most 120 ordinary ticks. No early credit for thaw deliveries.
-export function quietNights(g:Game){
-  if(!frozen(g)||g.hunger||g.cold||g.roofBooked||g.jobs.some(j=>j.what!=='Baking'))return 0
-  const future=structuredClone(g)
+export function winterForecast(g:Game){
+  if(!frozen(g)||g.hunger||g.cold||g.roofBooked||g.jobs.some(j=>j.what!=='Baking'))return
+  const future=structuredClone(g),n=needs(g)
   while(frozen(future)){
-    if(supperReady(future))return 0
+    if(supperReady(future))return
     tick(future)
-    if(future.hunger||future.cold)return 0
+    const difficult=frozen(future)?future.hard:future.lastHard
+    if(difficult>g.hard){
+      // Even if thaw cargo pays the last night's debt, the night was hard.
+      if(g.stock.logs>=n.logs&&g.stock.food>=n.food)return {nights:0,fuelRisk:true}
+      return
+    }
   }
-  return future.lastHard===g.hard?needs(g).tonight:0
+  return {nights:n.tonight,stock:future.stock}
 }
+export const quietNights=(g:Game)=>winterForecast(g)?.nights??0
 export function advance(g:Game,seconds:number){
   if(!Number.isSafeInteger(seconds)||seconds<0||seconds>86400)throw Error('Invalid duration')
   for(let n=0;n<seconds;n++)tick(g)
