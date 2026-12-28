@@ -188,7 +188,7 @@ export class Bend {
     const home=this.project({x:-.7,z:0},0)
     const dx=home.x-w/2,dy=home.y-h/2
     const gap=46
-    const bridge=points[9],field=points[11],pine=points[cedar],hallPin=points[islandHall]
+    const bridge=points[9],field=points[11],grove=points[cedar],hallPin=points[islandHall]
     const fish=points[fishers],wood=points[woodcutters]
     if(this.zoom<=1){
       wood.x=Math.min(wood.x,w-28+dx)
@@ -197,15 +197,16 @@ export class Bend {
     }
     fish.x=Math.min(fish.x,wood.x-gap)
     bridge.x=Math.min(bridge.x,fish.x-gap)
-    pine.x=Math.min(pine.x,hallPin.x-gap)
+    grove.x=Math.min(grove.x,hallPin.x-gap)
     // Leave the zoom controls accessible above the field on a phone.
     const top=dy+Math.min(73,h-2*gap-23)
     const pad=this.zoom<=1?Math.max(0,top+gap-Math.min(fish.y,wood.y)):0
     fish.y+=pad;wood.y+=pad
     field.y=Math.min(field.y,fish.y-gap,wood.y-gap)
     if(this.zoom<=1)field.y=Math.max(field.y,top)
-    pine.y=Math.max(pine.y,fish.y+gap,wood.y+gap)
-    hallPin.y=Math.max(hallPin.y,fish.y+gap,wood.y+gap)
+    const lowerRow=Math.max(fish.y,wood.y,bridge.y)+gap
+    grove.y=Math.max(grove.y,lowerRow)
+    hallPin.y=Math.max(hallPin.y,lowerRow)
   }
   paint(m:Mesh,parent:TransformNode,x:number,y:number,z:number,c:string){
     let mat=this.mats.get(c)
