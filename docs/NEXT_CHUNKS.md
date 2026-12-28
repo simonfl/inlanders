@@ -1,4 +1,10 @@
-# Active experiment — A veillée for both shores
+# Active experiment — Which shore hosts the veillée?
+
+Vigie played a prosperous thaw on `885bdfc`. Four consecutive mill orders covered the last house, guests, frame and roof. Anne and Jacques arrived just 18 seconds before supper. Can an island foundation that trades planks for a bridge, and a four-person roof raising, give a successful village a decision worth making after winter? Keep the near hall, year one and all four resources. Keep the goal and permanent invitations. Let a smaller village commit everyone to the roof or invite two people early enough to keep other work moving. Show the actual location and the chosen food at the celebration.
+
+Compare both sites from the same prosperous and unbridged thaws against the fixed hall in one overnight cycle. Look for changes in where logs go and who is working during construction. Reject if one site always wins, the choice only adds travel time or the roof makes players pause every workplace. A peaceful victory lap may already be enough. Keep this as one comparison within 268 until independent play and owner reactions distinguish those explanations.
+
+## Previous comparison — A veillée for both shores
 
 **Current comparison, December 28.** Vigie played through the partial thaw on the earlier build and could only tell the families apart by the tents. On `885bdfc` the goal names both groups and offers a direct route to the missing guests. Supper fills the screen first. The lantern-lit scene can be revisited and its story is optional. Chrome verified both routes, including protection against a stale tab. Check whether a first-time player can make the choice from the shore itself. Compare a comfortable thaw and a difficult one for decisions the player still wants to make. Keep the same outcome open through the overnight tests.
 

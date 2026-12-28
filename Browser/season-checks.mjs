@@ -184,6 +184,77 @@ advance(village,540-village.time)
 assert.equal(village.warmWinter,1)
 assert.equal(village.lastHelped,4)
 assert(!order(village,0,'invite'))
+const thaw=structuredClone(village)
+assert.equal(issue(thaw,{at:16,action:'frame'}),'Build the bridge first')
+// Test the same well-supplied thaw with and without an existing crossing.
+for(const bridge of [false,true])for(const at of [15,16])for(const meal of ['feast','loaves']){
+  const g=structuredClone(thaw)
+  if(bridge)g.plots[9].building='bridge'
+  const trace={base:structuredClone(g),orders:[],version:1}
+  function doJob(site,action){
+    const o={at:site,action}
+    while(issue(g,o)&&g.time<1080)tick(g)
+    assert.equal(issue(g,o),null,action+' at '+g.time)
+    trace.orders.push({...o,time:g.time})
+    assert(apply(g,o))
+  }
+  doJob(6,'saw');doJob(12,'house')
+  if(at===16&&!bridge)doJob(9,'bridge')
+  if(at===15)doJob(6,'saw')
+  doJob(0,'invite')
+  doJob(at,'frame')
+  assert(!order(g,31-at,'frame'))
+  const stock={...g.stock}
+  doJob(at,'cancel')
+  assert.equal(g.hallAt,undefined)
+  assert.equal(g.stock.logs,stock.logs+(at===16?4:6))
+  assert.equal(g.stock.planks,stock.planks+(at===16?0:4))
+  doJob(at,'frame')
+  doJob(6,'saw');doJob(at,'roof')
+  assert.equal(g.hallAt,at)
+  assert(!order(g,31-at,'roof'))
+  while(g.roofBooked&&g.time<1000)tick(g)
+  assert.equal(g.jobs.filter(j=>j.at===at).length,4)
+  const during=structuredClone(g)
+  assert(order(during,at,'cancel'))
+  assert.equal(during.stock.planks,g.stock.planks+4)
+  assert.equal(during.stock.logs,g.stock.logs+4)
+  assert.equal(during.hall,1)
+  assert(!during.jobs.some(j=>j.at===at))
+  assert(!order(during,31-at,'frame'))
+  assert.deepEqual(replay(trace,g.time),g)
+  doJob(at,meal)
+  assert.equal(g.hall,2)
+  assert(g.celebrated)
+  assert.deepEqual(replay(trace,g.time),g)
+  console.log(bridge?'Existing bridge':'Unbridged',sites[at].name,g.meal,g.time,'saw batches',trace.orders.filter(o=>o.action==='saw').length,'logs',g.stock.logs)
+}
+// A working four-person camp can reserve and cancel a roof. Ordinary
+// production yields to the booked crew. With six people two keep working.
+for(const population of [4,6]){
+  const g=fresh()
+  Object.assign(g,{winters:1,time:540,hall:1,hallAt:15,population})
+  Object.assign(g.stock,{logs:10,planks:4,food:20})
+  g.plots[1].building='yard';g.plots[2].building='dock'
+  tick(g)
+  assert.equal(g.jobs.length,2)
+  assert(order(g,15,'roof'))
+  if(population===4){
+    assert(g.roofBooked)
+    const canceled=structuredClone(g)
+    assert(order(canceled,15,'cancel'))
+    assert.equal(canceled.stock.planks,4)
+    assert.equal(canceled.stock.logs,10)
+    assert(!order(canceled,15,'cancel'))
+    advance(g,32)
+  }
+  assert(!g.roofBooked)
+  assert.equal(g.jobs.filter(j=>j.at===15).length,4)
+  assert.equal(g.jobs.length,population)
+  advance(g,60)
+  assert.equal(g.hall,2)
+  assert.equal(g.stock.planks,0)
+}
 send(6,'saw');send(12,'house');send(0,'invite')
 assert.equal(village.population,6)
 send(6,'saw');send(15,'frame')

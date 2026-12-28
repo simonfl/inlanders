@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {hall,fishers,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {hall,islandHall,hallSite,hallVisible,isHall,fishers,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
 const rand=(i:number)=>Math.abs(Math.sin(i*478.13+16.7)*1943.88)%1
@@ -115,10 +115,11 @@ export class Bend {
     const scale=this.canvas.clientWidth/(2*this.camera.orthoRight!)
     let best=1,hit=-1
     sites.forEach((s,i)=>{
+      if(!hallVisible(g,i))return
       const b=g.plots[i].building
-      const h=i===hall?2.25:s.terrain==='trees'?2.35:b==='field'?.4:b||!i?1.65:s.terrain==='shore'?1.2:.3
+      const h=isHall(i)?2.25:s.terrain==='trees'?2.35:b==='field'?.4:b||!i?1.65:s.terrain==='shore'?1.2:.3
       const low=this.project(s,0),top=this.project(s,h)
-      const dx=(x-low.x)/Math.max(22,scale*(s.terrain==='shore'||i===hall||!i?1.8:1.47))
+      const dx=(x-low.x)/Math.max(22,scale*(s.terrain==='shore'||isHall(i)||!i?1.8:1.47))
       const dy=(y-Math.min(low.y,Math.max(top.y,y)))/Math.max(19,scale*.84)
       const score=dx*dx+dy*dy
       if(score<best){best=score;hit=i}
@@ -244,7 +245,7 @@ export class Bend {
     const edge=new TransformNode('edge',this.scene);edge.parent=r
     for(let i=0;i<184;i++){
       const x=rand(i)*36-18,z=rand(300+i)*24-12
-      if(distance(sites[hall],{x,z})<4.8 || Math.abs(x-river(z))<2.1 || (x>-11.65 && x<10.4 && Math.abs(z)<6.75))continue
+      if([hall,islandHall].some(at=>distance(sites[at],{x,z})<5.5) || Math.abs(x-river(z))<2.1 || (x>-11.65 && x<10.4 && Math.abs(z)<6.75))continue
       this.tree(edge,x,z,.6+rand(700+i)*.86,i)
     }
     for(let i=0;i<76;i++){
@@ -280,7 +281,11 @@ export class Bend {
     const p=g.plots[i],site=sites[i],j=busy(g,i),b=p.building
     const stage=j?.plan?Math.floor(j.age*3/(j.work+2*j.walk)):-1
     const ripe=p.ripe && p.ripe<=g.time
-    const hallStage=i===hall?[g.hall,!!j,!!g.celebrated].join(':'):''
+    if(!hallVisible(g,i)){
+      if(this.keys[i]){this.plots[i].dispose();this.keys[i]=''}
+      return
+    }
+    const hallStage=isHall(i)?[g.hall,!!j,g.meal,g.roofBooked].join(':'):''
     const key=[p.stock,stage,b,ripe,hallStage,i===0?beds(g)-g.population:0,i===0?g.cold:0].join('.')
     if(key===this.keys[i])return
     this.keys[i]=key;this.plots[i]?.dispose()
@@ -300,18 +305,24 @@ export class Bend {
       for(let u=0;u<9;u++)this.ball(r,.45*Math.cos(u*.7),.11,-.52+.45*Math.sin(u*.7),.31,.27,.3,'#8c8072')
       if(!g.cold)this.cone(r,0,.39,-.52,.63,.8,'#ff8936',.05)
       if(beds(g)>=g.population)this.box(r,0,.36,.68,1.85,.19,.9,'#9c643b')
-    }else if(i===hall){
+    }else if(isHall(i)){
       this.ball(r,0,.03,0,3.4,.08,2.52,this.colors===3?'#c4d7e1':'#c49d64')
+      if(i===islandHall){
+        for(const q of [-1,1]){
+          for(let b=-2;b<=2;b++)this.box(r,b*.56,.16,q*.77,.54,.32,.35,b%2?'#80746c':'#aca095')
+          for(let b=-1;b<=1;b++)this.box(r,q*1.24,.15,b*.4,.38,.3,.37,'#9b9286')
+        }
+      }
       if(g.hall===2){
-        this.house(r,0,.18,1.18,'#315861')
+        this.house(r,0,.18,1.18,i===islandHall?'#8f3d2b':'#315861')
         this.cone(r,0,2.11,.18,.62,.69,straw,.62)
-        this.cone(r,0,2.7,.18,.96,.73,'#2a5254')
+        this.cone(r,0,2.7,.18,.96,.73,i===islandHall?'#76392d':'#2a5254')
         for(const q of [-1,1])this.box(r,q*.46,.72,-.82,.16,1.43,.18,timber)
       }else{
         for(const q of [-1,1])for(const side of [-1,1])
           this.box(r,q*1.2,g.hall?.73:.24,side*.73,.15,g.hall?1.46:.48,.18,timber)
         if(g.hall)for(const z of [-.73,.73])this.box(r,0,1.46,z,2.75,.19,.2,straw)
-        if(j)for(let n=0;n<5;n++)this.box(r,0,.17+n*.12,0,2.4,.11,.31,straw)
+        if(j||g.roofBooked)for(let n=0;n<5;n++)this.box(r,0,.17+n*.12,0,2.4,.11,.31,straw)
       }
       if(g.celebrated){
         for(const q of [-1,1]){
@@ -328,7 +339,14 @@ export class Bend {
         }
         for(let n=0;n<6;n++){
           const x=-1.14+n*.46
-          this.ball(r,x,.73,-1.85,.32,.2,.27,n%2?'#ecaa4f':'#863e25')
+          this.ball(r,x,.65,-1.85,.42,.06,.43,'#f2d099')
+          if(g.meal==='loaves'){
+            this.ball(r,x,.75,-1.85,.38,.22,.28,'#d8842e')
+            for(const k of [-1,1])this.box(r,x+k*.06,.852,-1.85,.03,.02,.13,'#ffe292').rotation.y=-.4
+          }else if(n%2){
+            this.ball(r,x,.724,-1.85,.31,.12,.16,'#77b2ac')
+            this.box(r,x-.15,.72,-1.85,.09,.06,.16,'#3e7783').rotation.y=.55
+          }else for(const q of [-1,1])this.ball(r,x+.08*q,.75,-1.85,.18,.19,.19,q<0?'#d35b2f':'#f7af35')
         }
       }
     }else if(stage>=0){
@@ -373,7 +391,7 @@ export class Bend {
       }
     }
     this.merge(r);r.position.set(site.x,0,site.z)
-    const completed=i===hall?String(g.hall):b||''
+    const completed=isHall(i)?String(g.hall):b||''
     if(completed&&this.previousStages[i]!==undefined&&completed!==this.previousStages[i])this.pop(r)
     this.previousStages[i]=completed
   }
@@ -401,7 +419,7 @@ export class Bend {
       m.setEnabled(i===0?!g.cold:this.gathering)
       m.visibility=.19+flicker
       if(i===0)m.position.set(-2,.38,-.52)
-      else m.position.set(sites[hall].x+(i===1?-1:1)*1.53,2,sites[hall].z-.91)
+      else m.position.set(sites[hallSite(g)].x+(i===1?-1:1)*1.53,2,sites[hallSite(g)].z-.91)
     })
     this.glints.forEach((m,i)=>{
       m.setEnabled(!frozen(g))
@@ -428,7 +446,7 @@ export class Bend {
         if(p.building==='house')plume(x+.68,2.19,z+.24)
         if(p.building==='oven'&&busy(g,i)?.what==='Baking')plume(x+.36,1.94,z+.13)
       })
-      if(g.hall===2)plume(sites[hall].x+.8,2.6,sites[hall].z+.46)
+      if(g.hall===2)plume(sites[hallSite(g)].x+.8,2.6,sites[hallSite(g)].z+.46)
     }
     for(let i=emitters*5;i<this.smoke.length;i++)this.smoke[i].setEnabled(false)
   }
@@ -497,7 +515,7 @@ export class Bend {
     boat.rotation.y=.45
     this.paddling=false
     sites.forEach((_,i)=>this.plot(g,i))
-    const table=sites[hall]
+    const table=sites[hallSite(g)]
     const partyTime=performance.now()/1000
     this.guests.forEach((r,i)=>{
       r.setEnabled(this.gathering)
@@ -535,7 +553,11 @@ export class Bend {
           }
           d-=l
         }
-        if(j.at===hall){x+=(i%2?1:-1)*pct;z-=pct}
+        if(isHall(j.at)){
+          const crew=g.jobs.filter(other=>other.at===j.at)
+          const file=crew.indexOf(j)-(crew.length-1)/2
+          x+=file*pct*.81;z-=pct*1.2
+        }
         if(j.route==='canoe'){
           const afloat=x>=route[1].x && x<=route[2].x
           boat.position.set(Math.min(route[2].x,Math.max(route[1].x,x)),-.04+.035*Math.sin(clock*4),route[1].z)
@@ -547,7 +569,7 @@ export class Bend {
             this.blade.rotation.x=chop*.89
           }
         }
-        loaded=j.load?!back:back&&!j.plan
+        loaded=isHall(j.at)?age<j.walk:j.load?!back:back&&!j.plan
       }else r.rotation.y=Math.atan2(sites[0].x-x,-z)
       r.position.set(x,.06+Math.abs(step)*.055,z)
       const parts=r.getChildMeshes()
