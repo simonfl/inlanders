@@ -401,8 +401,12 @@ export class Bend {
           if(g.meal==='loaves'){
             this.ball(r,x,.75,-1.85,.38,.22,.28,'#d8842e')
             for(const k of [-1,1])this.box(r,x+k*.06,.852,-1.85,.03,.02,.13,'#ffe292').rotation.y=-.4
-          }else if(n%2){
+          }else if(n%2||g.meal==='shared'){
             this.ball(r,x,.724,-1.85,.31,.12,.16,'#77b2ac')
+            if(g.meal==='shared'){
+              this.ball(r,x+.09,.78,-1.85,.045,.035,.045,'#293439')
+              this.ball(r,x-.06,.74,-1.72,.15,.08,.1,'#ffb044')
+            }
             this.box(r,x-.15,.72,-1.85,.09,.06,.16,'#3e7783').rotation.y=.55
           }else for(const q of [-1,1])this.ball(r,x+.08*q,.75,-1.85,.18,.19,.19,q<0?'#d35b2f':'#f7af35')
         }

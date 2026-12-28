@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 — [Welcome at the hearth](NEXT_CHUNKS.md).** Keep the oven hold and prepared winter shortcut. The bakery village could protect grain yet had to wait for the same eight food as a fishing village. Compare a warm loaf with one offer of help from the fishers, usable at the welcome or the larger supper. Keep the ordinary pantry route. Reconsider if the opening still has little effect on what the player chooses to do next.
+
 **December 28 — [A prepared winter](NEXT_CHUNKS.md).** Keep both halls. Comparing a prosperous thaw with Vigie’s four-year bakery run exposed a larger problem than the hall prices. Protecting supper grain disabled ordinary bread production, and prepared winters could become idle. Test a reserve and an optional safe passage to spring. Then reassess whether the opening and winter decisions give these villages distinct ways to thrive.
 
 **December 28 — [Which shore hosts?](NEXT_CHUNKS.md)** Vigie’s prosperous thaw reduced the second year to four mill orders and an invitation 18 seconds before supper. Test the hosting-site alternative from the integrated review now. Reuse island stone footings at the cost of a crossing, or build near the hearth. A four-person roof crew can work alongside two others if Anne and Jacques arrive early. Preserve a peaceful, late invitation as a viable option. Hold further expansion until direct play tests the choice.

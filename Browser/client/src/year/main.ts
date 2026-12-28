@@ -1,7 +1,7 @@
 import './style.css'
 import {openCheckpoint,preference} from './checkpoint.ts'
 import {Bend} from './bend.ts'
-import {quantity,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
+import {quantity,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
 import {RiverMusic} from './riverMusic.ts'
 import {VillageSound} from '../workSound.ts'
@@ -28,7 +28,7 @@ root.innerHTML=`
 const el=(id:string)=>document.getElementById(id)!
 const modal=document.querySelector('dialog')!
 const view=new Bend(document.querySelector('canvas')!)
-const storage='inlanders-year-8'
+const storage='inlanders-year-9'
 type ViewEvent={time:number,view:string,zoom:number,x:number,z:number}
 type RecordData={id:string,revision:number,trace:Trace,time:number,events:ViewEvent[],marks:number[],sum:string,gathering?:boolean}
 let game=fresh()
@@ -202,15 +202,15 @@ function directory(){
 function goalText(){
   const g=game
   if(g.celebrated)return 'Veillée held · Revisit the gathering'
-  if(invitationReady(g))return 'Invite Anne & Jacques · 8 food'
+  if(invitationReady(g))return 'Invite Anne & Jacques · '+(welcomes(g).length>1?'choose a meal':'8 food')
   if(!g.winters)return 'Veillée goal · Survive winter together'
-  if(g.population===4)return beds(g)<6?'Invite two · '+beds(g)+'/6 beds':'Invite two · '+(frozen(g)?'At thaw':g.stock.food+'/8 food')
+  if(g.population===4)return beds(g)<6?'Invite two · '+beds(g)+'/6 beds':'Invite two · '+(frozen(g)?'At thaw':welcomes(g).length>1?'prepare a welcome':g.stock.food+'/8 food')
   if(beds(g)<6)return 'Rebuild homes · '+beds(g)+'/6 beds'
   if(homes(g)<4)return 'Help island homes · '+homes(g)+'/4'
   if(!g.hallAt)return 'Choose a shore for the veillée'
   if(g.hall<2)return sites[g.hallAt].name+' · '+g.hall+'/2 stages'
   if(!g.warmWinter)return 'Finish four warm nights in one winter'
-  return supperReady(g)?'Host the veillée':g.hunger||g.cold?'Meet urgent needs before supper':'Prepare supper · '+g.stock.food+'/12 food'+(built(g,'oven')?' or bake':'')
+  return supperReady(g)?'Host the veillée':g.hunger||g.cold?'Meet urgent needs before supper':'Prepare supper · '+g.stock.food+'/'+price(supperOrder(g),g).food+' food'+(built(g,'oven')?' or bake':'')
 }
 function ovenSite(){return game.plots.findIndex(p=>p.building==='oven')}
 function openLand(){
@@ -227,6 +227,15 @@ function compareHalls(){
       button('Island hall','8 logs + 4 planks · '+(bridge?'across your bridge':'needs a bridge (6 more logs)'),visit(islandHall)),
       back()])
 }
+function mealPlan(){
+  const cost=price(supperOrder(game),game).food
+  return cost+' food'+(sharedCatch(game)?' with the fishers':'')+(built(game,'oven')?' or 4 grain + 2 logs':'')
+}
+function welcomeHint(){
+  return sharedCatch(game)?'Fishers help once · save 2 food now or 4 at supper':
+    built(game,'dock')?'Help both fishing homes to share their catch':
+    built(game,'oven')?'Bake to save food or keep grain for supper':'Two new hands and mouths'
+}
 function goal(){
   const g=game
   if(g.celebrated){modal.close();unlock();ending();return}
@@ -238,9 +247,9 @@ function goal(){
     if(land<0){directory();return}
     modal.close();select(land);building=b;render()
   }
-  const invite=button('Invite Anne & Jacques',issue(g,{action:'invite',at:0})||'8 food · two new hands and mouths',()=>{
-    modal.close();execute({action:'invite',at:0})
-  },!invitationReady(g))
+  const chooseMeal=g.population===4&&g.winters>0&&!frozen(g)&&beds(g)>=6
+  const invite=chooseMeal?'<section id="welcome"><b>Invite Anne &amp; Jacques</b><div></div>'+welcomeHint()+'</section>':
+    g.population===4?'<p>Invite Anne and Jacques after thaw with six beds and a meal. '+(built(g,'dock')||built(g,'oven')?welcomeHint()+'.':'Bring 8 food.')+'</p>':''
   const housing=beds(g)<6?button(!built(g,'mill')?'Build a sawmill':g.stock.planks<4?'Saw planks':'Build a house',
     'Each house takes 4 planks and sleeps two',()=>choose(!built(g,'mill')||g.stock.planks<4?'mill':'house')):null
   const missing=[fishers,woodcutters].filter(i=>g.shore[i-fishers].homes<2)
@@ -251,16 +260,22 @@ function goal(){
     '<br>'+(g.population===6&&beds(g)>=6?'✓':'○')+' '+g.population+'/6 neighbors · '+beds(g)+'/6 beds'+
     '<br>'+(homes(g)===4?'✓':'○')+' Island guests · Fishers '+g.shore[0].homes+'/2 · Woodcutters '+g.shore[1].homes+'/2'+
     '<br>'+(g.hall===2?'✓':'○')+' '+g.hall+'/2 hall stages</p>'+
-    (g.population===4?'<p>After the first thaw, invite Anne and Jacques with three houses and 8 food.</p>':''),
-    [back(),...(g.population===4?[invite]:[]),...(housing?[housing]:[]),
+    invite,
+    [back(),...(housing?[housing]:[]),
       guests,
       g.winters&&!g.hallAt?button('Choose a hall site','Hearth or island · compare costs',compareHalls):
         button(supperReady(g)?'Host the veillée':sites[hallSite(g)].name,caption(hallSite(g)),go(hallSite(g))),
       button('Winter plan','',report)])
-  if(invitationReady(g)){
-    invite.className='primary'
+  if(chooseMeal){
+    const meals=welcomes(g).map(a=>action(0,a))
+    const enabled=meals.filter(b=>!b.disabled)
+    if(enabled.length===1)enabled[0].className='primary'
     el('sheet').querySelector('button')!.className='secondary'
+    el('welcome').querySelector('div')!.append(...meals)
   }
+}
+function menuName(g:Game){
+  return g.meal==='loaves'?'Fresh bread':g.meal==='shared'?'Shared catch':'Harvest supper'
 }
 function ending(animate=false){
   view.partyStart=animate?performance.now():-5000
@@ -270,7 +285,7 @@ function ending(animate=false){
   view.home()
   const site=sites[hallSite(game)]
   view.camera.target.set(site.x,0,site.z-.8)
-  el('supper').querySelector('p')!.textContent=(game.meal==='loaves'?'Fresh bread':'A harvest supper')+' for ten at the '+site.name.toLowerCase()
+  el('supper').querySelector('p')!.textContent=menuName(game)+' for ten at the '+site.name.toLowerCase()
   el('supperYear').textContent='Village complete · Year '+(Math.floor(game.celebrated/540)+1)
   el('supper').querySelector('h1')!.focus({preventScroll:true})
   render()
@@ -278,14 +293,17 @@ function ending(animate=false){
 el('recap').onclick=()=>{
   const g=game
   const site=hallSite(g)
-  const welcome=site===islandHall?'Anne and Jacques crossed the bridge to the old stone footings. The island families had lit the lamps.':
+  const welcome=g.welcome==='bread'?'Anne remembered the warm loaf the village gave them when they arrived.':
+    g.welcome==='pier'?'Jacques spotted the fishers who had met them at the pier with supper.':
+    site===islandHall?'Anne and Jacques crossed the bridge to the old stone footings. The island families had lit the lamps.':
     'At the hearth hall, Jacques pulled up a bench for the four guests from across the river.'
-  const meal=g.meal==='loaves'?'Anne broke the first warm loaf. The crust crackled as she passed it down the table.':
-    'The fishers passed around their catch. Anne set the last of the harvest beside it.'
+  const meal=g.meal==='shared'?'Both fishing families brought their catch to the long table.':
+    g.meal==='loaves'?'Anne broke the first warm loaf. The crust crackled as she passed it down the table.':
+    'Anne set the last of the harvest beside a dish of river fish.'
   sheet('Both shores, one table',
     '<p>'+welcome+' '+meal+'</p>'+
     '<p>First warm winter · Year '+g.warmWinter+'<br>'+sites[site].name+' · Year '+(Math.floor(g.celebrated/540)+1)+
-    '<br>'+(g.meal==='loaves'?'Fresh bread':'Harvest supper')+' · Six neighbors and four guests</p>',
+    '<br>'+menuName(g)+' · Six neighbors and four guests</p>',
     [button('Back to the table','',()=>modal.close())])
 }
 el('tend').onclick=()=>{
@@ -343,6 +361,8 @@ function report(){
     (owed(game)?'<br>Includes '+owed(game)+' owed now':'')+'</p>'+
     (frozen(game)?'':'<p>'+(meals?'Allow another '+meals+' food before winter. ':'')+'The pier and wood yard stop at freeze.</p>')+
     (stock?'<p><b>At thaw · '+stock.food+' food · '+quantity(stock.logs,'logs')+'</b></p>':forecast?.fuelRisk?'<p>The oven will use logs needed for heat.</p>':'')+
+    (frozen(game)&&supperReady(game)?'<p>Your hall is ready. Host supper before thaw.</p>':
+      forecast?.supperIn?'<p>Supper will be ready in '+forecast.supperIn+'s, before thaw.</p>':'')+
     '<p>'+appeal()+(incoming?'<br>Due at '+(frozen(game)?'thaw':'freeze')+' · '+incoming:'')+'</p>'+
     '<details><summary>Winter tips & recent news</summary><p>Each bed used saves a log per night. Even years cost one extra log each night. New fields ripen in 60s. Spring regrowth takes 90s. The oven works all winter. Free neighbors find emergency food or fuel.</p>'+
     '<p>'+game.log.slice(0,3).join('<br>')+'</p></details>',[...sleep,back(),button('Across the river',game.helped+'/4 this year',river),button('Check the hearth','',()=>{modal.close();select(0)})])
@@ -384,7 +404,8 @@ function milestone(){
     game.winters?'Fresh fish are running. '+appeal()+' You have until autumn to plant wheat.':
     'Fresh fish have arrived. Plant your last wheat and start baking. A sawmill can supply planks for warmer houses.'
   const receipt=gift?'<b>Received · '+[goods.food?'Fishers +'+goods.food+' food':'',goods.logs?'Woodcutters +'+goods.logs+' logs':''].filter(Boolean).join(' · ')+'</b>':''
-  sheet(title,receipt+'<p>'+detail+'</p>',[button('Continue','',()=>{modal.close();stopDelivery();paused=false;render()}),button('Look around','Stay paused',()=>{modal.close();stopDelivery()})])
+  const extraFish=deepWater(game)&&d!==420?'<p>Island fishers · 8 more fish this season.</p>':''
+  sheet(title,receipt+extraFish+'<p>'+detail+'</p>',[button('Continue','',()=>{modal.close();stopDelivery();paused=false;render()}),button('Look around','Stay paused',()=>{modal.close();stopDelivery()})])
   if(gift){
     root.classList.add('receiving')
     deliverySpace()
@@ -398,13 +419,14 @@ function caption(i:number){
   if(isHall(i)){
     if(!game.winters)return 'Choose a shore after the first thaw'
     if(game.celebrated)return 'Both shores together'
-    if(game.hall===2)return supperReady(game)?'Ready for supper':'12 food or bake with 4 grain + 2 logs'
+    if(game.hall===2)return supperReady(game)?'Ready for supper':mealPlan()
     if(game.roofBooked)return 'Supplies held · '+crewStatus(game)
     if(game.hall)return 'Four raise the roof · '+(game.population===4?'invite two to keep working':'two can keep working')
     return i===islandHall?'Stone footings save 4 planks · bridge required':'Short walk · no bridge needed'
   }
   if(i===2&&frozen(game))return 'Cut through the ice for 2 food'
-  if(s.terrain==='shore')return guestStatus(i)+' · '+shoreInfo(i)+' · '+crossing(game)
+  if(s.terrain==='shore')return guestStatus(i)+' · '+shoreInfo(i)+' · '+crossing(game)+
+    (i===fishers&&sharedCatch(game)?' · Shared catch ready':'')
   if(s.terrain==='trees'&&!p.building&&frozen(game))return 'Snowbound until spring'
   if(s.terrain==='trees'&&!p.building&&!p.stock)return 'Regrowing · '+(p.next-game.time)+'s'
   if(i===cedar&&!accessible(game,i))return p.stock+' logs · canoe · bridge for yard'
@@ -414,9 +436,12 @@ function caption(i:number){
     if(p.rest)return 'Paused'+held
     if(p.building==='field')return p.ripe && !frozen(game)?'Wheat · '+Math.max(0,p.ripe-game.time)+'s to harvest':'New crop in spring'
     if(p.building==='oven')return '2 grain + 1 log → 6 food'+(held||(nearWheat(game,i)?' · near wheat':''))
-    if(p.building==='dock'||p.building==='yard')return frozen(game)?'Closed for winter':p.building==='dock'?game.catchLeft+' fish left this season':'Automatic · stores up to 18 logs'
+    if(p.building==='dock')return (frozen(game)?'Closed for winter':game.catchLeft+' fish left')+
+      (deepWater(game)?' · +8 fish next run':game.shore[0].homes===2?' · Six neighbors unlock deeper water':' · Help both fishing homes')
+    if(p.building==='yard')return frozen(game)?'Closed for winter':'Automatic · stores up to 18 logs'
     return plans[p.building].info
   }
+  if(!i&&game.population===4&&game.winters&&beds(game)>=6&&!frozen(game))return 'Invite Anne & Jacques · '+welcomeHint()
   if(!i)return beds(game)+' beds · '+game.population+' neighbors'
   if(s.terrain==='trees')return p.stock+' logs standing · '+walk(i)+'s walk'
   if(s.terrain==='fish')return frozen(game)?'Frozen until spring':game.catchLeft+' fish left this season'
@@ -438,9 +463,10 @@ function execute(o:Order){
   if(enabled){unlock();sounds?.cue('place')}
   const aid=o.action==='share'||o.action==='pair'
   const policy=o.action==='hold'||o.action==='release'
-  say(o.action==='cancel'?'Order withdrawn':o.action==='invite'?'Welcome, Anne and Jacques':aid||policy?game.log[0]:'Work ordered · '+sites[o.at].name)
+  say(o.action==='cancel'?'Order withdrawn':isWelcome(o.action)||aid||policy?game.log[0]:'Work ordered · '+sites[o.at].name)
   selected=-1;view.selected=-1;building=null
-  const won=o.action==='feast'||o.action==='loaves'
+  if(isWelcome(o.action)&&deepWater(game))say('Anne & Jacques join · +8 fish next run')
+  const won=o.action==='feast'||o.action==='shared'||o.action==='loaves'
   if(won){
     hideAt=0
     ending(true)
@@ -449,6 +475,15 @@ function execute(o:Order){
 }
 function action(i:number,a:Action){
   const p=game.plots[i],o={at:i,action:a},why=issue(game,o)
+  if(isWelcome(a)){
+    const cost=resources(price(a,game,i))
+    const label=a==='invite'&&(!game.winters||beds(game)<6)?'Invite two':welcomeNames[a]
+    const b=button(label,cost+(why?' · '+why:''),()=>{
+      modal.close();execute(o)
+    },!!why)
+    b.dataset.action=a
+    return b
+  }
   if(a==='hold'||a==='release'){
     const label=a==='hold'?'Hold 4 grain':'Bake all'
     const sub=a==='hold'?'Bake surplus':'End hold'
@@ -458,7 +493,7 @@ function action(i:number,a:Action){
   }
   const title=a==='roof'&&available(game)<4?'Gather crew':a in hallNames?hallNames[a as keyof typeof hallNames]:a in plans?plans[a as Plan].name:
     a==='pair'?'Both homes':a==='share'?'One home':a==='ice'?'Ice fish':a==='cut'?'Cut once':a==='fish'?'Fish once':a==='pause'?(p.rest?'Resume':'Pause'):
-    a==='cancel'?'Cancel order':a==='saw'?'Saw 4 planks':a==='invite'?'Invite two':confirmRemove?'Confirm removal':'Dismantle'
+    a==='cancel'?'Cancel order':a==='saw'?'Saw 4 planks':confirmRemove?'Confirm removal':'Dismantle'
   const detail=a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'?' · 2 hands':a==='roof'?' · 4 hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
     a==='cut'?Math.min(p.stock,sites[i].far?5:3)+' logs'+(i===cedar?' · '+tripTime(game,a)+'s':''):
     a==='fish'?Math.min(game.catchLeft,3)+' food':
@@ -488,7 +523,7 @@ function guide(){
   if(g.celebrated)return view.gathering?'Both shores together · Play to keep tending':'Your village is complete · tend it freely'
   if(g.roofBooked)return crewStatus(g)
   if(supperReady(g))return 'Select the hall to choose supper'
-  if(g.hall===2&&g.warmWinter&&g.population===6&&beds(g)>=6&&homes(g)===4)return 'Save 12 food or bake with 4 grain and 2 logs'
+  if(g.hall===2&&g.warmWinter&&g.population===6&&beds(g)>=6&&homes(g)===4)return 'Supper · '+mealPlan()
   if(frozen(g))return quantity(n.tonight,'nights')+' left · '+g.helped+'/4 supplied this year'
   if(invitationReady(g))return 'Anne and Jacques can join you · tap Invite above'
   if(g.winters && g.population===4 && beds(g)<6)return 'Three houses make room for Anne and Jacques'

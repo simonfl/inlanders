@@ -33,7 +33,8 @@ export const plans={
   bridge:{name:'Timber bridge',cost:6,terrain:'water',info:'Skip the canoe. Open an island wood yard and fertile field.'}
 } as const
 export type Plan=keyof typeof plans
-export type Action=Plan|'cut'|'fish'|'cancel'|'pause'|'hold'|'release'|'invite'|'remove'|'saw'|'share'|'pair'|'ice'|'frame'|'roof'|'feast'|'loaves'
+export type Welcome='invite'|'inviteBread'|'invitePier'
+export type Action=Plan|Welcome|'shared'|'cut'|'fish'|'cancel'|'pause'|'hold'|'release'|'remove'|'saw'|'share'|'pair'|'ice'|'frame'|'roof'|'feast'|'loaves'
 export type Order={at:number,action:Action}
 export const seasons=['Spring','Summer','Autumn','Winter']
 export const yearLength=540
@@ -42,7 +43,7 @@ export type Plot={building?:Plan,rest:boolean,hold?:boolean,stock:number,next:nu
 export type Job={id:number,at:number,what:string,kind:'manual'|'build'|'auto'|'rescue',cost:Goods,gain:Goods,
   plan?:Plan,route?:'canoe'|'ice'|'bridge',load?:number,walk:number,work:number,age:number}
 export type Game={time:number,stock:Record<Resource,number>,plots:Plot[],jobs:Job[],population:number,
-  hall:number,hallAt?:number,roofBooked?:boolean,meal?:'feast'|'loaves',warmWinter:number,celebrated:number,
+  hall:number,hallAt?:number,roofBooked?:boolean,welcome?:'bread'|'pier',meal?:'feast'|'loaves'|'shared',warmWinter:number,celebrated:number,
   thawCargo?:Goods,shore:{served:number,homes:number,returned:number}[],helped:number,lastHelped:number,hunger:number,cold:number,hard:number,lastHard:number,winters:number,catchLeft:number,totalBread:number,log:string[]}
 export function fresh():Game{
   return {time:0,stock:{food:5,logs:0,grain:0,planks:0},plots:sites.map(p=>({rest:false,
@@ -71,8 +72,24 @@ export const isHall=(i:number)=>i===hall||i===islandHall
 export const hallSite=(g:Game)=>g.hallAt??hall
 export const hallVisible=(g:Game,i:number)=>!isHall(i)||(g.hallAt!==undefined?i===g.hallAt:i===hall||g.winters>0)
 export const homes=(g:Game)=>g.shore.reduce((n,s)=>n+s.homes,0)
-export const invitationReady=(g:Game)=>g.population===4&&g.winters>0&&!frozen(g)&&beds(g)>=6&&g.stock.food>=8
-export const hallNames={frame:'Raise frame',roof:'Fit roof',feast:'Serve supper',loaves:'Bake feast'}
+// The fishers can cook for one occasion. Annual trade is independent.
+// Remember the welcome on the village, so rebuilding a pier cannot reset it.
+export const fishingPartners=(g:Game)=>g.shore[0].homes===2&&built(g,'dock')
+export const sharedCatch=(g:Game)=>!g.celebrated&&g.welcome!=='pier'&&fishingPartners(g)
+export const deepWater=(g:Game)=>g.population===6&&fishingPartners(g)
+export const supperOrder=(g:Game)=>sharedCatch(g)?'shared':'feast'
+export const welcomeNames={invite:'From stores',inviteBread:'Bake bread',invitePier:'Pier welcome'}
+export const isWelcome=(a:Action):a is Welcome=>Object.hasOwn(welcomeNames,a)
+export function welcomes(g:Game):Welcome[]{
+  if(g.population!==4||frozen(g))return []
+  const choices:Welcome[]=['invite']
+  if(!g.winters||beds(g)<6)return choices
+  if(built(g,'oven'))choices.push('inviteBread')
+  if(sharedCatch(g))choices.push('invitePier')
+  return choices
+}
+export const invitationReady=(g:Game)=>welcomes(g).some(action=>!issue(g,{at:0,action}))
+export const hallNames={frame:'Raise frame',roof:'Fit roof',feast:'Serve supper',shared:'Shared catch',loaves:'Bake feast'}
 export const crossing=(g:Game)=>built(g,'bridge')?'bridge':frozen(g)?'ice':'canoe'
 // Each household contributes. The second fisher adds an extra smoked fish.
 export const cargo=(i:number,homes:number,paid=0):Goods=>{
@@ -97,11 +114,13 @@ export function options(g:Game,i:number):Action[]{
     if(!hallVisible(g,i))return []
     if(busy(g,i)||g.roofBooked)return ['cancel']
     if(g.celebrated)return []
-    return g.hall===0?['frame']:g.hall===1?['roof']:['feast','loaves']
+    if(!g.hall)return ['frame']
+    if(g.hall===1)return ['roof']
+    return [supperOrder(g),'loaves']
   }
   if(sites[i].terrain==='shore')return busy(g,i)?['cancel']:['share','pair']
   if(!accessible(g,i))return i===cedar?(busy(g,i)?['cancel']:['cut']):[]
-  if(!i)return !frozen(g)&&g.population===4?['invite']:[]
+  if(!i)return welcomes(g)
   if(i===2 && frozen(g))return busy(g,i)?['cancel']:['ice']
   const p=g.plots[i],j=busy(g,i)
   if(j && j.kind!=='auto')return ['cancel']
@@ -139,7 +158,9 @@ export function price(action:Action,g:Game,i=fishers):Goods{
     return cost
   }
   if(action==='saw')return {logs:2}
-  if(action==='invite')return {food:8}
+  if(action==='inviteBread')return {grain:2,logs:1}
+  if(action==='invitePier')return {food:6}
+  if(action==='invite'||action==='shared')return {food:8}
   if(action==='house')return {planks:4}
   return action in plans?{logs:plans[action as Plan].cost}:{}
 }
@@ -175,9 +196,10 @@ export function issue(g:Game,o:Order):string|null{
     if(g.jobs.some(j=>j.route==='canoe'))return 'Canoe in use'
     if(day(g)+tripTime(g,a)>420)return 'Too close to freeze'
   }
-  if(a==='invite'){
+  if(isWelcome(a)){
     if(!g.winters || frozen(g))return 'After the first thaw'
     if(beds(g)<6)return 'Build a third house first'
+    if(g.hunger||g.cold)return 'Meet urgent needs first'
   }
   if(a==='fish' && frozen(g))return 'The bend is frozen'
   if(a==='fish' && !g.catchLeft)return 'Shoal returns next season'
@@ -187,7 +209,7 @@ export function issue(g:Game,o:Order):string|null{
   if(a==='house' && !built(g,'mill') && g.stock.planks<4)return 'Build a sawmill first'
   if((a==='mill'||a==='oven') && (built(g,a)||g.jobs.some(j=>j.plan===a)))return 'Already in the village'
   if(a==='ice' && 540-day(g)<2*walk(2)+17)return 'Thaw approaching'
-  if(a!=='roof'&&a!=='invite'&&a!=='feast'&&a!=='loaves'&&available(g)===0)return 'Everyone is working'
+  if(a!=='roof'&&!isWelcome(a)&&a!=='feast'&&a!=='shared'&&a!=='loaves'&&available(g)===0)return 'Everyone is working'
   if(a==='house' && g.stock.planks<4)return 'Order planks at the sawmill'
   for(const [k,n] of Object.entries(price(a,g,i))){
     const missing=n-g.stock[k as Resource]
@@ -234,7 +256,7 @@ export function apply(g:Game,o:Order):boolean{
     g.roofBooked=true
     if(available(g)<4)note(g,'Roof supplies set aside · gathering four hands')
     startBookedRoof(g)
-  }else if(a==='loaves'||a==='feast'){
+  }else if(a==='loaves'||a==='feast'||a==='shared'){
     change(g,price(a,g,i),-1)
     g.celebrated=g.time;g.meal=a
     note(g,'The first veillée · both shores at one table')
@@ -272,9 +294,12 @@ export function apply(g:Game,o:Order):boolean{
     change(g,b==='house'?{planks:salvage}:{logs:salvage})
     delete p.building;p.ripe=0;p.rest=false
     if(sites[i].terrain==='trees' && !p.stock)p.next=g.time+140
-  }else if(a==='invite'){
+  }else if(isWelcome(a)){
     change(g,price(a,g,i),-1);g.population=6
-    note(g,'Anne and Jacques join the village. Six at supper.')
+    if(a==='invitePier')g.welcome='pier'
+    if(a==='inviteBread')g.welcome='bread'
+    note(g,g.welcome==='pier'?'The fishers welcome Anne and Jacques at the pier':
+      g.welcome==='bread'?'Warm bread for Anne and Jacques':'Anne and Jacques join the village. Six at supper.')
   }else if(a==='saw')start(g,i,'manual','Sawing',17,{logs:2},{planks:4})
   else if(a==='cut'){
     const logs=Math.min(p.stock,sites[i].far?5:3)
@@ -378,7 +403,8 @@ export function tick(g:Game){
       finish(g,j)
     }
   }
-  if(d===0 || d===140 || d===280)g.catchLeft=d===140?9:8
+  // Two more loads at the next run, never on rebuilding or toggling a pier.
+  if(d===0||d===140||d===280)g.catchLeft=(d===140?9:8)+(deepWater(g)?8:0)
   if(d===420){
     bringReturns(g)
     g.catchLeft=0
@@ -419,7 +445,7 @@ export function tick(g:Game){
 }
 export function supperReady(g:Game){
   const at=hallSite(g)
-  return g.hall===2&&(!issue(g,{at,action:'feast'})||!issue(g,{at,action:'loaves'}))
+  return g.hall===2&&(!issue(g,{at,action:supperOrder(g)})||!issue(g,{at,action:'loaves'}))
 }
 // A stock comparison misses logs the baker will burn and bread on its way.
 // Forecast at most 120 ordinary ticks. No early credit for thaw deliveries.
@@ -427,7 +453,7 @@ export function winterForecast(g:Game){
   if(!frozen(g)||g.hunger||g.cold||g.roofBooked||g.jobs.some(j=>j.what!=='Baking'))return
   const future=structuredClone(g),n=needs(g)
   while(frozen(future)){
-    if(supperReady(future))return
+    if(supperReady(future))return {nights:0,supperIn:future.time-g.time}
     tick(future)
     const difficult=frozen(future)?future.hard:future.lastHard
     if(difficult>g.hard){

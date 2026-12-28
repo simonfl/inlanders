@@ -1,4 +1,12 @@
-# Active experiment — Can I trust the oven and enjoy a prepared winter?
+# Active experiment — Who brings the welcome meal?
+
+Vigie’s no-pier village came through winter with one food, four grain and no logs. On `f49a676` the only welcome costs eight food. Does an earned alternative give that village a reason to plan the first thaw differently? The risk is that every village simply buys the cheapest option and ends up on the same checklist a few seconds sooner.
+
+Compare the ordinary pantry welcome, baking with two grain and one log, and accepting the island fishers’ help once. With both fishing homes invited and a pier, save two food at the welcome or four at the final table. Make the price and future consequence visible before spending and remember the meal at the gathering. Keep beds, the warm winter and annual trades intact. In one session test lean and abundant stores, a pier rebuilt after accepting help, and a mixed village. Reject if one route always wins, anyone is locked out or the choice needs a tutorial. Ask Vigie what they deliberately saved for later.
+
+## Earlier experiment — Can I trust the oven and enjoy a prepared winter?
+
+**Decision after play.** Keep the hold and optional sleep. Vigie recovered from a last-log warning, spent held grain on seed and supper, and considered ice fishing after seeing the forecast of one food. Explain when the hall is ready instead of leaving Sleep mysteriously absent.
 
 On `44821aa` Vigie ran a bakery without a pier. An active oven spent the last grain before supper. Pausing protected the next harvest but left hungry neighbors beside 20 grain. Waiting for the crop took nearly four simulation minutes. A prepared winter also took up to two minutes to resolve. Simon liked earning automation and feeling the danger of dwindling supplies. Can planning ahead earn time back without erasing that risk?
 

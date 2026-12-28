@@ -130,6 +130,12 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
 #supper p{font:clamp(15px,3.5vw,20px) Georgia;margin:0 0 14px;text-shadow:0 1px 4px #0d2118}
 #supper button{min-width:min(138px,43vw);padding:7px 10px;margin:0 3px;background:#143c33;color:#fff5d5}
 #supper #tend{background:#ffe3a6;color:#173831;border-color:#ffe3a6}
+#welcome{padding:10px 0;font-size:13px;text-align:center;border-block:1px solid var(--rim);margin:10px 0}
+#welcome b{font:700 16px Georgia}
+#welcome div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;margin:7px 0}
+#welcome button{font-size:13px;margin:0;padding:6px 3px}
+#welcome button:not(.primary){background:#f2ecd9;color:var(--pine);border-color:var(--rim)}
+#welcome button:not(.primary) small{letter-spacing:normal;color:#3a5844}
 dialog[data-sheet="A veillée for both shores"]{padding:14px 16px}
 dialog[data-sheet="A veillée for both shores"] h1{font-size:24px;margin:5px 0}
 dialog[data-sheet="A veillée for both shores"] p{font-size:14px;margin:8px 0}

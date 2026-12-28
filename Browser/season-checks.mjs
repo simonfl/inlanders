@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast} from './client/src/year/game.ts'
+import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast,invitationReady} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
 const grammar=fresh()
@@ -280,7 +280,7 @@ assert(!order(village,0,'invite'))
 const thaw=structuredClone(village)
 assert.equal(issue(thaw,{at:16,action:'frame'}),'Build the bridge first')
 // Test the same well-supplied thaw with and without an existing crossing.
-for(const bridge of [false,true])for(const at of [15,16])for(const meal of ['feast','loaves']){
+for(const bridge of [false,true])for(const at of [15,16])for(const meal of ['shared','loaves']){
   const g=structuredClone(thaw)
   if(bridge)g.plots[9].building='bridge'
   const trace={base:structuredClone(g),orders:[],version:1}
@@ -359,14 +359,83 @@ assert.equal(village.stock.planks,paid.planks+4)
 assert(!village.jobs.some(j=>j.at===15))
 send(15,'frame')
 send(6,'saw');send(15,'roof')
-assert(!order(village,15,'feast'))
-send(15,'feast')
+assert(!order(village,15,'shared'))
+send(15,'shared')
 assert(village.celebrated>=540&&village.celebrated<1080)
-assert(!order(village,15,'feast'))
+assert(!order(village,15,'shared'))
 assert.deepEqual(replay(history,village.time),village)
 console.log('Veillée at',village.celebrated,'stock',village.stock)
 advance(village,540)
 assert.deepEqual(replay(history,village.time),village)
+// Hold the opening fixed on each bank, vary only the welcome. These are
+// earned starts, including every ice trip and the post-thaw seasonal runs.
+for(const bakery of [true,false]){
+  const openingPlan=[...opening,...baking,...housing].filter(([,a])=>bakery?a!=='dock':a!=='field'&&a!=='oven')
+  const times=[]
+  for(const welcome of ['invite',bakery?'inviteBread':'invitePier']){
+    const g=fresh(),trace={version:1,base:fresh(),orders:[]}
+    function send(at,action){
+      const o={at,action}
+      for(let t=0;t<540&&issue(g,o);t++)tick(g)
+      assert(apply(g,o),action+' at '+g.time)
+      trace.orders.push({...o,time:g.time})
+    }
+    for(const [at,a] of [...openingPlan,[13,'pair'],[14,'pair'],[6,'saw'],[12,'house']]){
+      send(at,a)
+      if(a==='oven')send(5,'hold')
+    }
+    if(bakery){send(2,'fish');send(2,'fish')}
+    assert(!order(g,0,welcome))
+    advance(g,420-g.time)
+    for(let i=0;i<4;i++){send(2,'ice');advance(g,27)}
+    advance(g,540-g.time)
+    assert.equal(g.warmWinter,1)
+    assert.equal(g.stock.food,bakery?4:3)
+    assert(!order(g,0,bakery?'invitePier':'inviteBread'))
+    assert.equal(invitationReady(g),bakery)
+    send(0,welcome)
+    const arrival=g.time
+    if(welcome==='inviteBread')assert.deepEqual([g.stock.grain,g.stock.food,g.stock.logs],[2,4,18])
+    if(welcome==='invitePier')assert.equal(g.stock.food,1)
+    assert(!order(g,0,'invite'))
+    assert.deepEqual(replay(trace,arrival),g)
+    const meal=bakery?'loaves':welcome==='invitePier'?'feast':'shared'
+    for(const [at,a] of [[6,'saw'],[15,'frame'],[6,'saw'],[15,'roof'],[15,meal]])send(at,a)
+    assert.equal(g.meal,meal)
+    assert(g.time<960)
+    assert.deepEqual(replay(trace,g.time),g)
+    times.push(arrival)
+    console.log(bakery?'Bakery':'Pier',welcome,arrival,meal,g.time)
+  }
+  assert(times[1]<times[0])
+}
+// One welcome cannot be claimed again by replacing the pier. A new run
+// adds two ordinary loads to the shoal, never straight into stores.
+const hosts=fresh()
+Object.assign(hosts,{time:540,winters:1,warmWinter:1,hall:2,hallAt:15})
+Object.assign(hosts.stock,{logs:20,food:18})
+for(const i of [4,7,8])hosts.plots[i].building='house'
+hosts.plots[2].building='dock';hosts.plots[2].rest=true
+hosts.shore[0].homes=1
+assert(!order(hosts,0,'invitePier'))
+hosts.shore[0].homes=hosts.shore[1].homes=2
+const saved=structuredClone(hosts)
+assert(order(hosts,0,'invitePier'))
+assert(order(hosts,2,'remove')&&order(hosts,2,'dock'))
+advance(hosts,30)
+assert(!order(hosts,15,'shared'))
+assert.equal(hosts.stock.food,12)
+assert(order(hosts,15,'feast'))
+assert.equal(hosts.stock.food,0)
+assert(order(saved,0,'invite'))
+advance(saved,140)
+assert.equal(saved.catchLeft,17)
+assert.equal(saved.stock.food,1)
+saved.stock.food=8;saved.time=960
+assert.equal(winterForecast(saved).supperIn,0)
+assert(order(saved,15,'shared'))
+assert.equal(saved.stock.food,0)
+assert(!order(saved,15,'shared'))
 // Deterministic exploratory agent uses the player's legal orders only.
 for(let seed=1;seed<=10;seed++){
   let n=seed
