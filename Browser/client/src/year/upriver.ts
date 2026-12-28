@@ -14,9 +14,9 @@ export function nextStep(g:Game,land:number,covered?:boolean){
   if(g.hunger||g.cold)return site('Relief · '+[g.hunger?g.hunger+' food':'',g.cold?g.cold+' logs':''].filter(Boolean).join(' + '),g.hunger?2:1)
   if(invitationReady(g))return site('Invite '+nextPair(g),0)
   if(houses<Math.min(g.population+2,10)){
-    if(mill<0)return site('Build a sawmill for warm homes',workshop)
+    if(mill<0)return site(land<0?'Clear woodland for a sawmill':'Build a sawmill for warm homes',workshop)
     if(g.stock.planks<4)return site('Sawmill · '+g.stock.planks+'/4 planks for a house',mill)
-    if(land<0)return site('Clear woodland for a house',availableLand)
+    if(land<0)return site(frozen(g)?'Clear land after thaw':'Clear woodland for a house',availableLand)
     return site('House the next pair · '+houses+'/'+Math.min(g.population+2,10)+' beds',land)
   }
   if(g.population===4&&!frozen(g))return site('Welcome two · prepare a meal',0)

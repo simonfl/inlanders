@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {fresh,apply,advance,replay,tick,beds,options,issue,needs,sitesFor,available,built} from './client/src/year/game.ts'
+import {fresh,apply,advance,replay,tick,beds,options,issue,needs,sitesFor,available,built,winterForecast} from './client/src/year/game.ts'
 
 export function buildVillage(brace=false){
   const g=fresh(true)
@@ -17,15 +17,15 @@ export function buildVillage(brace=false){
     trace.orders.push({time:g.time,at,action})
     assert(apply(g,{at,action}))
   }
-  order(1,'cut');order(3,'cut');order(2,'fish');order(19,'clear')
-  order(1,'yard');order(2,'dock');order(20,'clear')
-  order(21,'clear');order(22,'clear');order(4,'field');order(5,'mill')
+  order(1,'cut');order(3,'cut');order(2,'fish');order(4,'clear')
+  order(1,'yard');order(2,'dock');order(6,'clear')
+  order(12,'clear');order(20,'clear');order(4,'field');order(5,'mill')
   order(5,'supply');order(3,'yard');order(12,'oven')
   order(6,'house');order(7,'house');order(8,'house')
   order(9,'bridge');order(13,'pair');order(14,'pair')
   order(0,'invite')
-  order(17,'quarry');order(11,'field');if(brace)order(17,'brace');order(19,'house');order(20,'field')
-  order(18,'quay');order(0,'inviteBread');order(21,'house')
+  order(19,'clear');order(17,'quarry');if(brace)order(17,'brace');order(11,'field');order(19,'house');order(20,'field')
+  order(18,'quay');order(0,'inviteBread');order(24,'clear');order(24,'house')
   order(15,'frame');order(0,'invite');order(15,'roof')
   order(15,'shared')
   assert.equal(g.population,10)
@@ -56,7 +56,7 @@ assert.equal(grove.stock.logs,0)
 assert.deepEqual(options(grove,19),['clear'])
 assert(apply(grove,{at:19,action:'clear'}))
 advance(grove,40)
-assert.equal(grove.stock.logs,5)
+assert.equal(grove.stock.logs,3)
 assert(options(grove,19).includes('field'))
 assert(!apply(grove,{at:19,action:'clear'}))
 const mill=fresh(true)
@@ -67,7 +67,7 @@ assert.equal(available(mill),0)
 assert(apply(mill,{at:5,action:'supply'}))
 advance(mill,150)
 assert.equal(mill.stock.planks,12)
-assert(apply(mill,{at:6,action:'house'}))
+assert(apply(mill,{at:7,action:'house'}))
 tick(mill)
 assert(mill.jobs.some(j=>j.gain.planks))
 assert(apply(mill,{at:5,action:'cancel'}))
@@ -83,3 +83,47 @@ tick(mill)
 assert.equal(mill.stock.logs,needs(mill).logs)
 assert(mill.jobs.some(j=>j.gain.planks))
 console.log('PASS both upriver routes, map isolation, clearing, saw policy, refunds and heating reserve')
+
+// The two work sites can spend each other's products during winter.
+// The actual four-night replay is the oracle for the skip, including
+// a partially complete last trip that won't land until spring.
+const both=replay(fast.trace,450)
+assert(both.jobs.some(j=>j.gain.planks)&&both.jobs.some(j=>j.gain.stone))
+let runs=0,skips=0
+for(const n of [420,450,480,510]){
+  const state=replay(fast.trace,n)
+  for(const logs of [0,1,3,4,6,8,15])for(const food of [0,6,12,18,24])for(const grain of [0,2,8]){
+    const ice=structuredClone(state)
+    Object.assign(ice.stock,{logs,food,grain})
+    const forecast=winterForecast(ice)
+    const after=structuredClone(ice)
+    advance(after,540-n)
+    assert.equal(!!forecast?.nights,after.lastHard===0)
+    if(forecast?.nights){
+      assert.deepEqual(after.stock,forecast.stock)
+      skips++
+    }
+    runs++
+  }
+}
+for(const [at,action] of [[2,'ice'],[19,'house']]){
+  const manual=structuredClone(both)
+  assert(apply(manual,{at,action}))
+  assert.equal(winterForecast(manual),undefined)
+}
+const loaded=replay(fast.trace,510)
+assert.equal(loaded.stock.stone,8)
+assert.equal(loaded.jobs.find(j=>j.gain.stone).gain.stone,6)
+advance(loaded,60)
+assert.equal(loaded.stock.stone,14)
+assert(!loaded.jobs.some(j=>j.gain.stone))
+const stand=fresh(true)
+assert.equal(sitesFor(stand).filter(s=>s.terrain==='land'&&!s.far).length,3)
+assert.equal(sitesFor(camp).filter(s=>s.terrain==='land'&&!s.far).length,6)
+assert(!apply(stand,{at:4,action:'field'}))
+for(const at of [20,24,19])assert(apply(stand,{at,action:'clear'}))
+advance(stand,50)
+for(const at of [20,24,19])assert(apply(stand,{at,action:'field'}))
+advance(stand,160)
+assert.equal(stand.stock.grain,32)
+console.log('PASS winter replay comparisons',runs,'safe skips',skips,'and fertile terrace')

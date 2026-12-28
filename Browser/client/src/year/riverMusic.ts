@@ -105,7 +105,7 @@ export class RiverMusic {
       this.theme=(this.theme+1)%3
     }
   }
-  update(active:boolean,party:boolean){
+  update(active:boolean,party:boolean,bell=false){
     const t=this.ctx.currentTime
     if(party&&!this.celebrating){
       // Fade any sounding strings before the flute reprise of La veillée.
@@ -114,7 +114,7 @@ export class RiverMusic {
       setTimeout(()=>old.disconnect(),1400)
       this.track=this.ctx.createGain()
       this.track.connect(this.output)
-      this.theme=2;this.bar=16;this.next=t+.42
+      this.theme=2;this.bar=16;this.next=t+(bell?2.1:.42)
     }
     if(this.playing!==active||this.celebrating!==party){
       this.playing=active;this.celebrating=party

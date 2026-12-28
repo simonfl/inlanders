@@ -3,7 +3,7 @@ export type Resource = 'food'|'logs'|'grain'|'planks'|'stone'
 export type Goods = Partial<Record<Resource, number>>
 export type Point = {x:number,z:number}
 type Terrain = 'camp'|'trees'|'fish'|'land'|'water'|'shore'|'hall'|'brush'|'rock'|'quay'
-export type Site = Point & {name:string, terrain:Terrain, far?:boolean}
+export type Site = Point & {name:string, terrain:Terrain, far?:boolean, fertile?:boolean}
 export const sites:Site[]=[
   {name:'Hearth',x:-2,z:0,terrain:'camp'},
   {name:'Birch grove',x:-7,z:-4.5,terrain:'trees'},
@@ -31,19 +31,22 @@ export const upriverSites:Site[]=[
   {name:'Slate bluff',x:8.6,z:8,terrain:'rock',far:true},
   {name:'Upper landing',x:2.55,z:10.6,terrain:'quay'},
   {name:'Maple rise',x:-6.9,z:8.6,terrain:'brush'},
-  {name:'Alder run',x:-3,z:8.5,terrain:'brush'},
+  {name:'Alder run',x:-3,z:8.5,terrain:'brush',fertile:true},
   {name:'Birch hollow',x:-10.4,z:5.2,terrain:'brush'},
   {name:'Fox trail',x:-10.4,z:9.4,terrain:'brush'},
   {name:'Sugar bush',x:-7.3,z:13.1,terrain:'brush'},
-  {name:'Upper terrace',x:-3.4,z:13.2,terrain:'brush'},
+  {name:'Upper terrace',x:-3.4,z:13.2,terrain:'brush',fertile:true},
   {name:'Long point',x:.45,z:14,terrain:'brush'},
   {name:'Island orchard',x:8.6,z:12.6,terrain:'brush',far:true},
 ]
+for(const i of [4,6,12])upriverSites[i]={...sites[i],terrain:'brush'}
+export const clearing={logs:3,work:22}
+export const grainYield=(s:Site)=>s.far||s.fertile?12:8
 upriverSites[15]={name:'Bell tower',x:.65,z:-5.85,terrain:'hall'}
 export const sitesFor=(g:Game)=>g.upriver?upriverSites:sites
 export const isWoodlot=(g:Game,i:number)=>sitesFor(g)[i].terrain==='brush'&&!g.plots[i].cleared
 export const plans={
-  quarry:{name:'Slate quarry',cost:8,terrain:'rock',info:'Cut 2 stone per trip, up to 12 in store.'},
+  quarry:{name:'Slate quarry',cost:8,terrain:'rock',info:'Cut 2 stone per trip. Rest at 12 or more.'},
   quay:{name:'Stone quay',cost:8,terrain:'quay',info:'Welcome more families and land 4 extra fish per run.'},
   yard:{name:'Wood yard',cost:5,terrain:'trees',info:'Renew and cut 4 logs at a time. Stops at 18 in store.'},
   dock:{name:'Fishing pier',cost:5,terrain:'fish',info:'Land 4 food per trip until freeze-up. Room for supper once the hall opens.'},
@@ -315,7 +318,7 @@ export function apply(g:Game,o:Order):boolean{
   }else if(a==='supply'||a==='stopSaw'){
     p.supply=a==='supply'
     note(g,p.supply?'Sawmill · stocking 12 planks, keeping fuel':'Sawmill · manual orders only')
-  }else if(a==='clear')start(g,i,'manual','Clearing',24,{},{logs:5})
+  }else if(a==='clear')start(g,i,'manual','Clearing',clearing.work,{},{logs:clearing.logs})
   else if(a==='frame'){
     g.hallAt=i
     raiseHall(g,i,a)
@@ -472,7 +475,7 @@ function automate(g:Game){
       case 'quarry':
         if(g.stock.stone!<12){
           // Use four planks for shoring only if a house batch remains.
-          const braced=p.brace&&g.stock.planks>=8&&g.stock.stone!<=6
+          const braced=p.brace&&g.stock.planks>=8
           auto('Cutting stone',24,{stone:braced?6:2},braced?{planks:4}:{})
         }
         break
@@ -483,7 +486,7 @@ function automate(g:Game){
           launching=true
         }
         break
-      case 'field':if(!frozen(g)&&p.ripe && g.time>=p.ripe)auto('Harvesting',9,{grain:sites[i].far?12:8});break
+      case 'field':if(!frozen(g)&&p.ripe && g.time>=p.ripe)auto('Harvesting',9,{grain:grainYield(sites[i])});break
       case 'oven':{
         // Extra loaves must not consume winter fuel or duplicate a catch on its way.
         const extra=g.stock.food>=(g.upriver?Math.max(24,g.population*4):24)
@@ -587,7 +590,10 @@ export function supperPreview(g:Game,action:Meal){
 // A stock comparison misses logs the baker will burn and bread on its way.
 // Forecast at most 120 ordinary ticks. No early credit for thaw deliveries.
 export function winterForecast(g:Game){
-  if(!frozen(g)||g.hunger||g.cold||g.roofBooked||g.jobs.some(j=>j.what!=='Baking'))return
+  // A winter shift can finish under automation. Keep explicit orders and
+  // crews visible, and stop at a supper opportunity even with safe stores.
+  if(!frozen(g)||g.hunger||g.cold||g.roofBooked)return
+  if(g.jobs.some(j=>g.upriver?j.kind!=='auto':j.what!=='Baking'))return
   const future=structuredClone(g),n=needs(g)
   while(frozen(future)){
     if(supperReady(future))return {nights:0,supperIn:future.time-g.time}

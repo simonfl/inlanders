@@ -1,6 +1,6 @@
 import './style.css'
 import {nextStep,landToClear,title as riverTitle} from './upriver.ts'
-import {sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
+import {clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {reviewMirror} from './mirror.ts'
 import {openCheckpoint,preference} from './checkpoint.ts'
@@ -34,7 +34,7 @@ const el=(id:string)=>document.getElementById(id)!
 const modal=document.querySelector('dialog')!
 const upriver=new URLSearchParams(location.search).get('level')==='2'
 const view=new Bend(document.querySelector('canvas')!,upriver)
-const storage=upriver?'inlanders-cap-1':'inlanders-year-11'
+const storage=upriver?'inlanders-cap-2':'inlanders-year-11'
 root.classList.toggle('upriver',upriver)
 if(upriver)document.title=riverTitle+' · Les Habitants'
 type ViewEvent={time:number,view:string,zoom:number,x:number,z:number}
@@ -484,14 +484,14 @@ function report(){
   const incoming=resources(returns(game))
   const forecast=winterForecast(game)
   const stock=forecast?.stock
-  const sleep=stock?[button('Sleep until thaw',quantity(forecast.nights,'safe nights')+' · Skip remaining ice trips',restUntilThaw)]:
+  const sleep=stock?[button('Sleep until thaw',quantity(forecast.nights,'safe nights')+(upriver?' · Workshops stay active':' · Skip remaining ice trips'),restUntilThaw)]:
     forecast?.fuelRisk?[button('Check the oven','Pause it to save heating logs',()=>{modal.close();select(ovenSite())})]:[]
   const meals=beforeFreeze(game)
   sheet('Winter plan','<p><b>Food '+game.stock.food+' / '+n.food+' · Logs '+game.stock.logs+' / '+n.logs+'</b><br>'+
     quantity(n.tonight,'nights')+' · '+game.population+' food and '+quantity(n.fuel,'logs')+' each'+
     (owed(game)?'<br>Includes '+owed(game)+' owed now':'')+'</p>'+
     (frozen(game)?'':'<p>'+(meals?'Allow another '+meals+' food before winter. ':'')+'The pier and wood yard stop at freeze.</p>')+
-    (stock?'<p><b>At thaw · '+stock.food+' food · '+quantity(stock.logs,'logs')+'</b></p>':forecast?.fuelRisk?'<p>The oven will use logs needed for heat.</p>':'')+
+    (stock?'<p><b>At thaw · '+stock.food+' food · '+quantity(stock.logs,'logs')+(upriver?' · '+stock.planks+' planks · '+stock.stone+' stone':'')+'</b></p>':forecast?.fuelRisk?'<p>The oven will use logs needed for heat.</p>':'')+
     (frozen(game)&&table?(table.covered?upriver?'<p>Ring the bell before thaw.</p>':'<p>Your hall is ready. Host supper before thaw.</p>':
       '<p>Serving supper now risks a shortage.</p>'):
       forecast?.supperIn?'<p>Supper will be ready in '+forecast.supperIn+'s, before thaw.</p>':'')+
@@ -558,10 +558,12 @@ function caption(i:number){
   const p=game.plots[i],s=sites[i],j=busy(game,i)
   if(upriver){
     if(i===0)return game.population===10?'Ten neighbors · '+beds(game)+' beds':'Invite '+nextPair(game)+' · '+beds(game)+' beds'
+    if(p.building==='quarry'&&!j&&!p.rest&&game.stock.stone!>=12)return 'Store full · '+game.stock.stone+' stone'
     if(p.building==='quarry'&&p.brace&&!p.rest)return j?j.gain.stone+' stone in '+(2*j.walk+j.work-j.age)+'s · shoring on':'Shoring · 6 stone at 8+ planks, else 2'
     if(p.building==='mill'&&p.supply)return 'Auto · '+game.stock.planks+'/12 planks · keep '+sawReserve(game)+' logs'+(j?' · '+(2*j.walk+j.work-j.age)+'s':'')
     if(!j&&isHall(i))return game.celebrated?'Bell rung':game.roofBooked?crewStatus(game):!game.hall?'Stone base · 8 neighbors after thaw':game.hall===1?'Hang bell · 10 neighbors':homes(game)<4?'Help both island pairs':'Ring the bell · '+mealPlan()
-    if(!j&&accessible(game,i)&&isWoodlot(game,i))return 'Clear for 5 logs and building land'
+    if(!j&&accessible(game,i)&&isWoodlot(game,i))return frozen(game)?'Clear after thaw':
+      (grainYield(s)===12?'Rich soil · 12 grain':'New building plot')+' · '+(clearing.work+2*walk(i))+'s'
     if(!j&&!p.building&&i===quarrySite&&accessible(game,i))return 'Cut stone for the quay and bell tower'
     if(!j&&!p.building&&i===quaySite)return 'Bring families upriver after thaw'
     if(!j&&p.building==='dock'&&!frozen(game))return game.catchLeft+' fish left · stock up to '+foodTarget(game)+' food'
@@ -601,7 +603,7 @@ function caption(i:number){
   if(s.terrain==='trees')return p.stock+' logs standing · '+walk(i)+'s walk'
   if(s.terrain==='fish')return frozen(game)?'Frozen until spring':game.catchLeft+' fish left this season'
   if(s.terrain==='water')return 'Bypass canoe · unlock island yard and field'
-  return s.far?'Rich soil · 12 grain':walk(i)+'s from the hearth'
+  return grainYield(s)===12?'Rich soil · 12 grain':walk(i)+'s from the hearth'
 }
 function select(i:number,watch?:Game['jobs'][number]){
   if(i>=0&&enabled){unlock();sounds?.cue('select')}
@@ -657,13 +659,13 @@ function action(i:number,a:Action){
     return b
   }
   if(a==='brace'||a==='conserve'){
-    const b=button(a==='brace'?'Shore up':'Save planks',a==='brace'?'4 planks → +4 stone':'2 stone per trip',()=>execute(o))
+    const b=button(a==='brace'?'Shore up':'Save planks',a==='brace'?'At 8+ planks · spend 4 for +4 stone':'2 stone per trip',()=>execute(o))
     b.dataset.action=a
     return b
   }
   if(a==='supply'||a==='stopSaw'||a==='clear'){
     const b=button(a==='clear'?'Clear land':a==='supply'?'Auto-saw':'Stop auto',
-      why||(a==='clear'?'+5 logs':a==='supply'?'Keep 12 planks':'Finish batch'),()=>execute(o),!!why)
+      why||(a==='clear'?'+'+clearing.logs+' logs':a==='supply'?'Keep 12 planks':'Finish batch'),()=>execute(o),!!why)
     b.dataset.action=a
     return b
   }
@@ -671,7 +673,7 @@ function action(i:number,a:Action){
     a==='pair'?'Both homes':a==='share'?'One home':a==='ice'?'Ice fish':a==='cut'?'Cut once':a==='fish'?'Fish once':a==='pause'?(p.rest?'Resume':'Pause'):
     a==='cancel'?'Cancel order':a==='saw'?'Saw 4 planks':confirmRemove?'Confirm removal':'Dismantle'
   const detail=a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'?' · 2 hands':a==='roof'?' · 4 hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
-    a==='cut'?Math.min(p.stock,sites[i].far?5:3)+' logs'+(i===cedar?' · '+tripTime(game,a)+'s':''):
+    a==='cut'?Math.min(p.stock,sites[i].far?5:3)+' logs'+(i===cedar?' · '+tripTime(game,a)+'s':upriver?' · '+(10+2*walk(i))+'s':''):
     a==='fish'?Math.min(game.catchLeft,3)+' food':
     a==='ice'?'2 food · 27s':a==='pause'?(p.rest?p.hold?'Hold 4 grain':'Restart work':busy(game,i)?'After this trip':'Stop work'):a==='remove'?'Recover half':resources(price(a,game,i)))
   const aid=a==='share'||a==='pair'
@@ -703,7 +705,7 @@ function guide(){
   if(g.hunger||g.cold)return 'Needed now · '+owed(g)+' · gathering relief'
   if(upriver&&!g.celebrated){
     if(frozen(g))return quantity(n.tonight,'nights')+' left · '+g.helped+'/4 supplied this year'
-    if(g.time<140&&!g.plots.some(p=>p.building))return 'Clear woodland for logs · fish the bend'
+    if(g.time<140&&!g.plots.some(p=>p.building))return 'Cut for quick logs · clear for space · fish for food'
     if(built(g,'mill')&&!g.plots.some(p=>p.supply)&&g.stock.planks<4)return 'Tap the sawmill to keep 12 planks in stock'
     if(g.population>=6&&!built(g,'field'))return 'Plant wheat to feed a larger village'
     if(built(g,'field')&&!built(g,'oven'))return 'Build a clay oven to bake your grain'
@@ -749,14 +751,15 @@ function guide(){
 let key=''
 function orders(safe:number){
   const i=selected,p=game.plots[i]
-  const bonus=building==='field'&&sites[i].far?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
+  const bonus=building==='field'&&grainYield(sites[i])===12?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
   const waiting=game.roofBooked&&!game.hunger&&!game.cold&&el('hands').offsetWidth
   // Watching automatic relief must never offer a different worker's
   // Cancel button, even when the relief trip ends while this view is open.
   const relief=watchedJob?.kind==='rescue'&&watchedJob.at===i?watchedJob:undefined
   el('title').textContent=relief?names[relief.id]+' · '+(game.jobs.includes(relief)?
     'Relief · '+relief.what+' · '+(2*relief.walk+relief.work-relief.age)+'s':'Relief delivered'):
-    i<0?waiting?'Supplies held · new orders can delay the roof':guide():building?plans[building].name+' · '+plans[building].info+bonus:
+    i<0?waiting?'Supplies held · new orders can delay the roof':guide():building==='house'&&upriver?'House · '+beds(game)+'/10 beds · sleeps two, saves up to 2 logs/night':
+    building?plans[building].name+' · '+plans[building].info+bonus:
     (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
   const oven=ovenSite()
   const policy=isHall(i)&&game.hall===2&&!game.celebrated&&oven>=0?
@@ -836,7 +839,7 @@ function render(){
     const s=sites[i],b=g.plots[i].building,j=busy(g,i)
     const choosing=selected>=0 && sites[selected].terrain==='land'
     const quiet=(isHall(i)&&g.hall===2)||(!!b || i===0 || (s.terrain==='land' && !choosing)) && !j && selected!==i
-    pin.className=(quiet?'quiet ':'')+(selected===i?'active ':'')+(j?'working ':'')+(!accessible(g,i)&&i!==cedar?'locked':'')
+    pin.className=(s.fertile&&!b&&!j?'fertile ':'')+(quiet?'quiet ':'')+(selected===i?'active ':'')+(j?'working ':'')+(!accessible(g,i)&&i!==cedar?'locked':'')
     const symbol=j?'•':b?({quay:'⚓',quarry:'◆',field:'W',house:'⌂',yard:'♠',dock:'≈',bridge:'=',oven:'♨',mill:'▤'})[b]:
       ({brush:g.plots[i].cleared?'+':'♣',rock:'◆',quay:'⚓',trees:'♠',land:'+',fish:'≈',water:'=',camp:'⌂',hall:'★',shore:g.shore[i-fishers]?.served===2?'✓':i===fishers?'⚓':'✦'})[s.terrain]
     if(pin.textContent!==symbol)pin.textContent=symbol
@@ -928,7 +931,7 @@ if(!restored){
   const last=upriver?undefined:previousGatherings(game)[0]
   const memory=last?'<p class="last-table">Last gathering · '+describe(last)+'</p>':''
   sheet(upriver?riverTitle:'Two shores, before the ice',upriver?
-    '<p>Clear woodland for logs and land. Grow from four to ten, quarry stone across the river and ring the village bell.</p>':memory+
+    '<p>Cut groves for quick logs. Clear woods for land. Gold trees mark rich soil. Grow from four to ten, quarry stone across the river and ring the village bell.</p>':memory+
     '<p>Cut wood and fish to keep four neighbors warm and fed. After winter, welcome two more and host a veillée for both shores.</p>'+
     '<p class="fine">'+(savedOk?'Orders, view and marks save here and sync to your laptop.':'Local storage unavailable. Keep this tab open to play.')+'</p>',
     [button('Make camp','',()=>{unlock();modal.close();paused=false;save();render()}),otherLevel()])
@@ -950,7 +953,8 @@ view.engine.runRenderLoop(()=>{
           const working=game.jobs.filter(j=>j.age>=j.walk && j.age<j.walk+j.work)
           const j=working.find(j=>j.at===selected)||working[0]
           if(j){
-            sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'?'wood':
+            sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'||j.what==='Clearing'?'wood':
+              j.what==='Cutting stone'?'chisel':
               j.at===2?'paddle':'soil')
             lastCue=now
           }
@@ -959,7 +963,7 @@ view.engine.runRenderLoop(()=>{
     }
   }
   const audible=scoreOn&&enabled&&!document.hidden
-  music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering)
+  music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering,upriver)
   if(!modal.open)stopDelivery()
   view.render(game,part,clock)
   if(view.delivery)followCarrier()

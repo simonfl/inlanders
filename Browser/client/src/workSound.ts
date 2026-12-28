@@ -1,6 +1,6 @@
 import type { State, View } from './types';
 
-export type WorkSound = 'bell' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'select' | 'finish' | 'saw' | 'place';
+export type WorkSound = 'bell' | 'chisel' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'select' | 'finish' | 'saw' | 'place';
 // Shared PCM generator: the browser and the developer audition use the same samples.
 export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Array {
   const seconds = kind === 'bell' ? 4.5 : kind === 'water' ? 4 : kind==='finish'?.48: kind === 'wood' ? .24 : .17;
@@ -14,6 +14,10 @@ export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Ar
       // Soft filtered movement without sharp clicks; equal endpoints for looping.
       const edge = Math.min(1, t / .15, (seconds - t) / .15);
       samples[i] = (low * .1 + smooth * .5) * edge;
+    } else if(kind==='chisel'){
+      const a=2*Math.PI*1340*t
+      samples[i]=Math.min(1,t/.001)*(.19*noise*Math.exp(-t*190)+
+        (.095*Math.sin(a)+.04*Math.sin(a*2.49))*Math.exp(-t*42))
     } else if(kind==='bell'){
       // Two clapper strikes on the same bronze bell, with inharmonic decay.
       for(const u of [t,t-1.28])if(u>=0){

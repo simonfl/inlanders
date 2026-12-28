@@ -64,10 +64,11 @@ export async function check({url,call,value,folder,sleep}){
     await click('#goal')
     await capture('upriver-goal')
     await value("document.querySelector('dialog').close()")
-    const result=await value(`(()=>{
+    const playOrders=orders=>value(`(()=>{
       const api=inlandersYear
       const close=()=>document.querySelector('dialog').close()
-      for(const {time,action,at} of ${JSON.stringify(trace.orders)}){
+      close()
+      for(const {time,action,at} of ${JSON.stringify(orders)}){
         while(api.observe().time<time){
           api.advance(Math.min(time-api.observe().time,540))
           close()
@@ -76,7 +77,26 @@ export async function check({url,call,value,folder,sleep}){
       }
       return api.observe()
     })()`)
+    await playOrders(trace.orders.filter(o=>o.time<420))
+    await value("inlandersYear.advance(420-inlandersYear.observe().time);document.querySelector('dialog').close();inlandersYear.advance(30)")
+    const ice=await value('inlandersYear.observe()')
+    assert(ice.jobs.some(j=>j.gain.stone)&&ice.jobs.some(j=>j.gain.planks))
+    await click('#ledger')
+    assert.match(await value("document.querySelector('#sheet button').textContent"),/Sleep until thaw/)
+    await capture('upriver-sleep')
+    await click('#sheet button')
+    assert.equal(await value('inlandersYear.observe().time'),540)
+    await value(`(()=>{
+      const play=AudioBufferSourceNode.prototype.start
+      window.peals=0
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(this.buffer?.duration===4.5)window.peals++
+        return play.apply(this,args)
+      }
+    })()`)
+    const result=await playOrders(trace.orders.filter(o=>o.time>=540))
     assert.deepEqual(result,g)
+    assert.equal(await value('window.peals'),1)
     await capture('upriver-bell')
     await value('window.leaving=true')
     await call('Page.reload')
