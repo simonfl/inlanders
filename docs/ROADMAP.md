@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 — [Watching a working village](NEXT_CHUNKS.md).** Keep recovery. Vigie felt the cost of three hard nights and recognized the chance to host as soon as the village was ready. The repeated obstacle was the phone view. Make the roster show the journey from hearth to work while preserving the goal and winter needs. Check whether players can recognize who brought relief and what the village can do next before adding new winter orders.
+
 **December 28 — [A hard thaw](NEXT_CHUNKS.md).** The [integrated review](TWO_SHORES_REVIEW_268.md) found that a recovered village still owed a perfect winter, sometimes two years of waiting. Test recovery through present needs. Let warmth distinguish two endings. Compare neglect against preparation before adding anything to the seasonal economy.
 
 **December 28 — [Welcome at the hearth](NEXT_CHUNKS.md).** Keep the oven hold and prepared winter shortcut. The bakery village could protect grain yet had to wait for the same eight food as a fishing village. Compare a warm loaf with one offer of help from the fishers, usable at the welcome or the larger supper. Keep the ordinary pantry route. Reconsider if the opening still has little effect on what the player chooses to do next.
