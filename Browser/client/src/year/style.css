@@ -120,7 +120,7 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   #season{display:contents}
   #season>div:first-child{position:relative;border-left:1px solid #dcd5b9}
   #ledger{width:100%;padding:2px 0 19px;font-size:12px}
-  #aim{position:absolute;bottom:5px;width:100%;pointer-events:none;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+  #aim{position:absolute;bottom:5px;white-space:nowrap;width:100%;pointer-events:none;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
   #stores{padding:2px 11px;font-size:10px;background:none;text-align:center}
   #stores b{display:block;font-size:15px;letter-spacing:0;color:#22563d}
   #stores b.low{color:#93431f}
@@ -132,7 +132,7 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   #forecast.warning{display:block;text-align:center;grid-column:1/-1;padding:4px 0;background:#ffe1aa}
   #track{grid-column:1/-1;margin:0;border-radius:0;height:4px}
   #priorities{display:grid;grid-template-columns:minmax(0,1fr) 131px;border-bottom:1px solid #294b3420}
-  #goal{padding:3px 12px}
+  #goal{padding:3px 12px;text-wrap:balance}
   #hands{padding:3px 8px;gap:2px;font-weight:600}
   #hands small{margin:1px 0 0;font-weight:500}
   #orders{padding:7px 10px}
@@ -148,6 +148,14 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   #priorities{grid-template-columns:minmax(0,1fr) 117px}
   #goal{padding-inline:7px}
   #hands{font-size:11px}
+}
+@media(max-width:350px){
+  #orders{padding-inline:6px}
+  #actions{grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:4px}
+  #actions button{font-size:12px;padding-inline:2px}
+  #stores .held{display:block}
+  footer{padding-inline:5px;gap:4px}
+  footer button{padding-inline:4px}
 }
 @media(max-height:540px) and (orientation:landscape){
   #app{overflow:auto}main{min-height:260px}

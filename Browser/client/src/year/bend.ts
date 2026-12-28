@@ -152,7 +152,8 @@ export class Bend {
     const aspect=this.canvas.clientWidth/this.canvas.clientHeight
     const reach=Math.max(5,Math.abs(site.x-home.x)/2+2.6,(Math.abs(site.z-home.z)*.37+3.3)*aspect)
     this.overview={target:this.camera.target.clone(),zoom:this.zoom}
-    this.camera.target.set((site.x+home.x)/2,0,(site.z+home.z)/2+.38)
+    // Allow for rods extending past the fishing bend on the right.
+    this.camera.target.set((site.x+home.x)/2+(at===2?.82:0),0,(site.z+home.z)/2+.38)
     this.zoom=Math.max(1,12.65/reach)
     this.resize()
   }

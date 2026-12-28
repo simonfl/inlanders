@@ -414,7 +414,13 @@ export async function check({url,call,value,folder,sleep}){
     assert(await value('inlandersYear.trace().events.at(-1).zoom>1.7'))
     assert.deepEqual(await value('inlandersYear.observe()'),g)
     await click('#actions button:last-child')
+    await wait('document.querySelector("[data-site=\\"2\\"]").getBoundingClientRect().x==='+start.x)
     assert.deepEqual(await position(),start)
+    await click('#hands')
+    const relief=g.jobs.find(j=>j.kind==='rescue')
+    await click('#sheet [data-worker="'+relief.id+'"]')
+    assert.match(await value('document.querySelector("#title").innerText'),/Relief · Finding food/)
+    await click('#actions button:last-child')
     await click('[data-site="2"]')
     assert.match(await value('document.querySelector("#title").innerText'),/2 fishers/)
     for(let i=0;i<5;i++)await click('#zoom button')
@@ -681,7 +687,7 @@ export async function check({url,call,value,folder,sleep}){
   assert(await value('document.querySelector("dialog").scrollHeight<=document.querySelector("dialog").clientHeight+1'))
   await click('#sheet button')
   const size=await value('({width:innerWidth,height:innerHeight})')
-  for(const [width,height] of [[1280,800],[402,681],...(size.width===402&&size.height===681?[]:[[size.width,size.height]])]){
+  for(const [width,height] of [[1280,800],[320,612],[402,681],...(size.width===402&&size.height===681?[]:[[size.width,size.height]])]){
     await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true})
     await sleep(800)
     await wait('document.querySelector("canvas").width===document.querySelector("canvas").clientWidth')
@@ -703,6 +709,7 @@ export async function check({url,call,value,folder,sleep}){
       assert.match(await value('document.querySelector("#stores").innerText'),/5\/16/)
     }
     if(width===1280)assert.equal(layout.width,980)
+    if(width===320)assert(await value('document.querySelector("#actions").offsetHeight<80'))
     const misses=await value(`[...document.querySelectorAll('#pins button')].filter(b=>{
       if(b.hidden)return false
       const r=b.getBoundingClientRect()
@@ -769,6 +776,10 @@ export async function check({url,call,value,folder,sleep}){
     assert.equal(await value('inlandersYear.observe().time'),then)
     await value('document.querySelector("dialog").close()')
     await capture(name)
+    if(name==='winter'){
+      assert(await value('document.querySelector("#aim").offsetHeight<21'))
+      assert.match(await value('document.querySelector("#aim").innerText'),/Night in 0:30/)
+    }
   }
   assert.equal(await value('inlandersYear.observe().winters'),1)
   const final=await value('inlandersYear.trace()')

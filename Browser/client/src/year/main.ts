@@ -113,6 +113,7 @@ function save(sync=false,leaving=false){
   }
 }
 let paused=true,speed=1,selected=-1,building:Plan|null=null,confirmRemove=false,offline=false
+let watchedJob:Game['jobs'][number]|undefined
 let clock=0,part=0,last=performance.now(),message='',hideAt=0
 let audio:AudioContext|undefined,sounds:VillageSound|undefined,music:RiverMusic|undefined
 let scoreOn=preference('year-music')
@@ -180,7 +181,7 @@ function workerButtons(){
     const detail=j?(j.kind==='rescue'?'Relief · ':'')+j.what+' · '+(j.work+2*j.walk-j.age)+'s':game.roofBooked?'Waiting · Hall roof':'Free · Hearth'
     const b=button(name,detail,()=>{
       if(modal.open)modal.close()
-      select(at)
+      select(at,j)
       if(j&&el('hands').offsetWidth&&view.canvas.clientHeight>=view.canvas.clientWidth*.65){
         view.watch(at)
         record('watch '+name)
@@ -221,7 +222,7 @@ function directory(){
 function goalText(){
   const g=game
   if(g.celebrated)return 'Veillée held · Revisit the gathering'
-  if(g.winters&&owed(g))return 'Help neighbors recover · '+owed(g)+' needed'
+  if(g.winters&&owed(g))return 'Relief · '+owed(g)+' needed'
   if(invitationReady(g))return 'Invite Anne & Jacques · '+(welcomes(g).length>1?'choose a meal':'8 food')
   if(!g.winters){
     if(!frozen(g))return 'Veillée goal · Stock up for four nights'
@@ -384,7 +385,7 @@ function restUntilThaw(){
   if(stale||!quietNights(game))return
   modal.close()
   hideAt=0
-  view.leaveWatch()
+  view.leaveWatch();watchedJob=undefined
   selected=view.selected=-1;building=null
   record('sleep until thaw')
   progress(yearLength-day(game),false)
@@ -466,6 +467,9 @@ function pierTrip(){
 function caption(i:number){
   const p=game.plots[i],s=sites[i],j=busy(game,i)
   const held=p.hold?' · '+Math.min(4,game.stock.grain)+'/4 grain held':''
+  if(watchedJob?.kind==='rescue'&&watchedJob.at===i&&game.jobs.includes(watchedJob)){
+    return 'Relief · '+watchedJob.what+' · '+(2*watchedJob.walk+watchedJob.work-watchedJob.age)+'s'
+  }
   if(j&&isPierTrip(j))return pierTrip()+(p.rest?' · Pausing':deepWater(game)?' · Deep water':'')
   if(j)return (s.terrain==='shore'?guestStatus(i)+' · ':'')+j.what+' · '+(j.work+j.walk*2-j.age)+'s'+held
   if(isHall(i)){
@@ -500,9 +504,9 @@ function caption(i:number){
   if(s.terrain==='water')return 'Bypass canoe · unlock island yard and field'
   return s.far?'Rich soil · 12 grain':walk(i)+'s from the hearth'
 }
-function select(i:number){
+function select(i:number,watch?:Game['jobs'][number]){
   if(i>=0&&enabled){unlock();sounds?.cue('select')}
-  leaveParty();view.leaveWatch();selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
+  leaveParty();view.leaveWatch();watchedJob=watch;selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
   render()
 }
 function execute(o:Order){
@@ -511,7 +515,7 @@ function execute(o:Order){
   stopDelivery()
   leaveParty()
   if(!apply(game,o)){say(issue(game,o)||'Unavailable');render();return false}
-  view.leaveWatch()
+  view.leaveWatch();watchedJob=undefined
   run.trace.orders.push({...o,time:game.time})
   if(enabled){unlock();sounds?.cue('place')}
   const aid=o.action==='share'||o.action==='pair'
@@ -647,7 +651,7 @@ function render(){
   const g=game,n=needs(g),k=season(g)
   root.setAttribute('data-time',String(g.time))
   root.setAttribute('data-season',seasons[k])
-  el('goal').textContent=goalText()+'  ›'
+  el('goal').textContent=goalText()+'\u00a0›'
   el('goal').classList.toggle('ready',!g.celebrated&&(invitationReady(g)||supperReady(g)))
   el('date').textContent='Year '+year(g)+'   ·   '+seasons[k]
   const hold=g.plots[ovenSite()]?.hold
@@ -657,19 +661,21 @@ function render(){
     const held=hold&&k==='grain'?'<span class="held"> · hold 4</span>':''
     return '<span>'+k+' <b class="'+(v<target?'low':'')+'">'+v+reserve+'</b>'+held+'</span>'
   }).join('')+'<span id="beds">Beds <b>'+beds(g)+'</b></span>'
-  el('aim').textContent=frozen(g)?'Next night in '+fmt(n.until):'Freeze in '+fmt(n.until)
+  el('aim').textContent=frozen(g)?'Night in '+fmt(n.until):'Freeze in '+fmt(n.until)
   const outlook=winterForecast(g)
   el('forecast').classList.toggle('warning',!!outlook?.fuelRisk)
   el('forecast').innerHTML=outlook?.fuelRisk?'<b>Oven will use heating logs · check winter plan</b>':'Reserve &nbsp; · &nbsp; <b class="'+(g.stock.food>=n.food?'ready':'')+'">Food '+g.stock.food+'/'+(n.food-g.hunger)+'</b> &nbsp; · &nbsp; <b class="'+(g.stock.logs>=n.logs?'ready':'')+'">Logs '+g.stock.logs+'/'+(n.logs-g.cold)+'</b> &nbsp; · &nbsp; '+beds(g)+' beds'
   el('track').firstElementChild!.setAttribute('style','width:'+(day(g)/540*100)+'%')
   el('play').textContent=paused?'▶ Play':'Ⅱ Pause'
   el('speed').textContent=speed+'×'
-  const group=g.jobs.filter(j=>j.at===selected)
-  const job=group[0]||g.jobs.find(j=>j.kind==='rescue')||g.jobs.find(j=>j.route)||g.jobs[0]
+  // Relief workers can be on the same bank as a pair of fishers.
+  const watching=watchedJob&&g.jobs.includes(watchedJob)?watchedJob:undefined
+  const job=watching||(selected>=0?busy(g,selected):g.jobs.find(j=>j.kind==='rescue')||g.jobs.find(j=>j.route)||g.jobs[0])
+  const pair=job&&isPierTrip(job)&&selected===2?g.jobs.filter(isPierTrip):[]
   const free=available(g),hands=el('hands')
   const summary=g.roofBooked?'Roof crew · '+free+'/4':g.population+' hands · '+free+' free'
   const next=job?names[job.id]+' · '+(2*job.walk+job.work-job.age)+'s':''
-  const detail=g.roofBooked?'Gathering':group.length===2&&group.every(isPierTrip)?group.map(j=>names[j.id]).join(' & '):next
+  const detail=g.roofBooked?'Gathering':pair.length===2?pair.map(j=>names[j.id]).join(' & '):next
   hands.firstElementChild!.innerHTML=summary+(detail?'<small>'+detail+'</small>':'')
   hands.setAttribute('aria-label',g.roofBooked?crewStatus(g):summary+(job?' · '+job.what+' · '+next:''))
   const workers=workerButtons()
