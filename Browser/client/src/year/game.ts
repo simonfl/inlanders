@@ -2,7 +2,7 @@
 export type Resource = 'food'|'logs'|'grain'|'planks'
 export type Goods = Partial<Record<Resource, number>>
 export type Point = {x:number,z:number}
-type Terrain = 'camp'|'trees'|'fish'|'land'|'water'|'shore'
+type Terrain = 'camp'|'trees'|'fish'|'land'|'water'|'shore'|'hall'
 export type Site = Point & {name:string, terrain:Terrain, far?:boolean}
 export const sites:Site[]=[
   {name:'Hearth',x:-2,z:0,terrain:'camp'},
@@ -20,6 +20,7 @@ export const sites:Site[]=[
   {name:'Upper pasture',x:-10,z:.5,terrain:'land'},
   {name:'Fishers',x:7.4,z:.15,terrain:'shore'},
   {name:'Woodcutters',x:10.45,z:.05,terrain:'shore'},
+  {name:'Veillée hall',x:.65,z:-5.85,terrain:'hall'},
 ]
 export const plans={
   yard:{name:'Wood yard',cost:5,terrain:'trees',info:'Renew and cut 4 logs at a time. Stops at 18 in store.'},
@@ -31,7 +32,7 @@ export const plans={
   bridge:{name:'Timber bridge',cost:6,terrain:'water',info:'Skip the canoe. Open an island wood yard and fertile field.'}
 } as const
 export type Plan=keyof typeof plans
-export type Action=Plan|'cut'|'fish'|'cancel'|'pause'|'invite'|'remove'|'saw'|'share'|'pair'|'ice'
+export type Action=Plan|'cut'|'fish'|'cancel'|'pause'|'invite'|'remove'|'saw'|'share'|'pair'|'ice'|'frame'|'roof'|'feast'|'loaves'
 export type Order={at:number,action:Action}
 export const seasons=['Spring','Summer','Autumn','Winter']
 export const yearLength=540
@@ -40,10 +41,12 @@ export type Plot={building?:Plan,rest:boolean,stock:number,next:number,ripe:numb
 export type Job={id:number,at:number,what:string,kind:'manual'|'build'|'auto'|'rescue',cost:Goods,gain:Goods,
   plan?:Plan,route?:'canoe'|'ice'|'bridge',load?:number,walk:number,work:number,age:number}
 export type Game={time:number,stock:Record<Resource,number>,plots:Plot[],jobs:Job[],population:number,
+  hall:number,warmWinter:number,celebrated:number,
   thawCargo?:Goods,shore:{served:number,homes:number,returned:number}[],helped:number,lastHelped:number,hunger:number,cold:number,hard:number,lastHard:number,winters:number,catchLeft:number,totalBread:number,log:string[]}
 export function fresh():Game{
   return {time:0,stock:{food:5,logs:0,grain:0,planks:0},plots:sites.map(p=>({rest:false,
     stock:p.terrain==='trees'?(p.far?15:6):0,next:0,ripe:0})),jobs:[],population:4,
+    hall:0,warmWinter:0,celebrated:0,
     shore:[0,1].map(()=>({served:0,homes:0,returned:0})),helped:0,lastHelped:0,hunger:0,cold:0,hard:0,lastHard:0,winters:0,catchLeft:8,totalBread:0,log:[]}
 }
 export const day=(g:Game)=>g.time%yearLength
@@ -61,7 +64,10 @@ export function needs(g:Game){
   return {tonight,fuel,logs:fuel*tonight+g.cold,food:g.population*tonight+g.hunger,
     until:frozen(g)?30-day(g)%30:420-day(g)}
 }
-export const cedar=10,fishers=13,woodcutters=14
+export const cedar=10,fishers=13,woodcutters=14,hall=15
+export const homes=(g:Game)=>g.shore.reduce((n,s)=>n+s.homes,0)
+export const invitationReady=(g:Game)=>g.population===4&&g.winters>0&&!frozen(g)&&beds(g)>=6&&g.stock.food>=8
+export const hallNames={frame:'Raise frame',roof:'Fit roof',feast:'Serve supper',loaves:'Bake feast'}
 export const crossing=(g:Game)=>built(g,'bridge')?'bridge':frozen(g)?'ice':'canoe'
 // Each household contributes. The second fisher adds an extra smoked fish.
 export const cargo=(i:number,homes:number,paid=0):Goods=>{
@@ -82,6 +88,11 @@ export const busy=(g:Game,i:number)=>g.jobs.find(j=>j.at===i && j.kind!=='rescue
 export const available=(g:Game)=>g.population-g.jobs.length
 export function options(g:Game,i:number):Action[]{
   if(!sites[i])return []
+  if(i===hall){
+    if(busy(g,i))return ['cancel']
+    if(g.celebrated)return []
+    return g.hall===0?['frame']:g.hall===1?['roof']:['feast','loaves']
+  }
   if(sites[i].terrain==='shore')return busy(g,i)?['cancel']:['share','pair']
   if(!accessible(g,i))return i===cedar?(busy(g,i)?['cancel']:['cut']):[]
   if(!i)return !frozen(g)&&g.population===4?['invite']:[]
@@ -100,16 +111,20 @@ export function options(g:Game,i:number):Action[]{
   return sites[i].far?['field','house']:['house','mill','field','oven']
 }
 export const nearWheat=(g:Game,i:number)=>g.plots.some((p,k)=>p.building==='field' && distance(sites[i],sites[k])<5.1)
-export function request(g:Game):{reason:string,cost:Goods}{
+export function request(g:Game,i=fishers):{reason:string,cost:Goods}{
   switch(year(g)%3){
     case 2:return {reason:'Repair storm-damaged roofs',cost:{planks:2,logs:1}}
     case 0:return {reason:'Save seed for spring',cost:{grain:3,food:1}}
-    default:return {reason:'Keep the island warm',cost:{food:2,logs:2}}
+    default:return i===fishers?{reason:'Smoke the catch',cost:{logs:2}}:{reason:'Feed the woodcutters',cost:{food:3}}
   }
 }
-export function price(action:Action,g:Game):Goods{
+export function price(action:Action,g:Game,i=fishers):Goods{
+  if(action==='frame')return {logs:6,planks:4}
+  if(action==='roof')return {logs:4,planks:8}
+  if(action==='feast')return {food:12}
+  if(action==='loaves')return {grain:4,logs:2}
   if(action==='share'||action==='pair'){
-    const cost=request(g).cost
+    const cost=request(g,i).cost
     if(action==='pair')for(const k of Object.keys(cost) as Resource[])cost[k]!*=2
     return cost
   }
@@ -123,6 +138,19 @@ export function issue(g:Game,o:Order):string|null{
   if(!options(g,i).includes(a))return 'Choose another site.'
   if(a==='pause' || a==='cancel')return null
   if(a==='remove')return null
+  if(i===hall){
+    if(!g.winters)return 'After the first thaw'
+    if(a==='frame'||a==='roof'){
+      if(available(g)<2)return 'Needs two free hands'
+    }else{
+      if(!g.warmWinter)return 'Finish a winter with four warm nights'
+      if(g.population<6)return 'Invite Anne and Jacques'
+      if(beds(g)<6)return 'Restore six beds'
+      if(homes(g)<4)return 'Help all four island homes'
+      if(g.hunger||g.cold)return 'Meet urgent needs first'
+      if(a==='loaves'&&!built(g,'oven'))return 'Build a clay oven'
+    }
+  }
   const aid=a==='share'||a==='pair'
   if(aid){
     const count=g.shore[i-fishers].served
@@ -148,9 +176,9 @@ export function issue(g:Game,o:Order):string|null{
   if(a==='house' && !built(g,'mill') && g.stock.planks<4)return 'Build a sawmill first'
   if((a==='mill'||a==='oven') && (built(g,a)||g.jobs.some(j=>j.plan===a)))return 'Already in the village'
   if(a==='ice' && 540-day(g)<2*walk(2)+17)return 'Thaw approaching'
-  if(a!=='invite' && available(g)===0)return 'Everyone is working'
+  if(a!=='invite'&&a!=='feast'&&a!=='loaves'&&available(g)===0)return 'Everyone is working'
   if(a==='house' && g.stock.planks<4)return 'Order planks at the sawmill'
-  for(const [k,n] of Object.entries(price(a,g)))if(g.stock[k as Resource]<n)return 'Need '+(n-g.stock[k as Resource])+' more '+k
+  for(const [k,n] of Object.entries(price(a,g,i)))if(g.stock[k as Resource]<n)return 'Need '+(n-g.stock[k as Resource])+' more '+k
   return null
 }
 function change(g:Game,goods:Goods,sign=1){
@@ -169,9 +197,18 @@ function start(g:Game,at:number,kind:Job['kind'],what:string,work:number,cost:Go
 export function apply(g:Game,o:Order):boolean{
   const {action:a,at:i}=o,p=g.plots[i]
   if(issue(g,o))return false
-  if(a==='share'||a==='pair'){
+  if(a==='frame'||a==='roof'){
+    const duration=a==='frame'?30:38
+    start(g,i,'build',hallNames[a],duration,price(a,g,i),{})
+    start(g,i,'build','Helping at hall',duration,{},{})
+    note(g,'Two neighbors at the hall · '+hallNames[a])
+  }else if(a==='loaves'||a==='feast'){
+    change(g,price(a,g,i),-1)
+    g.celebrated=g.time
+    note(g,'The first veillée · both shores at one table')
+  }else if(a==='share'||a==='pair'){
     const load=a==='pair'?2:1
-    start(g,i,'manual','Supplying '+sites[i].name.toLowerCase(),unloading(load),price(a,g),{},undefined,load)
+    start(g,i,'manual','Supplying '+sites[i].name.toLowerCase(),unloading(load),price(a,g,i),{},undefined,load)
     note(g,'Supplies for the '+sites[i].name.toLowerCase()+' · '+crossing(g))
   }else if(a==='ice')start(g,i,'manual','Ice fishing',17,{},{food:2})
   else if(a==='cancel'){
@@ -179,7 +216,8 @@ export function apply(g:Game,o:Order):boolean{
     change(g,j.cost)
     if(j.what==='Cutting')p.stock+=j.gain.logs!
     if(j.what==='Fishing' && !frozen(g) && Math.floor((g.time-j.age)%540/140)===season(g))g.catchLeft+=j.gain.food!
-    g.jobs.splice(g.jobs.indexOf(j),1)
+    if(i===hall)g.jobs=g.jobs.filter(job=>job.at!==hall)
+    else g.jobs.splice(g.jobs.indexOf(j),1)
   }else if(a==='pause')p.rest=!p.rest
   else if(a==='remove'){
     const b=p.building!
@@ -188,7 +226,7 @@ export function apply(g:Game,o:Order):boolean{
     delete p.building;p.ripe=0;p.rest=false
     if(sites[i].terrain==='trees' && !p.stock)p.next=g.time+140
   }else if(a==='invite'){
-    change(g,price(a,g),-1);g.population=6
+    change(g,price(a,g,i),-1);g.population=6
     note(g,'Anne and Jacques join the village. Six at supper.')
   }else if(a==='saw')start(g,i,'manual','Sawing',17,{logs:2},{planks:4})
   else if(a==='cut'){
@@ -199,17 +237,24 @@ export function apply(g:Game,o:Order):boolean{
     const food=Math.min(3,g.catchLeft)
     g.catchLeft-=food;start(g,i,'manual','Fishing',11,{}, {food})
   }
-  else start(g,i,'build','Building '+plans[a].name.toLowerCase(),12+plans[a].cost,price(a,g),{},a)
+  else start(g,i,'build','Building '+plans[a].name.toLowerCase(),12+plans[a].cost,price(a,g,i),{},a)
   return true
 }
 
 function finish(g:Game,j:Job){
   const p=g.plots[j.at]
+  if(j.at===hall){
+    if(j.what!=='Helping at hall'){
+      g.hall++
+      note(g,g.hall===1?'The frame stands · bring planks for the roof':'The hall is ready for the veillée')
+    }
+    return
+  }
   if(j.load){
     const shore=g.shore[j.at-fishers]
     g.helped+=j.load
     shore.served+=j.load
-    shore.homes=Math.max(shore.homes,shore.served)
+    shore.homes=Math.min(2,shore.homes+j.load)
     note(g,sites[j.at].name+' · '+shore.served+'/2 supplied · return at '+(day(g)>420?'thaw':'freeze'))
     return
   }
@@ -310,6 +355,7 @@ export function tick(g:Game){
     // Last night is settled before spring cargo arrives. Leave new jobs
     // (and sowing) for the first tick after the thaw recap.
     g.winters++
+    if(!g.hard&&!g.warmWinter)g.warmWinter=g.winters
     g.lastHard=g.hard;g.hard=0;g.lastHelped=g.helped;g.helped=0
     for(const j of g.jobs)if(j.kind==='rescue'&&j.what==='Ice fishing')j.what='Finding food'
     g.thawCargo=bringReturns(g)

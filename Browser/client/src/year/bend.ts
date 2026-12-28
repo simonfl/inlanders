@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {fishers,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {hall,fishers,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
 const rand=(i:number)=>Math.abs(Math.sin(i*478.13+16.7)*1943.88)%1
@@ -35,6 +35,12 @@ export class Bend {
   canoe:TransformNode
   blade:TransformNode
   paddling=false
+  selected=-1
+  hover=-1
+  onSelect:(site:number)=>void=()=>{}
+  onBoat:()=>void=()=>{}
+  marker:Mesh
+  private state?:Game
   private dirty=true
   zoom=1
   constructor(public canvas:HTMLCanvasElement){
@@ -64,6 +70,10 @@ export class Bend {
     this.box(this.blade,0,0,0,.08,1.35,.07,timber)
     this.box(this.blade,0,-.57,0,.12,.52,.26,straw)
     this.blade.rotation.z=.45
+    this.marker=MeshBuilder.CreateTorus('Site focus',{diameter:3.2,thickness:.115,tessellation:48},this.scene)
+    const focus=new StandardMaterial('Amber',this.scene)
+    focus.emissiveColor=Color3.FromHexString('#ffd361')
+    this.marker.material=focus
     this.resize()
     this.inputs()
     for(let i=0;i<6;i++)this.actors.push(this.person(i))
@@ -84,14 +94,53 @@ export class Bend {
   }
   scale(f:number){this.zoom=Math.min(2.75,Math.max(.85,this.zoom*f));this.resize()}
   home(){this.zoom=1;this.camera.target.set(-.7,0,0);this.resize()}
+  // Pins and the object beneath them share one gesture. A projected vertical
+  // segment catches a roof and its doorstep even when zoomed all the way in.
+  hit(x:number,y:number){
+    const g=this.state
+    if(!g)return -1
+    const scale=this.canvas.clientWidth/(2*this.camera.orthoRight!)
+    let best=1,hit=-1
+    sites.forEach((s,i)=>{
+      const b=g.plots[i].building
+      const h=i===hall?2.25:s.terrain==='trees'?2.35:b==='field'?.4:b||!i?1.65:s.terrain==='shore'?1.2:.3
+      const low=this.project(s,0),top=this.project(s,h)
+      const dx=(x-low.x)/Math.max(22,scale*(s.terrain==='shore'||i===hall||!i?1.8:1.47))
+      const dy=(y-Math.min(low.y,Math.max(top.y,y)))/Math.max(19,scale*.84)
+      const score=dx*dx+dy*dy
+      if(score<best){best=score;hit=i}
+    })
+    if(!frozen(g)){
+      const p=this.project(this.canoe.position,0)
+      if(Math.hypot(p.x-x,p.y-y)<Math.max(13,scale*.75))return -2
+    }
+    return hit
+  }
   inputs(){
-    const c=this.canvas, pts=new Map<number,Point>()
-    let pinch=0
-    c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,z:e.clientY})}
-    c.onpointermove=e=>{
+    const c=this.canvas, surface=c.parentElement!, pts=new Map<number,Point>()
+    let pinch=0,tap:number|null=null
+    const locate=(e:PointerEvent)=>{
+      const pin=(e.target as Element).closest<HTMLElement>('[data-site]')
+      if(pin){
+        const r=pin.getBoundingClientRect()
+        if(Math.hypot(e.clientX-r.left-22,e.clientY-r.top-22)<15)return Number(pin.dataset.site)
+      }
+      const rect=c.getBoundingClientRect()
+      return this.hit(e.clientX-rect.left,e.clientY-rect.top)
+    }
+    surface.onpointerdown=e=>{
+      if((e.target as Element).closest('#zoom')||e.button!==0)return
+      tap=pts.size?null:locate(e)
+      surface.setPointerCapture(e.pointerId)
+      pts.set(e.pointerId,{x:e.clientX,z:e.clientY})
+    }
+    surface.onpointerleave=()=>{this.hover=-1}
+    surface.onpointermove=e=>{
       const prev=pts.get(e.pointerId)
-      if(!prev)return
-      const cur={x:e.clientX,z:e.clientY};pts.set(e.pointerId,cur)
+      if(!prev){this.hover=e.pointerType==='mouse'?locate(e):-1;return}
+      const cur={x:e.clientX,z:e.clientY}
+      if(tap!==null&&distance(prev,cur)<9)return
+      tap=null;this.hover=-1;pts.set(e.pointerId,cur)
       if(pts.size===2){
         const [a,b]=[...pts.values()],d=distance(a,b)
         if(pinch>0)this.scale(d/pinch)
@@ -102,8 +151,14 @@ export class Bend {
         t.z=Math.min(6,Math.max(-6,t.z+(cur.z-prev.z)*factor/.72))
       }
     }
-    c.onpointerup=c.onpointercancel=e=>{pts.delete(e.pointerId);pinch=0}
-    c.onwheel=e=>{e.preventDefault();this.scale(e.deltaY>0?.91:1.1)}
+    surface.onpointerup=surface.onpointercancel=e=>{
+      if(!pts.delete(e.pointerId))return
+      const target=tap;tap=null;pinch=0
+      if(e.type==='pointercancel'||target===null)return
+      if(target===-2)this.onBoat()
+      else this.onSelect(target)
+    }
+    surface.onwheel=e=>{e.preventDefault();this.scale(e.deltaY>0?.91:1.1)}
   }
   project(p:Point,height=.25){
     return Vector3.Project(new Vector3(p.x,height,p.z),Matrix.Identity(),this.scene.getTransformMatrix(),
@@ -212,7 +267,8 @@ export class Bend {
     const p=g.plots[i],site=sites[i],j=busy(g,i),b=p.building
     const stage=j?.plan?Math.floor(j.age*3/(j.work+2*j.walk)):-1
     const ripe=p.ripe && p.ripe<=g.time
-    const key=[p.stock,stage,b,ripe,i===0?beds(g)-g.population:0,i===0?g.cold:0].join('.')
+    const hallStage=i===hall?[g.hall,!!j,!!g.celebrated].join(':'):''
+    const key=[p.stock,stage,b,ripe,hallStage,i===0?beds(g)-g.population:0,i===0?g.cold:0].join('.')
     if(key===this.keys[i])return
     this.keys[i]=key;this.plots[i]?.dispose()
     const r=this.plots[i]=new TransformNode(site.name,this.scene)
@@ -231,6 +287,34 @@ export class Bend {
       for(let u=0;u<9;u++)this.ball(r,.45*Math.cos(u*.7),.11,-.52+.45*Math.sin(u*.7),.31,.27,.3,'#8c8072')
       if(!g.cold)this.cone(r,0,.39,-.52,.63,.8,'#ff8936',.05)
       if(beds(g)>=g.population)this.box(r,0,.36,.68,1.85,.19,.9,'#9c643b')
+    }else if(i===hall){
+      this.ball(r,0,.03,0,3.4,.08,2.52,this.colors===3?'#c4d7e1':'#c49d64')
+      if(g.hall===2){
+        this.house(r,0,.18,1.18,'#315861')
+        this.cone(r,0,2.11,.18,.62,.69,straw,.62)
+        this.cone(r,0,2.7,.18,.96,.73,'#2a5254')
+        for(const q of [-1,1])this.box(r,q*.46,.72,-.82,.16,1.43,.18,timber)
+      }else{
+        for(const q of [-1,1])for(const side of [-1,1])
+          this.box(r,q*1.2,g.hall?.73:.24,side*.73,.15,g.hall?1.46:.48,.18,timber)
+        if(g.hall)for(const z of [-.73,.73])this.box(r,0,1.46,z,2.75,.19,.2,straw)
+        if(j)for(let n=0;n<5;n++)this.box(r,0,.17+n*.12,0,2.4,.11,.31,straw)
+      }
+      if(g.celebrated){
+        for(const q of [-1,1]){
+          this.box(r,q*1.53,1,-.91,.09,2,.1,timber)
+          this.ball(r,q*1.53,2,-.91,.48,.64,.48,'#ffc455')
+        }
+        for(let n=-4;n<=4;n++)this.cone(r,n*.32,1.77+n*n*.019,-.93,.035,.31,n%2?clay:'#ffc455',.29)
+        this.box(r,0,.52,-1.45,2.8,.15,.79,straw)
+        for(let n=0;n<6;n++){
+          const x=-1.14+n*.46
+          this.ball(r,x,.67,-1.47,.32,.17,.28,'#b86430')
+          this.cone(r,x,.43,-2,.4,.68,['#994736','#406854','#375476'][n%3],.28)
+          this.ball(r,x,.92,-2,.35,.38,.34,'#efbd8a')
+          this.cone(r,x,1.08,-2,.4,.17,n%2?'#fff0b4':'#b65234',.32)
+        }
+      }
     }else if(stage>=0){
       for(const x of [-1,1])for(const z of [-.74,.74])this.box(r,x,.24+stage*.2,z,.13,.48+stage*.4,.13,timber)
       for(let v=0;v<=stage;v++)this.box(r,0,.13+.17*v,0,2,.16,.23,straw)
@@ -288,6 +372,14 @@ export class Bend {
     return root
   }
   render(g:Game,fraction:number,clock:number){
+    this.state=g
+    const focus=this.hover>=0?this.hover:this.selected
+    this.marker.setEnabled(focus>=0)
+    if(focus>=0){
+      const t=sites[focus]
+      this.marker.position.set(t.x,.16,t.z)
+      this.marker.scaling.setAll(focus===this.selected?1.04:.94)
+    }
     if(season(g)!==this.colors)this.terrain(season(g))
     if(this.dirty)this.resize()
     const key=[this.colors,...g.shore.flatMap(s=>[s.homes,s.served])].join('.')
@@ -340,6 +432,7 @@ export class Bend {
           }
           d-=l
         }
+        if(j.at===hall){x+=(i%2?1:-1)*pct;z-=pct}
         if(j.route==='canoe'){
           const afloat=x>=route[1].x && x<=route[2].x
           boat.position.set(Math.min(route[2].x,Math.max(route[1].x,x)),-.04+.035*Math.sin(clock*4),route[1].z)

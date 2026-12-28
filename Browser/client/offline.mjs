@@ -21,6 +21,7 @@ const name='inlanders-seasons-${revision}', files=${JSON.stringify([...urls])}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(name)
   await cache.addAll(files.map(url=>new Request(url,{cache:'reload'})))
+  await self.skipWaiting()
 })()))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith('inlanders-seasons-')&&key!==name)await caches.delete(key)
@@ -31,6 +32,17 @@ self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET'||u.origin!==self.location.origin)return
   const key=u.pathname==='/seasons/'?'/seasons/index.html':u.pathname
   if(!files.includes(key))return
+  if(key==='/seasons/index.html'){
+    event.respondWith((async()=>{
+      const cache=await caches.open(name)
+      try{
+        const live=await fetch(event.request,{cache:'no-store'})
+        if(live.ok)return live
+      }catch{}
+      return await cache.match(key)||Response.error()
+    })())
+    return
+  }
   event.respondWith(caches.open(name).then(cache=>cache.match(key)).then(r=>r||fetch(event.request)))
 })`)
 console.log('Seasonal cache',revision,urls.size,'files')

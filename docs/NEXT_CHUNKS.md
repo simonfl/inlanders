@@ -1,3 +1,11 @@
+# Active experiment — A veillée for both shores
+
+Simon found year one fun and felt more involved, but missed invitations, struggled to select buildings and ran out of purpose by years three or four. Keep the first winter. Can a shared gathering give the next year a reason to exist and make that work feel worth watching? Compared with 8633ba6, show the end goal immediately, let a warm winter count permanently, settle six people, help four island homes, raise a hall and host supper. Continue freely afterwards. No extra winter just to see the ending.
+
+Alternative explanation: the second year needs different decisions, and a construction budget just postpones boredom. Within one overnight cycle, test from scratch and through recovery. Reject if the village finishes itself, the player has to guess where the guests are, or the last act is waiting at 6×. Require ordinary taps on actual roofs, visible construction and a recognizably occupied celebration. Separate independent play and balance scripts from the owner's enjoyment. All previous cards below are inactive.
+
+---
+
 # Active experiment — Two shores, before the ice
 
 December 27. Revise the first winter in one session. Critic could solve the fixed plots by year two and found four identical trips repetitive. The reported owner choice combines the seasonal village with an inhabited far bank. Earlier experiments are inactive.

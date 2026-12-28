@@ -25,6 +25,10 @@ canvas,#pins,#snow{position:absolute;inset:0;width:100%;height:100%;display:bloc
 #pins button{pointer-events:auto;position:absolute;top:0;left:0;width:44px;height:44px;border:none;background:radial-gradient(circle,#234738ea 0 36%,#fff3c9 38% 40%,transparent 42%);color:#fff8da;padding:0;font:bold 16px/44px Georgia;filter:drop-shadow(0 2px 3px #1f38274a)}
 #pins button.quiet{background:none;color:transparent;filter:none}
 #pins button.quiet:focus-visible{background:#234738;color:#fff;border-radius:50%}
+#goal{border:0;border-radius:0;padding:4px 14px;text-align:left;background:#eae2c9;color:#3a503a;font-size:13px}
+#goal.ready{background:#ffc970;color:#2f3724}
+main,#pins button{touch-action:none!important}
+#pins button:hover{cursor:pointer}
 #hands{background:#e6edda;color:var(--pine);padding:4px 14px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #activity{display:none}
 #pins button:not(.quiet){z-index:1;touch-action:manipulation}
@@ -70,6 +74,7 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   footer{gap:4px;padding:10px 6px}
   footer button{padding:5px;font-size:12px}
   #hands{display:none}
+  #goal{width:300px;z-index:1;border-radius:0 14px 14px 0;margin-top:6px;flex-shrink:0}
   #activity{display:grid;grid-template-columns:1fr 1fr;gap:5px;overflow:auto;padding:14px 8px;width:300px}
   #activity button{background:transparent;color:#fff6e0;border:0;text-align:left}
   #activity small{color:#c5d7c2}
