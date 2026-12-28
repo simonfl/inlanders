@@ -68,7 +68,13 @@ app.MapPost("/api/year/{id:guid}", async Task<IResult> (Guid id, JsonElement tra
                 if(File.Exists(file))
                 {
                     using var old=JsonDocument.Parse(File.ReadAllText(file));
-                    if(old.RootElement.GetProperty("revision").GetInt64()>=revision)return Results.NoContent();
+                    // A recovered local backup can reuse a revision with different
+                    // contents. Acknowledge exact retries, never a discarded copy.
+                    if(old.RootElement.GetProperty("revision").GetInt64()>=revision)
+                    {
+                        if(old.RootElement.GetRawText()==payload)return Results.NoContent();
+                        return Results.Conflict();
+                    }
                 }
                 File.WriteAllText(file+".tmp",payload);
                 File.Move(file+".tmp",file,true);

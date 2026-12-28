@@ -1,5 +1,6 @@
 import './style.css'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
+import {reviewMirror} from './mirror.ts'
 import {openCheckpoint,preference} from './checkpoint.ts'
 import {Bend} from './bend.ts'
 import {hallNeeds,openingHint,supperAdvice} from './guidance.ts'
@@ -52,48 +53,18 @@ const checkpoint=openCheckpoint(storage,raw=>{
 if(checkpoint.value){
   run=checkpoint.value.saved;game=checkpoint.value.candidate;restored=true
 }
-let savedOk=!checkpoint.unavailable,synced=false,stale=false
+let savedOk=!checkpoint.unavailable,stale=false,flushed=false
+const mirror=location.search.includes('test')?undefined:reviewMirror(run.id,updateMenuStatus)
 function checkTab(){
   if(stale||resetting||!checkpoint.changed())return
-  stale=true;paused=true;pending=undefined;clearTimeout(uploadTimer)
+  stale=true;paused=true;mirror?.stop()
   void audio?.suspend()
   sheet('Village changed in another tab','<p>This tab has paused to protect the newer save.</p>',[
     button('Load latest village','',()=>location.reload())])
   modal.oncancel=e=>e.preventDefault()
 }
 window.addEventListener('storage',e=>{if(!e.key||e.key===storage)checkTab()})
-// Local saves are immediate. Send only the newest pending revision. A final
-// beacon may overtake a fetch, so the mirror also checks revision order.
-const journal='/api/year/'+run.id
-let pending:Blob|undefined,sending=false,flushed=false,uploadTimer=0
-async function upload(retry=true){
-  if(sending||!pending||resetting||stale)return
-  sending=true
-  const data=pending
-  pending=undefined
-  try{
-    const r=await fetch(journal,{method:'POST',body:data,keepalive:true})
-    synced=r.ok&&!pending
-  }catch{synced=false}
-  sending=false
-  if(pending)queueUpload(pending)
-  else if(retry&&!synced&&!document.hidden&&navigator.onLine&&!resetting&&!stale){
-    // A later save supersedes this retry.
-    pending=data
-    clearTimeout(uploadTimer)
-    uploadTimer=window.setTimeout(()=>void upload(false),4000)
-  }
-}
-function queueUpload(data:Blob,leaving=false){
-  synced=false
-  pending=data
-  clearTimeout(uploadTimer)
-  if(leaving){
-    if(navigator.sendBeacon?.(journal,data))pending=undefined
-    else void upload()
-  }else if(!sending)uploadTimer=window.setTimeout(()=>void upload(),160)
-}
-function save(sync=false,leaving=false){
+function save(leaving=false){
   if(resetting||stale)return
   run.gathering=view.gathering
   run.revision++
@@ -109,10 +80,7 @@ function save(sync=false,leaving=false){
   const result=checkpoint.write(payload)
   if(result==='stale'){checkTab();return}
   savedOk=result==='ok'
-  if(sync && navigator.onLine && !location.search.includes('test')){
-    const data=new Blob([payload],{type:'application/json'})
-    if(data.size<=31000)queueUpload(data,leaving)
-  }
+  mirror?.queue(payload,leaving)
 }
 let paused=true,speed=1,selected=-1,building:Plan|null=null,confirmRemove=false,offline=false
 let watchedJob:Game['jobs'][number]|undefined
@@ -200,10 +168,20 @@ function workerButtons(){
 function neighbors(){
   sheet('Neighbors','<p>'+crewStatus(game)+(game.roofBooked?'<br>Supplies held. New orders can delay the crew.':' · Select a neighbor to watch their work.')+'</p>',[back(),...workerButtons()])
 }
+function menuStatus(){
+  return (savedOk?'Saved here':'Local save unavailable')+' · '+(offline?'Ready offline':'Offline copy pending')+
+    (mirror?.status?' · '+mirror.status:'')
+}
+function updateMenuStatus(){
+  const status=el('save-status')
+  if(!status)return
+  status.textContent=menuStatus()
+  const earlier=el('sheet').querySelector<HTMLButtonElement>('button:last-child')
+  if(earlier)earlier.disabled=!navigator.onLine
+}
 const menu=()=>sheet('Your village',
   '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
-  '<p class="fine">'+(savedOk?'Saved here':'Local save unavailable')+' · '+(offline?'Ready offline':'Offline copy pending')+
-  (synced?' · Review synced':'')+'<br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
+  '<p class="fine"><span id="save-status">'+menuStatus()+'</span><br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
   [back(),button('Neighbors',game.roofBooked?'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
     enabled=!enabled;preference('year-audio',enabled)
     if(enabled)unlock();else void audio?.suspend()
@@ -232,7 +210,7 @@ function confirmNewVillage(fromStory:boolean){
       sheet('Cannot start over','<p>Storage is unavailable. Your current village is still open.</p>',[cancel])
       return
     }
-    resetting=true;clearTimeout(uploadTimer);location.reload()
+    resetting=true;mirror?.stop();location.reload()
   })
   start.dataset.reset='confirm'
   sheet(finished?'Begin a new village?':'Start over?','<p>'+text+'</p>',[cancel,start])
@@ -372,7 +350,7 @@ function goal(){
 function revisit(){
   if(stale||!game.celebrated)return
   modal.close();unlock();ending(true)
-  record('revisit supper');save(true)
+  record('revisit supper');save()
 }
 function ending(animate=false){
   view.partyStart=animate?performance.now():-5000
@@ -418,7 +396,7 @@ function story(){
       button('Begin a new village',invitation,()=>confirmNewVillage(true))])
 }
 el('tend').onclick=()=>{
-  leaveParty();unlock();paused=false;record('keep tending');render();save(true)
+  leaveParty();unlock();paused=false;record('keep tending');render();save()
 }
 function leaveParty(){
   if(!view.gathering)return
@@ -607,7 +585,7 @@ function execute(o:Order){
     hideAt=0
     ending(true)
   }
-  save(true)
+  save()
   if(won&&savedOk&&!stale)remember(game)
   render();return true
 }
@@ -798,7 +776,7 @@ function progress(n:number,stop:boolean){
     const stages=game.hall+homes(game)+game.plots.filter(p=>p.building).length
     tick(game)
     if(enabled&&stages<game.hall+homes(game)+game.plots.filter(p=>p.building).length)sounds?.cue('finish')
-    if([0,140,280,420].includes(day(game))){save(true);milestone();break}
+    if([0,140,280,420].includes(day(game))){save();milestone();break}
     if(before!==game.log[0])say(game.log[0])
     if(stop && (before!==game.log[0]||jobs!==game.jobs.length || frozen(game)&&day(game)%30===0))break
   }
@@ -806,25 +784,32 @@ function progress(n:number,stop:boolean){
 }
 el('hands').onclick=neighbors;el('menu').onclick=menu;el('ledger').onclick=report;el('goal').onclick=goal
 view.onSelect=select;view.onBoat=river
-el('mark').onclick=()=>{run.marks.push(game.time);record('mark');save(true);say('Marked for review · '+fmt(game.time))}
-el('play').onclick=()=>{leaveParty();unlock();paused=!paused;record(paused?'pause':'play');render();save(true)}
+el('mark').onclick=()=>{run.marks.push(game.time);record('mark');save();say('Marked for review · '+fmt(game.time))}
+el('play').onclick=()=>{leaveParty();unlock();paused=!paused;record(paused?'pause':'play');render();save()}
 el('speed').onclick=()=>{leaveParty();unlock();speed=speed===1?3:speed===3?6:1;paused=false;record('speed '+speed);render()}
-el('next').onclick=()=>{hideAt=0;paused=true;progress(150,true);save(true)}
+el('next').onclick=()=>{hideAt=0;paused=true;progress(150,true);save()}
 Array.from(el('zoom').children).forEach((b,i)=>(b as HTMLElement).onclick=()=>{if(i===2)view.home();else view.scale(i===0?1.22:1/1.22);record('camera')})
 view.canvas.parentElement!.addEventListener('pointerup',()=>record('camera'))
 function flush(){
   if(flushed||resetting||stale||!run.revision)return
-  flushed=true;paused=true;save(true,true);void audio?.suspend();render()
+  flushed=true;paused=true;save(true);void audio?.suspend();render()
 }
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)flush()
-  else {flushed=false;checkTab()}
-})
+function resumeUploads(){
+  if(document.hidden)return
+  flushed=false
+  checkTab()
+  mirror?.resume()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?flush():resumeUploads())
 window.addEventListener('pagehide',flush)
-window.addEventListener('pageshow',()=>{flushed=false;checkTab()})
-window.addEventListener('online',()=>save(true))
+window.addEventListener('pageshow',resumeUploads)
+window.addEventListener('online',resumeUploads)
+window.addEventListener('online',updateMenuStatus)
+window.addEventListener('offline',updateMenuStatus)
 if('serviceWorker' in navigator && import.meta.env.PROD){
-  navigator.serviceWorker.register('/seasons/sw.js',{scope:'/seasons/',updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>offline=true).catch(()=>{})
+  // The installed worker still serves offline when its update cannot run.
+  navigator.serviceWorker.ready.then(()=>{offline=true;updateMenuStatus()}).catch(()=>{})
+  navigator.serviceWorker.register('/seasons/sw.js',{scope:'/seasons/',updateViaCache:'none'}).catch(()=>{})
 }
 // Build the map with the final HUD dimensions, then wait for Babylon's
 // material compilation before making the controls or opening sheet visible.
@@ -859,14 +844,15 @@ Object.assign(window,{inlandersYear:{
 checkTab()
 if(stale)return
 if(restored&&run.gathering&&game.celebrated)ending()
-if(checkpoint.recovered)save(true)
+if(checkpoint.recovered)save()
+else if(restored)mirror?.queue(JSON.stringify(run))
 if(!restored){
   const last=previousGatherings(game)[0]
   const memory=last?'<p class="last-table">Last gathering · '+describe(last)+'</p>':''
   sheet('Two shores, before the ice',memory+
     '<p>Cut wood and fish to keep four neighbors warm and fed. After winter, welcome two more and host a veillée for both shores.</p>'+
     '<p class="fine">'+(savedOk?'Orders, view and marks save here and sync to your laptop.':'Local storage unavailable. Keep this tab open to play.')+'</p>',
-    [button('Make camp','',()=>{unlock();modal.close();paused=false;save(true);render()})])
+    [button('Make camp','',()=>{unlock();modal.close();paused=false;save();render()})])
 }
 else say(checkpoint.recovered?'Recovered last good save · paused':'Village restored · paused')
 }
@@ -878,7 +864,7 @@ view.engine.runRenderLoop(()=>{
     if(part>=1){
       const n=Math.floor(part);part-=n
       progress(n,false)
-      if(now-lastSave>5000){save(true);lastSave=now}
+      if(now-lastSave>5000){save();lastSave=now}
       if(enabled&&game.jobs.length&&now-lastCue>1150){
         if(view.paddling){sounds?.cue('paddle');lastCue=now}
         else {

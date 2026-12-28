@@ -1,4 +1,14 @@
-# Active experiment — Did my tap count?
+# Active experiment — Will my marked moment make it home?
+
+Vigie resumed a paid roof and an invitation on `7aa5949`. Two earlier mirror writes failed during fast play. The final recording arrived, but a player who marks a problem then stops playing may have no future order to trigger another upload. Simon plays on the phone and relies on the laptop for review.
+
+For one session, keep local play independent, treat the current local village as the pending recording after reload, and update the open menu only when the laptop acknowledges that snapshot. Compare offline marks, reloads, a lost reply, repeated temporary failures and a second tab. Require identical paid work, supplies and marks after reconnection with no extra tap. No new account, server authority, or historical archive.
+
+The rival explanation is a short Windows file lock that already resolves on the next save. If a stationary village recovers after a sustained outage with no incorrect acknowledgement, avoid any server migration. Reject changes that disturb an active tab or block local play.
+
+## Earlier experiment — Did my tap count?
+
+Vigie confirmed the named preview, rapid-tap protection and a single charge in ordinary play. The village resumed with paid roof materials held and the returning worker visible.
 
 Vigie saw a cedar order turn a lean supper gold immediately on `aefc153`, but the first tap on a building felt like it might have missed. Simon reported hard-to-tap buildings. In one session, make the preview acknowledge the named plan and reserve the charge for explicit confirmation. Keep the same principle at the end by showing which invitations are outstanding or underway and remembering a bread welcome in the story.
 

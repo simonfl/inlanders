@@ -56,8 +56,86 @@ export async function check({url,call,value,folder,sleep}){
     console.log('Opening map colors',colors)
   }
   await arrival()
+  if(url.searchParams.has('outage')){
+    // Real service worker and isolated local village. Fail only this page's
+    // first two review posts after returning online, then use the real host.
+    await wait('!!navigator.serviceWorker.controller')
+    await click('#sheet button')
+    await value('inlandersYear.advance(0);document.querySelector("#mark").click()')
+    const id=await value('inlandersYear.trace().id')
+    assert.match(id,/^[0-9a-f-]{36}$/)
+    const file=join('artifacts','browser','years',id.replaceAll('-','')+'.json')
+    const read=async()=>JSON.parse(await readFile(file,'utf8'))
+    for(let i=0;i<100;i++){
+      try{if((await read()).marks.length)break}catch(err){if(err.code!=='ENOENT')throw err}
+      await sleep(100)
+    }
+    const early=await read()
+    assert.equal(early.marks.length,1)
+    await call('Network.enable')
+    const connect=offline=>call('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:0,uploadThroughput:0})
+    await connect(true)
+    await wait('!navigator.onLine')
+    const before=await value(`(()=>{
+      const api=inlandersYear
+      if(!api.order({at:1,action:'cut'}))throw Error('cut')
+      api.advance(6)
+      document.querySelector('#mark').click()
+      return {game:api.observe(),marks:api.trace().marks}
+    })()`)
+    await click('#menu')
+    await capture('offline-mark')
+    const status=()=>value('document.querySelector("#sheet .fine").innerText')
+    const offline=await status()
+    assert.doesNotMatch(offline,/Review synced/)
+    assert.match(offline,/Saved here · Ready offline/)
+    await value('window.oldDocument=true')
+    await call('Page.reload')
+    await wait('!window.oldDocument && !!window.inlandersYear')
+    assert.deepEqual(await value('inlandersYear.observe()'),before.game)
+    assert.deepEqual(await value('inlandersYear.trace().marks'),before.marks)
+    await value(`(()=>{
+      const send=window.fetch
+      window.attempts=0
+      window.fetch=(url,opts)=>{
+        if(String(url).startsWith('/api/year/')&&++attempts<=2)return Promise.resolve(new Response('',{status:503}))
+        return send(url,opts)
+      }
+    })()`)
+    await click('#menu')
+    await wait('document.querySelector("#sheet .fine")?.innerText.includes("Ready offline")')
+    assert.match(await status(),/Review pending/)
+    const restored=await value('inlandersYear.trace().revision')
+    await connect(false)
+    await wait('window.attempts>=2')
+    assert.match(await status(),/Review pending/)
+    assert.equal((await read()).revision,early.revision)
+    await wait('document.querySelector("#sheet .fine")?.innerText.includes("Review synced")')
+    await capture('review-recovered')
+    const recovered=await read()
+    assert.equal(recovered.revision,restored)
+    assert.deepEqual(recovered.marks,before.marks)
+    assert.deepEqual(JSON.parse(JSON.stringify(replay(recovered.trace,recovered.time))),before.game)
+    assert.deepEqual(await value('inlandersYear.observe()'),before.game)
+    // A refused stale revision or a different copy of this revision
+    // must not look like a successful upload after backup recovery.
+    const post=async snapshot=>(await fetch(new URL('/api/year/'+id,url),{
+      method:'POST',body:JSON.stringify(snapshot),headers:{'content-type':'application/json'}
+    })).status
+    assert.equal(await post(recovered),204)
+    assert.equal(await post(early),409)
+    assert.equal(await post({...recovered,marks:[]}),409)
+    assert.deepEqual(await read(),recovered)
+    await connect(true)
+    await wait('!navigator.onLine')
+    await call('Page.navigate',{url:'about:blank'})
+    await unlink(file)
+    console.log('PASS offline order, marks, offline reload, two 503s, automatic review recovery while paused',restored)
+    return
+  }
   if(url.searchParams.has('beacon')){
     // Fresh isolated profile only. Leave immediately after a burst of saves.
+    if(url.searchParams.has('refused'))await value('navigator.sendBeacon=()=>false')
     await capture('arrival-desktop')
     await click('#sheet button')
     const trace=await value(`(()=>{
