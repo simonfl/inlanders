@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import {hall,islandHall,hallSite,hallVisible,isHall,fishers,woodcutters,cedar,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
+import {hall,islandHall,hallSite,hallVisible,isHall,crossing,type Goods,fishers,woodcutters,cedar,sites,busy,season,path,distance,frozen,beds,type Game,type Point} from './game.ts'
 
 const islandPins=new Set([9,cedar,11,fishers,woodcutters,islandHall])
 const river=(z:number)=>4.4+1.05*Math.sin(z*.56)
@@ -50,6 +50,10 @@ export class Bend {
   onBoat:()=>void=()=>{}
   marker:Mesh
   gathering=false
+  partyStart=0
+  delivery?:{goods:Goods,route:ReturnType<typeof crossing>,start:number,camera:Vector3,arrived:boolean}
+  private bundles:TransformNode[]=[]
+  private lanterns:TransformNode[]=[]
   guests:TransformNode[]=[]
   private state?:Game
   private dirty=true
@@ -88,7 +92,31 @@ export class Bend {
     this.resize()
     this.inputs()
     for(let i=0;i<6;i++)this.actors.push(this.person(i))
-    for(let i=0;i<4;i++)this.guests.push(this.person(i+2))
+    for(let i=0;i<4;i++){
+      const guest=this.person(i+2)
+      this.guests.push(guest)
+      const lantern=new TransformNode('Guest lantern',this.scene)
+      this.box(lantern,0,0,0,.2,.26,.2,'#ffc455')
+      for(const q of [-1,1])this.box(lantern,0,.15*q,0,.24,.045,.24,timber)
+      this.ball(lantern,0,0,0,.58,.56,.58,'#ffc455').visibility=.28
+      lantern.parent=guest;lantern.position.set(.31,.69,.28)
+      this.lanterns.push(lantern)
+    }
+    for(let i=0;i<2;i++){
+      const load=new TransformNode(i?'Firewood':'Basket of fish',this.scene)
+      if(i){
+        for(const q of [-1,0,1]){
+          const y=q?.01:.17
+          this.cone(load,q*.12,y,0,.205,.87,'#874128',.205).rotation.x=Math.PI/2
+          this.ball(load,q*.12,y,-.44,.2,.2,.03,straw)
+        }
+      }else{
+        this.box(load,0,0,0,.64,.29,.49,straw)
+        for(const q of [-1,0,1])this.ball(load,.04*q,.17,.145*q,.47,.17,.15,'#62b9c7')
+        for(const q of [-1,1])this.box(load,.25*q,0,0,.04,.34,.53,timber)
+      }
+      this.merge(load);load.setEnabled(false);this.bundles.push(load)
+    }
     const air=new TransformNode('River air',this.scene)
     // Hearth, three houses, oven, hall and four island households.
     for(let i=0;i<10*5;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
@@ -102,7 +130,7 @@ export class Bend {
     this.engine.setSize(Math.max(1,Math.round(width/this.engine.getHardwareScalingLevel())),
       Math.max(1,Math.round(height/this.engine.getHardwareScalingLevel())))
     const a=width/height
-    const w=this.gathering?Math.max(3.6,2.95*a):Math.max(12.65,6.45*a)/this.zoom
+    const w=this.delivery?Math.max(8.1,3.6*a):this.gathering?Math.max(3.6,2.95*a):Math.max(12.65,6.45*a)/this.zoom
     this.camera.orthoLeft=-w;this.camera.orthoRight=w
     this.camera.orthoTop=w/a;this.camera.orthoBottom=-w/a
     this.camera.getProjectionMatrix(true)
@@ -498,9 +526,67 @@ export class Bend {
     this.box(root,0,.51,.31,.55,.24,.23,'#d39249')
     return root
   }
+  // The simulation has already settled the exchange. The people and canoe
+  // here belong to the recap, never to the working crew or their job queue.
+  showDelivery(g:Game,goods:Goods){
+    this.delivery={goods,route:crossing(g),start:performance.now(),camera:this.camera.target.clone(),arrived:false}
+    this.camera.target.set(3.8,0,-.7)
+    this.resize()
+  }
+  endDelivery(){
+    if(!this.delivery)return
+    this.camera.target.copyFrom(this.delivery.camera)
+    this.delivery=undefined
+    this.resize()
+  }
+  private showCarriers(now:number){
+    const trip=this.delivery!
+    const t=this.motion?Math.min(1,(now-trip.start)/4400):1
+    trip.arrived=t>=1
+    const afloat=trip.route==='canoe'&&t>=.31&&t<=.66
+    const z=trip.route==='bridge'?0:-1.8
+    if(trip.route==='canoe'){
+      const x=5.45-3.35*Math.min(1,Math.max(0,(t-.31)/.35))
+      this.canoe.position.set(x,-.04+(afloat?.035*Math.sin(now*.005):0),z)
+      this.canoe.rotation.y=-Math.PI/2
+      this.paddling=afloat
+      this.blade.rotation.x=.9*Math.sin(now*.009)
+    }
+    const both=!!(trip.goods.food&&trip.goods.logs)
+    for(let i=0;i<2;i++){
+      const person=this.guests[i],load=this.bundles[i]
+      const active=!!(i?trip.goods.logs:trip.goods.food)
+      person.setEnabled(active);load.setEnabled(active)
+      if(!active)continue
+      const offset=both?(i?.43:-.43):0
+      const start=sites[fishers+i]
+      const edge=trip.route==='bridge'?6.25:5.45
+      const end=trip.route==='bridge'?2.52:2.1
+      const points=[
+        {x:start.x,z:start.z-1.25},{x:edge+offset,z},
+        {x:end+offset,z},{x:-1+offset*1.34,z:-.88+offset}
+      ]
+      const k=t<.31?0:t<.66?1:2
+      const p=points[k],q=points[k+1]
+      const u=k===0?t/.31:k===1?(t-.31)/.35:(t-.66)/.34
+      const x=p.x+(q.x-p.x)*u
+      const step=afloat||trip.arrived?0:Math.sin(t*57+i)
+      const elevation=trip.route==='bridge'&&k===1?.23:afloat?.11:.04
+      person.position.set(x,elevation+.052*Math.abs(step),p.z+(q.z-p.z)*u)
+      person.rotation.y=trip.arrived?Math.PI:Math.atan2(q.x-p.x,q.z-p.z)
+      const parts=person.getChildMeshes()
+      parts[3].rotation.x=step*.62;parts[5].rotation.x=-step*.62
+      parts[4].rotation.x=parts[6].rotation.x=trip.arrived?0:-1.05
+      parts[7].setEnabled(false)
+      load.position.copyFrom(person.position)
+      load.position.y+=trip.arrived?.18:.64
+      load.position.x+=Math.sin(person.rotation.y)*.46
+      load.position.z+=Math.cos(person.rotation.y)*.46
+    }
+  }
   render(g:Game,fraction:number,clock:number){
     this.state=g
-    const focus=this.gathering?-1:this.hover>=0?this.hover:this.selected
+    const focus=this.gathering||this.delivery?-1:this.hover>=0?this.hover:this.selected
     this.marker.setEnabled(focus>=0)
     if(focus>=0){
       const t=sites[focus]
@@ -551,15 +637,27 @@ export class Bend {
     this.paddling=false
     sites.forEach((_,i)=>this.plot(g,i))
     const table=sites[hallSite(g)]
-    const partyTime=performance.now()/1000
+    const now=performance.now(),partyTime=this.motion?now/1000:0
+    const elapsed=this.motion?(now-this.partyStart)/1000:5
+    this.bundles.forEach(load=>load.setEnabled(false))
     this.guests.forEach((r,i)=>{
       r.setEnabled(this.gathering)
+      this.lanterns[i].setEnabled(false)
       if(!this.gathering)return
-      r.position.set(table.x+(i-1.5)*.71,.04,table.z-1.18)
-      r.rotation.y=Math.PI
+      // Walk around the table in pairs, with the inner guests leading.
+      const side=i<2?-1:1,inner=i===1||i===2
+      const t=Math.min(1,Math.max(0,(elapsed-(inner?0:.92))/(inner?3:2.55)))
+      const turn=Math.min(1,t/.48),bench=Math.max(0,(t-.48)/.52)
+      const step=t===1?0:Math.sin(t*24)
+      const x=side*(2.08+(.2+.25*(inner?0:1))*(1-turn))
+      r.position.set(table.x+x+((i-1.5)*.71-x)*bench,.04+.05*Math.abs(step),table.z-1.18-(1-turn)*(inner?1.6:2.34))
+      r.rotation.y=t===1?Math.PI:turn<1?-.18*side:-side*Math.PI/2
       const parts=r.getChildMeshes()
+      this.lanterns[i].setEnabled(t<1)
       parts[7].setEnabled(false)
-      parts[4].rotation.x=-.75+.6*Math.sin(2*partyTime+i*2)
+      parts[3].rotation.x=step*.61;parts[5].rotation.x=-step*.61
+      parts[6].rotation.x=t<1?-1:0
+      parts[4].rotation.x=t<1?-.52*step:-.75+.6*Math.sin(2*partyTime+i*2)
     })
     this.actors.forEach((r,i)=>{
       r.setEnabled(i<g.population)
@@ -567,9 +665,11 @@ export class Bend {
       const origin={x:sites[0].x+(i%3-1)*.65,z:-(1.5+Math.floor(i/3)*.57)}
       let x=origin.x,z=origin.z,step=0,chop=0,loaded=false
       if(this.gathering){
-        x=table.x+(i-2.5)*.56;z=table.z-2.52
+        const t=Math.min(1,elapsed/(1.3+.14*i))
+        x=table.x+(i-2.5)*(.56+.12*(1-t));z=table.z-2.52-1.26*(1-t)
+        step=t<1?Math.sin(t*13):0
         r.rotation.y=.14*Math.sin(partyTime+i)
-        chop=-.85+.55*Math.sin(2*partyTime+i*1.6)
+        chop=t<1?0:-.85+.55*Math.sin(2*partyTime+i*1.6)
       }else if(j){
         const age=j.age+fraction,back=age>=j.walk+j.work
         const pct=back?1-(age-j.walk-j.work)/j.walk:Math.min(1,age/j.walk)
@@ -613,6 +713,7 @@ export class Bend {
       parts[6].rotation.x=loaded?-.93:chop*.98+step*.54
       parts[7].setEnabled(loaded)
     })
+    if(this.delivery)this.showCarriers(now)
     this.blade.setEnabled(this.paddling)
     this.atmosphere(g,ambient)
     this.scene.render()

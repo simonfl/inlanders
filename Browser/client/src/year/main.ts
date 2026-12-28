@@ -16,7 +16,7 @@ root.innerHTML=`
 <button id="goal"></button><button id="hands" aria-haspopup="dialog"><span></span><b></b></button><aside id="activity"></aside><main><canvas aria-label="Village on the St. Lawrence. Drag to explore and pinch to zoom."></canvas>
 <div id="snow"></div><div id="pins"></div>
 <div id="zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Center village">⌂</button></div>
-<div id="news"></div></main>
+<div id="news"></div><div id="parcel" aria-hidden="true"></div></main>
 <section id="orders"><div id="title"></div><div id="actions"></div></section>
 <footer><button id="play"></button><button id="speed"></button><button id="next">Next event</button><button id="mark">⚑ Mark</button></footer>
 <section id="supper" aria-label="The veillée">
@@ -142,6 +142,7 @@ function button(label:string,sub:string,handler:()=>void,disabled=false){
   return b
 }
 function sheet(title:string,text:string,buttons:HTMLButtonElement[]){
+  stopDelivery()
   record('sheet '+title)
   modal.dataset.sheet=title
   modal.scrollTop=0
@@ -264,7 +265,8 @@ function goal(){
     el('sheet').querySelector('button')!.className='secondary'
   }
 }
-function ending(){
+function ending(animate=false){
+  view.partyStart=animate?performance.now():-5000
   paused=true;view.gathering=true
   root.classList.add('gathering')
   view.canvas.parentElement!.inert=true
@@ -334,20 +336,48 @@ function report(){
     '<p>'+game.log.slice(0,3).join('<br>')+'</p></details>',[back(),button('Across the river',game.helped+'/4 this year',river),button('Check the hearth','',()=>{modal.close();select(0)})])
 }
 const owed=(g:Game)=>[g.hunger?g.hunger+' food':'',g.cold?quantity(g.cold,'logs'):''].filter(Boolean).join(' + ')
+function deliverySpace(){
+  if(root.classList.contains('receiving'))el('app').style.setProperty('--below',modal.offsetHeight+12+'px')
+}
+new ResizeObserver(deliverySpace).observe(modal)
+function stopDelivery(){
+  if(!view.delivery)return
+  root.classList.remove('receiving')
+  view.endDelivery()
+  el('parcel').textContent=''
+  delete el('parcel').dataset.arrived
+}
+function followCarrier(){
+  const trip=view.delivery!,badge=el('parcel')
+  const p=view.project(view.guests[trip.goods.food?0:1].position,1.58)
+  const x=Math.min(view.canvas.clientWidth-85,Math.max(85,p.x))
+  badge.style.transform='translate('+Math.round(x)+'px,'+Math.round(Math.max(43,p.y))+'px) translate(-50%,-100%)'
+  if(badge.dataset.arrived===String(trip.arrived))return
+  badge.dataset.arrived=String(trip.arrived)
+  badge.textContent=trip.arrived?'+'+resources(trip.goods)+' · home':
+    trip.goods.food&&trip.goods.logs?'From the island':trip.goods.food?'From the fishers':'From the woodcutters'
+  if(trip.arrived&&enabled&&!document.hidden)sounds?.cue('finish')
+}
 function milestone(){
   paused=true
   const d=day(game),n=needs(game)
-  const gift=resources(!d?game.thawCargo||{}:returns(game,true))
-  const received=gift?' The island sent '+gift+'.':''
+  const goods=!d?game.thawCargo||{}:d===420?returns(game,true):{}
+  const gift=resources(goods)
   const debt=owed(game)
   const title=!d?(game.lastHard?'The river thaws':'Four warm nights'):d===420?'The river freezes':d===280?'Autumn stores':'The summer run'
   const detail=!d?(game.lastHard?quantity(game.lastHard,'difficult nights')+'. Your neighbors made it through.':'Everyone ate and slept warm.')+
-    received+' Island households supplied · '+game.lastHelped+'/4. This year · '+appeal()+' '+(year(game)%2===0?'Expect a colder winter. ':'')+(!game.hallAt?'Choose where to host in the goal bar. ':'')+(game.population===4?'Invite Anne and Jacques to keep working during the roof raising.':'The six of you can plant again.'):
-    d===420?'Fishing and logging stop.'+received+' Four nights need '+(n.food-game.hunger)+' food and '+quantity(n.logs-game.cold,'logs')+'. '+(debt?'Still owed · '+debt+'. ':'')+(game.helped<4?'Help over ice brings supplies at thaw.':'All four families supplied.'):
+    ' Island households supplied · '+game.lastHelped+'/4. This year · '+appeal()+' '+(year(game)%2===0?'Expect a colder winter. ':'')+(!game.hallAt?'Choose where to host in the goal bar. ':'')+(game.population===4?'Invite Anne and Jacques to keep working during the roof raising.':'The six of you can plant again.'):
+    d===420?'Fishing and logging stop. Four nights need '+(n.food-game.hunger)+' food and '+quantity(n.logs-game.cold,'logs')+'. '+(debt?'Still owed · '+debt+'. ':'')+(game.helped<4?'Help over ice brings supplies at thaw.':'All four families supplied.'):
     d===280?'Bring in the last fish. '+(game.helped===4?'Both pairs are ready for winter.':appeal()):
     game.winters?'Fresh fish are running. '+appeal()+' You have until autumn to plant wheat.':
     'Fresh fish have arrived. Plant your last wheat and start baking. A sawmill can supply planks for warmer houses.'
-  sheet(title,'<p>'+detail+'</p>',[button('Continue','',()=>{modal.close();paused=false;render()}),button('Look around','Stay paused',()=>modal.close())])
+  const receipt=gift?'<b>'+[goods.food?'Fishers +'+goods.food+' food':'',goods.logs?'Woodcutters +'+goods.logs+' logs':''].filter(Boolean).join(' · ')+'</b>':''
+  sheet(title,receipt+'<p>'+detail+'</p>',[button('Continue','',()=>{modal.close();stopDelivery();paused=false;render()}),button('Look around','Stay paused',()=>{modal.close();stopDelivery()})])
+  if(gift){
+    root.classList.add('receiving')
+    deliverySpace()
+    view.showDelivery(game,goods)
+  }
 }
 function caption(i:number){
   const p=game.plots[i],s=sites[i],j=busy(game,i)
@@ -388,6 +418,7 @@ function select(i:number){
 function execute(o:Order){
   if(stale)return false
   if(modal.open)return false
+  stopDelivery()
   leaveParty()
   if(!apply(game,o)){say(issue(game,o)||'Unavailable');render();return false}
   run.trace.orders.push({...o,time:game.time})
@@ -398,7 +429,7 @@ function execute(o:Order){
   const won=o.action==='feast'||o.action==='loaves'
   if(won){
     hideAt=0
-    ending()
+    ending(true)
   }
   save(true);render();return true
 }
@@ -407,7 +438,8 @@ function action(i:number,a:Action){
   const title=a==='roof'&&available(game)<4?'Gather crew':a in hallNames?hallNames[a as keyof typeof hallNames]:a in plans?plans[a as Plan].name:
     a==='pair'?'Both homes':a==='share'?'One home':a==='ice'?'Ice fish':a==='cut'?'Cut once':a==='fish'?'Fish once':a==='pause'?(p.rest?'Resume':'Pause'):
     a==='cancel'?'Cancel order':a==='saw'?'Saw 4 planks':a==='invite'?'Invite two':confirmRemove?'Confirm removal':'Dismantle'
-  const detail=a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'?' · 2 hands':a==='roof'?' · 4 hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
+  const hold=a==='loaves'&&why?.includes('grain')&&game.plots.some(p=>p.building==='oven'&&!p.rest)
+  const detail=hold?'4 grain + 2 logs · Pause oven to save grain':a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'?' · 2 hands':a==='roof'?' · 4 hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
     a==='cut'?Math.min(p.stock,sites[i].far?5:3)+' logs'+(i===cedar?' · '+tripTime(game,a)+'s':''):
     a==='fish'?Math.min(game.catchLeft,3)+' food':
     a==='ice'?'2 food · 27s':a==='pause'?'After this trip':a==='remove'?'Recover half':resources(price(a,game,i)))
@@ -526,6 +558,7 @@ function render(){
 }
 function progress(n:number,stop:boolean){
   if(modal.open||stale)return
+  stopDelivery()
   leaveParty()
   for(let i=0;i<n;i++){
     const before=game.log[0],jobs=game.jobs.length
@@ -617,8 +650,10 @@ view.engine.runRenderLoop(()=>{
   }
   const audible=scoreOn&&enabled&&!document.hidden
   music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering)
+  if(!modal.open)stopDelivery()
   view.render(game,part,clock)
-  if(!view.gathering){
+  if(view.delivery)followCarrier()
+  else if(!view.gathering){
     const points=pins.map((pin,i)=>view.project(sites[i],pin.classList.contains('quiet')?.48:i===0?1.1:sites[i].terrain==='shore'?1.32:game.plots[i].building||sites[i].terrain==='trees'?1.72:.48))
     view.spaceIslandPins(points)
     pins.forEach((pin,i)=>{

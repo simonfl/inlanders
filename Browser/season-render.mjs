@@ -39,6 +39,7 @@ export async function check({url,call,value,folder,sleep}){
       return connect.call(this,target,...args)
     }
   }`})
+  if(url.searchParams.has('reduced'))await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
   const arrival=async()=>{
@@ -124,6 +125,47 @@ export async function check({url,call,value,folder,sleep}){
     assert.match(await value('document.querySelector("#sheet").innerText'),/Enable sounds/)
     assert.match(await value('document.querySelector("#sheet").innerText'),/Music on/)
     console.log('PASS mark retention at compaction, corrupt primary, failed recovery write and denied preferences')
+    return
+  }
+  if(url.searchParams.has('delivery')){
+    const bridge=url.searchParams.has('bridge')
+    const reduced=url.searchParams.has('reduced')
+    const receive=async(time,load,name)=>{
+      await wait('document.querySelector("#app.receiving #parcel")?.dataset.arrived')
+      const g=await value('inlandersYear.observe()')
+      assert.equal(g.time,time)
+      assert.match(await value('document.querySelector("#sheet b").textContent'),load)
+      if(reduced)assert.equal(await value('document.querySelector("#parcel").dataset.arrived'),'true')
+      if(!reduced&&time===540&&bridge){
+        await click('#sheet button:last-of-type')
+        assert(await value('!document.querySelector("#app.receiving")'))
+      }else{
+        await capture(name)
+        await wait('document.querySelector("#parcel").dataset.arrived==="true"')
+        assert.match(await value('document.querySelector("#parcel").textContent'),/home/)
+        if(!reduced)await capture(name+'-home')
+        await click('#sheet button:last-of-type')
+      }
+      assert(await value('document.querySelector("#pins").offsetWidth>0'))
+      assert.deepEqual(await value('inlandersYear.observe()'),g)
+      const run=await value('inlandersYear.trace()')
+      assert.deepEqual(JSON.parse(JSON.stringify(replay(run.trace,time))),g)
+    }
+    await value(`(()=>{
+      const api=inlandersYear,modal=document.querySelector('dialog')
+      modal.close()
+      for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut'],[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock'],[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house'],[14,'share'],...${bridge?"[[9,'bridge'],[13,'share']]":"[]"}]){
+        const o={at,action}
+        for(let t=0;t<420&&api.preview(o);t++){api.advance(1);modal.close()}
+        if(!api.order(o))throw Error(action)
+      }
+      while(api.observe().time<420){modal.close();api.advance(420-api.observe().time)}
+    })()`)
+    await receive(420,bridge?/Fishers \+2 food · Woodcutters \+3 logs/:/Woodcutters \+3 logs/,reduced?'reduced-delivery':bridge?'bridge-delivery':'ice-delivery')
+    assert(await value('inlandersYear.order({at:13,action:"share"})'))
+    await value('inlandersYear.advance(120)')
+    await receive(540,bridge?/Fishers \+3 food/:/Fishers \+2 food/,reduced?'reduced-thaw':'canoe-delivery')
+    console.log('PASS island return, immediate accounting, exact replay and dismissal',{bridge,reduced})
     return
   }
   if(url.searchParams.has('partial')){
@@ -289,6 +331,8 @@ export async function check({url,call,value,folder,sleep}){
       assert(await value('["hands","activity","stores","zoom","pins","orders"].every(id=>!document.getElementById(id).offsetWidth)'))
     }
     await table()
+    await capture(island?'island-arrival':'guest-arrival')
+    await sleep(2700)
     await capture(island?'island-party':'party')
     await click('#recap')
     await capture(island?'island-ending':'ending')

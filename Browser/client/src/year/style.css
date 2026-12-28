@@ -108,6 +108,19 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
 @media(max-height:540px) and (orientation:landscape){
   #app{overflow:auto}main{min-height:260px}
 }
+#parcel{display:none}
+#app.receiving>:not(main,dialog),#app.receiving :is(#pins,#zoom,#news){display:none}
+#app.receiving main{position:absolute;inset:0 0 calc(var(--below) + env(safe-area-inset-bottom)) 0;min-height:0}
+#app.receiving #parcel{display:block;position:absolute;left:0;top:0;padding:7px 10px;font-size:13px;font-weight:700;white-space:nowrap;border-radius:14px;background:#173831;color:#fff4cf;box-shadow:0 3px 9px #09282155;pointer-events:none}
+#app.receiving #parcel[data-arrived=true]{color:#173831;background:#ffe3a6}
+#app.receiving dialog{margin:auto auto max(8px,env(safe-area-inset-bottom));padding:14px 16px;max-height:56dvh}
+#app.receiving dialog::backdrop{background:transparent}
+#app.receiving #sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#app.receiving #sheet>*{margin:0}
+#app.receiving #sheet>:not(button){grid-column:1/-1}
+#app.receiving h1{font-size:25px}
+#app.receiving b{color:#27574a}
+#app.receiving p{font-size:14px;line-height:1.38}
 #supper{display:none}
 #app.gathering>:not(main,dialog,#supper),#app.gathering :is(#pins,#zoom,#news){display:none}
 #app.gathering main{position:absolute;inset:0;min-height:0}

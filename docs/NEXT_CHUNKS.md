@@ -1,4 +1,10 @@
-# Active experiment — Which shore hosts the veillée?
+# Active experiment — Can we see our neighbors return the favor?
+
+Vigie watched a woodcutter return three logs and a fisher send two food on `90b0062`. Both returns appeared as numbers behind a modal. Does seeing the households carry their gifts home and bring lanterns to supper make the help worth watching? A competing explanation is that the satisfying part is earning the supplies and a scene will only get in the way.
+
+Test one brief arrival inside the existing seasonal pause, with immediate controls, and a walk to the benches when the player hosts. Compare a single delivery at freeze, a split winter delivery at thaw and a year with no cargo at normal and accelerated speed. Reject if the player cannot identify the sender or goods, waits to act, loses their camera or mistakes an animation for a future delivery. Keep accounting on the same simulation tick and test replay. Hold broader seasonal changes and a multi-run collection.
+
+## Earlier experiment — Which shore hosts the veillée?
 
 **Decision after direct play, December 28.** Keep both sites and the four-person roof for Simon’s comparison. Vigie played a thaw without a bridge and another with one. The early invitation let two people keep harvesting and cutting cedar while four marched out to the hall. The alternative involved setting aside supplies and waiting for manual work to finish. The roster obscured who was waiting. On `90b0062` it names the returning worker needed for departure. Permanent island homes gain chimney smoke and Our story remembers the chosen site and meal. Keep the shorter mainland trip as its current advantage. The bridge is an investment and its usefulness later is part of the reward. Revisit balance if players cannot give a reason for either option beyond appearance.
 
