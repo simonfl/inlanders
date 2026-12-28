@@ -40,8 +40,45 @@ export async function check({url,call,value,folder,sleep}){
     }
   }`})
   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:url.searchParams.has('reduced')?'reduce':'no-preference'}]})
+  // Use one isolated profile across two builds. Start the second launch
+  // offline so it has to reopen the previous installed game first.
+  const upgrade=url.searchParams.has('upgrade')
+  const network=async offline=>{
+    await call('Network.enable')
+    await call('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:0,uploadThroughput:0})
+  }
+  if(upgrade)await network(true)
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
+  if(upgrade){
+    const paid=await value('JSON.parse(localStorage.getItem("test-paid-order"))')
+    const build='document.documentElement.dataset.build'
+    const state=()=>value('inlandersYear.observe()')
+    assert.equal(await value(build),paid.build)
+    assert.deepEqual(await state(),paid.game)
+    await network(false)
+    await wait('navigator.onLine')
+    const next=await value('fetch("/api/health").then(r=>r.json()).then(r=>r.build)')
+    assert.notEqual(next,paid.build)
+    const reload=async expected=>{
+      await value('window.leaving=true')
+      await call('Page.reload')
+      await wait('!window.leaving&&!!window.inlandersYear')
+      assert.equal(await value(build),expected)
+      assert.deepEqual(await state(),paid.game)
+      assert.deepEqual(await value('inlandersYear.trace().marks'),paid.marks)
+    }
+    await reload(next)
+    await wait(`caches.match('/seasons/index.html').then(r=>r?.text()).then(t=>!!t?.includes('data-build="${next}"'))`)
+    await wait('navigator.serviceWorker.ready.then(r=>!r.installing&&!r.waiting&&r.active?.state==="activated")')
+    await network(true)
+    await reload(next)
+    await click('#menu')
+    await capture('installed-upgrade')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Ready offline/)
+    console.log('PASS old offline → live upgrade → new offline with paid work and mark',paid.build,next)
+    return
+  }
   const arrival=async()=>{
     await wait('!!document.querySelector("#arrival") && document.querySelector("dialog").open')
     const colors=await value(`(()=>{
@@ -56,6 +93,27 @@ export async function check({url,call,value,folder,sleep}){
     console.log('Opening map colors',colors)
   }
   await arrival()
+  if(url.searchParams.has('install')){
+    await wait('!!navigator.serviceWorker.controller')
+    const paid=await value(`(()=>{
+      document.querySelector('dialog').close()
+      const api=inlandersYear
+      api.order({at:1,action:'cut'})
+      api.order({at:3,action:'cut'})
+      api.advance(21)
+      api.order({at:7,action:'field'})
+      api.advance(4)
+      document.querySelector('#mark').click()
+      const paid={game:api.observe(),marks:api.trace().marks,build:document.documentElement.dataset.build}
+      localStorage.setItem('test-paid-order',JSON.stringify(paid))
+      return paid
+    })()`)
+    assert.equal(paid.game.stock.logs,4)
+    assert.equal(paid.game.jobs[0].plan,'field')
+    assert.deepEqual(paid.marks,[25])
+    console.log('PASS installed first build with paid field at 25s',paid.build)
+    return
+  }
   if(url.searchParams.has('outage')){
     // Real service worker and isolated local village. Fail only this page's
     // first two review posts after returning online, then use the real host.
@@ -297,6 +355,62 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS paused oven to hold, 2 winter shortcuts, save/reload, replay, release')
     return
   }
+  if(url.searchParams.has('relief')){
+    const withdraw=url.searchParams.has('withdraw')
+    const start=await value(`(()=>{
+      document.querySelector('dialog').close()
+      const api=inlandersYear
+      if(!api.order({at:14,action:'share'}))throw Error('woodcutters')
+      api.advance(135)
+      return api.observe()
+    })()`)
+    assert.equal(start.hunger,2)
+    await click('#actions button:nth-child(2)')
+    await click('[data-action=fish]')
+    if(withdraw){
+      await click('#actions button:nth-child(2)')
+      await click('[data-action=cancel]')
+      await click('#next')
+    }else await click('#play') // let the 1× clock reach summer
+    await wait('document.querySelector("dialog[open]")?.dataset.sheet==="The summer run"')
+    const message=await value('document.querySelector("#sheet").innerText')
+    await capture(withdraw?'summer-idle':'summer-return')
+    await click('#sheet button:last-child')
+    if(withdraw){
+      assert.match(message,/Fish the bend while neighbors gather relief/)
+      await click('#actions button:nth-child(2)')
+      assert(await value('!!document.querySelector("[data-action=fish]:enabled")'))
+      console.log('PASS cancelled trip restores fishing advice at summer')
+      return
+    }
+    assert.match(message,/Louis will bring 3 food in 16s/)
+    const g=await value('inlandersYear.observe()')
+    assert.equal(g.time,140)
+    await value('window.leaving=true')
+    await call('Page.reload')
+    await wait('!window.leaving&&!!window.inlandersYear')
+    assert.deepEqual(await value('inlandersYear.observe()'),g)
+    await click('#hands')
+    await click('#sheet [data-worker="0"]')
+    await capture('relief-focus')
+    assert.match(await value('document.querySelector("#title").innerText'),/Jeanne · Relief · Finding food · 24s/)
+    assert(!await value('!!document.querySelector("[data-action=cancel]")'))
+    await click('#actions button:last-child')
+    await click('#hands')
+    await click('#sheet [data-worker="1"]')
+    assert.match(await value('document.querySelector("#title").innerText'),/Fishing · 16s/)
+    assert(await value('!!document.querySelector("[data-action=cancel]")'))
+    await click('#actions button:last-child')
+    await click('#hands')
+    await click('#sheet [data-worker="0"]')
+    await value('inlandersYear.advance(24)')
+    assert.match(await value('document.querySelector("#title").innerText'),/Relief delivered/)
+    assert.equal(await value('inlandersYear.observe().stock.food'),3)
+    await click('#actions button')
+    assert(await value('!!document.querySelector("[data-action=fish]")'))
+    console.log('PASS 1× catch forecast, reload, overlapping workers, delivered relief and site orders')
+    return
+  }
   if(url.searchParams.has('plans')){
     await call('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true})
     const before=await value(`(()=>{
@@ -413,6 +527,7 @@ export async function check({url,call,value,folder,sleep}){
       return api.trace().id
     })()`)
     await click('[data-site="16"]')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Meals before freeze · 6 food/)
     await capture('supper-incoming')
     assert.match(await value('document.querySelector("#sheet [data-action=loaves]").innerText'),/0 logs left[\s\S]*with deliveries/)
     await click('#sheet button')
@@ -420,7 +535,7 @@ export async function check({url,call,value,folder,sleep}){
     await click('#actions button')
     assert(await value('!!document.querySelector("#goal.ready")'))
     await capture('supper-before-freeze')
-    assert.match(await value('document.querySelector("#sheet").innerText'),/Before freeze · 3 more food/)
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Meals before freeze · 3 food/)
     assert.match(await value('document.querySelector("#sheet [data-action=shared]").innerText'),/26 food[\s\S]*Food short in 2:22/)
     await click('#sheet [data-action=loaves]')
     await click('#tend')

@@ -1,4 +1,4 @@
-import {beds,built,busy,fishers,frozen,invitationReady,plans,sites,waitForCrossing,woodcutters,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
+import {beds,built,busy,fishers,frozen,invitationReady,issue,names,plans,quantity,sites,waitForCrossing,woodcutters,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
 
 export function openingHint(g:Game){
   if(g.time>=140)return
@@ -19,6 +19,26 @@ export function openingHint(g:Game){
     if(g.plots.some(p=>p.ripe>g.time))return 'Wheat growing · keep food for the wait'
     if(g.stock.grain>=2)return 'Baking takes 1 log for every 2 grain'
   }
+}
+
+// At summer's start a relief worker and an ordinary fisher can be
+// sharing the bend. Report paid work before suggesting another order.
+export function summerRelief(g:Game){
+  const resource=g.hunger?'food':'logs'
+  const incoming=g.jobs.filter(j=>j.gain[resource]&&j.kind!=='rescue')
+  const remaining=(j:Game['jobs'][number])=>2*j.walk+j.work-j.age
+  if(incoming.length){
+    const first=incoming.sort((a,b)=>remaining(a)-remaining(b))[0]
+    const together=incoming.filter(j=>remaining(j)===remaining(first)&&j.at===first.at)
+    const amount=together.reduce((sum,j)=>sum+j.gain[resource]!,0)
+    const who=together.map(j=>names[j.id]).join(' and ')
+    return who+' will bring '+quantity(amount,resource)+' in '+remaining(first)+'s.'
+  }
+  const relief=g.jobs.find(j=>j.kind==='rescue'&&j.gain[resource])
+  if(g.hunger&&!issue(g,{at:2,action:'fish'}))
+    return relief?'Fish the bend while neighbors gather relief.':'Fish the bend for food.'
+  if(relief)return names[relief.id]+' will bring '+quantity(relief.gain[resource]!,resource)+' in '+remaining(relief)+'s.'
+  return 'A free neighbor can gather relief.'
 }
 
 // Permanent invitations and this year's trade are separate. A boat still

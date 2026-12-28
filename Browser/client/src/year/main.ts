@@ -3,7 +3,7 @@ import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {reviewMirror} from './mirror.ts'
 import {openCheckpoint,preference} from './checkpoint.ts'
 import {Bend} from './bend.ts'
-import {hallNeeds,openingHint,supperAdvice} from './guidance.ts'
+import {hallNeeds,openingHint,summerRelief,supperAdvice} from './guidance.ts'
 import {foodTarget,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
 import {RiverMusic} from './riverMusic.ts'
@@ -288,7 +288,7 @@ function supperMenu(){
   const wait=button('Keep preparing','',()=>modal.close())
   wait.className='secondary'
   sheet('Supper for ten','<p>Winter reserve · '+n.food+' food and '+quantity(n.logs,'logs')+
-    (meals?'<br>Before freeze · '+meals+' more food':'')+
+    (meals?'<br>Meals before freeze · '+meals+' food':'')+
     '<br>Forecast if current work continues</p>',[wait,...choices])
 }
 function fishingDeadline(){
@@ -498,7 +498,7 @@ function milestone(){
     ' You supplied '+game.lastHelped+'/4 island homes. '+appeal()+(year(game)%2===0?' A colder winter lies ahead.':'')+(game.population===4?' Invite Anne and Jacques before raising the roof to keep two hands free.':!game.hallAt?' Choose a hall site in the goal bar.':''):
     d===420?'Fishing and logging stop. Four nights need '+(n.food-game.hunger)+' food and '+quantity(n.logs-game.cold,'logs')+'. '+(debt?'Still owed · '+debt+'. ':'')+(game.helped<4?'Help over ice brings supplies at thaw.':'All four families supplied.'):
     d===280?'Bring in the last fish. '+(game.helped===4?'Both pairs are ready for winter.':appeal()):
-    debt?'Fresh fish are running. Still needed · '+debt+'. '+(built(game,'dock')?'Check the pier.':'Fish the bend while neighbors gather relief.'):
+    debt?'Fresh fish are running. Still needed · '+debt+'. '+summerRelief(game):
     game.winters?'Fresh fish are running. '+appeal()+' You have until autumn to plant wheat.':
     'Fresh fish have arrived. Plant your last wheat and start baking. A sawmill can supply planks for warmer houses.'
   const receipt=gift?'<b>Received · '+[goods.food?'Fishers +'+goods.food+' food':'',goods.logs?'Woodcutters +'+goods.logs+' logs':''].filter(Boolean).join(' · ')+'</b>':''
@@ -521,9 +521,7 @@ function pierTrip(){
 function caption(i:number){
   const p=game.plots[i],s=sites[i],j=busy(game,i)
   const held=p.hold?' · '+Math.min(4,game.stock.grain)+'/4 grain held':''
-  if(watchedJob?.kind==='rescue'&&watchedJob.at===i&&game.jobs.includes(watchedJob)){
-    return 'Relief · '+watchedJob.what+' · '+(2*watchedJob.walk+watchedJob.work-watchedJob.age)+'s'
-  }
+  // Site captions always describe the orders available at that site.
   if(j&&isPierTrip(j))return pierTrip()+(p.rest?' · Pausing':deepWater(game)?' · Deep water':'')
   if(j)return (s.terrain==='shore'?guestStatus(i)+' · ':'')+j.what+' · '+(j.work+j.walk*2-j.age)+'s'+held
   if(isHall(i)){
@@ -679,12 +677,18 @@ function orders(safe:number){
   const i=selected,p=game.plots[i]
   const bonus=building==='field'&&sites[i].far?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
   const waiting=game.roofBooked&&!game.hunger&&!game.cold&&el('hands').offsetWidth
-  el('title').textContent=i<0?waiting?'Supplies held · new orders can delay the roof':guide():building?plans[building].name+' · '+plans[building].info+bonus:
+  // Watching automatic relief must never offer a different worker's
+  // Cancel button, even when the relief trip ends while this view is open.
+  const relief=watchedJob?.kind==='rescue'&&watchedJob.at===i?watchedJob:undefined
+  el('title').textContent=relief?names[relief.id]+' · '+(game.jobs.includes(relief)?
+    'Relief · '+relief.what+' · '+(2*relief.walk+relief.work-relief.age)+'s':'Relief delivered'):
+    i<0?waiting?'Supplies held · new orders can delay the roof':guide():building?plans[building].name+' · '+plans[building].info+bonus:
     (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
   const oven=ovenSite()
   const policy=isHall(i)&&game.hall===2&&!game.celebrated&&oven>=0?
     [game.plots[oven].hold?button('Oven',Math.min(4,game.stock.grain)+'/4 held',()=>select(oven)):action(oven,'hold')]:[]
-  const actions=i<0&&frozen(game)?[button('Island',game.helped+'/4 this year',river),
+  const actions=relief?[button(sites[i].name,'Site orders',()=>select(i)),button('Back','',()=>select(-1))]:
+    i<0&&frozen(game)?[button('Island',game.helped+'/4 this year',river),
     button('Ice fish','2 food',()=>select(2)),button('Places','All sites',directory),
     ...(safe?[button('To thaw',quantity(safe,'safe nights'),report)]:[])]:
     i<0?[button('Wood',built(game,'yard')?'Yard':'Cut a grove',()=>{
