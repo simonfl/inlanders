@@ -173,11 +173,19 @@ function goal(){
 }
 function ending(){
   const g=game
+  paused=true;view.gathering=true;view.home()
+  view.camera.target.set(sites[hall].x,0,sites[hall].z-.6);view.scale(2.75)
+  el('pins').hidden=true
+  render()
   sheet('Both shores, one table',
     '<p>Anne sets out six places. Jacques pulls up another bench for the island families. Tonight, there’s room for everyone.</p>'+
     '<p>✓ Village complete · Year '+(Math.floor(g.celebrated/540)+1)+'<br>First warm winter · Year '+g.warmWinter+'<br>Six neighbors · four island homes</p>',
     [button('See the gathering','Stay paused',()=>modal.close()),
-     button('Keep tending','Continue freely',()=>{modal.close();paused=false;render()})])
+     button('Keep tending','Continue freely',()=>{modal.close();leaveParty();paused=false;render()})])
+}
+function leaveParty(){
+  if(!view.gathering)return
+  view.gathering=false;view.home();el('pins').hidden=false
 }
 function appeal(){
   if(year(game)%3===1)return 'Fishers need 2 logs each. Woodcutters need 3 food each.'
@@ -247,11 +255,12 @@ function caption(i:number){
   return s.far?'Rich soil · 12 grain':walk(i)+'s from the hearth'
 }
 function select(i:number){
-  selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
+  leaveParty();selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
   render()
 }
 function execute(o:Order){
   if(modal.open)return false
+  leaveParty()
   if(!apply(game,o)){say(issue(game,o)||'Unavailable');render();return false}
   run.trace.orders.push({...o,time:game.time})
   if(enabled)sounds?.cue('place')
@@ -260,7 +269,7 @@ function execute(o:Order){
   selected=-1;view.selected=-1;building=null
   const won=o.action==='feast'||o.action==='loaves'
   if(won){
-    paused=true;hideAt=0;view.home();view.camera.target.set(sites[hall].x,0,sites[hall].z-.5);view.scale(2.25)
+    hideAt=0
     ending()
   }
   save(true);render();return true
@@ -291,8 +300,9 @@ function action(i:number,a:Action){
 function guide(){
   const g=game,n=needs(game)
   if(g.hunger||g.cold)return 'Needed now · '+owed(g)+' · gathering relief'
+  if(g.celebrated)return view.gathering?'Both shores together · Play to keep tending':'Your village is complete · tend it freely'
+  if(g.hall===2&&g.warmWinter&&g.population===6&&beds(g)>=6&&homes(g)===4)return 'Select the hall to choose supper'
   if(frozen(g))return n.tonight+' nights left · '+g.helped+'/4 island families helped'
-  if(g.celebrated)return 'Your village is complete · tend it freely'
   if(invitationReady(g))return 'Anne and Jacques can join you · tap Invite above'
   if(g.winters && g.population===4 && beds(g)<6)return 'Three houses make room for Anne and Jacques'
   if(g.time<45 && !g.jobs.length&&!g.stock.logs)return 'Cut a grove and fish at the bend'
@@ -368,6 +378,7 @@ function render(){
 }
 function progress(n:number,stop:boolean){
   if(modal.open)return
+  leaveParty()
   for(let i=0;i<n;i++){
     const before=game.log[0],jobs=game.jobs.length
     tick(game)
@@ -379,8 +390,8 @@ function progress(n:number,stop:boolean){
 el('menu').onclick=menu;el('ledger').onclick=report;el('goal').onclick=goal
 view.onSelect=select;view.onBoat=river
 el('mark').onclick=()=>{run.marks.push(game.time);record('mark');save(true);say('Marked for review · '+fmt(game.time))}
-el('play').onclick=()=>{unlock();paused=!paused;record(paused?'pause':'play');render();save(true)}
-el('speed').onclick=()=>{unlock();speed=speed===1?3:speed===3?6:1;paused=false;record('speed '+speed);render()}
+el('play').onclick=()=>{leaveParty();unlock();paused=!paused;record(paused?'pause':'play');render();save(true)}
+el('speed').onclick=()=>{leaveParty();unlock();speed=speed===1?3:speed===3?6:1;paused=false;record('speed '+speed);render()}
 el('next').onclick=()=>{hideAt=0;paused=true;progress(150,true);save(true)}
 Array.from(el('zoom').children).forEach((b,i)=>(b as HTMLElement).onclick=()=>{if(i===2)view.home();else view.scale(i===0?1.22:1/1.22);record('camera')})
 view.canvas.parentElement!.addEventListener('pointerup',()=>record('camera'))
@@ -427,6 +438,6 @@ view.engine.runRenderLoop(()=>{
     const p=view.project(sites[i],pin.classList.contains('quiet')?.48:i===0?1.1:sites[i].terrain==='shore'?1.32:game.plots[i].building||sites[i].terrain==='trees'?1.72:.48)
     pin.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)'
   })
-  const news=now<hideAt?message:game.log[0]||''
+  const news=view.gathering?'':now<hideAt?message:game.log[0]||''
   if(el('news').textContent!==news)el('news').textContent=news
 })

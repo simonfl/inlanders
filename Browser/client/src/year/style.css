@@ -25,7 +25,7 @@ canvas,#pins,#snow{position:absolute;inset:0;width:100%;height:100%;display:bloc
 #pins button{pointer-events:auto;position:absolute;top:0;left:0;width:44px;height:44px;border:none;background:radial-gradient(circle,#234738ea 0 36%,#fff3c9 38% 40%,transparent 42%);color:#fff8da;padding:0;font:bold 16px/44px Georgia;filter:drop-shadow(0 2px 3px #1f38274a)}
 #pins button.quiet{background:none;color:transparent;filter:none}
 #pins button.quiet:focus-visible{background:#234738;color:#fff;border-radius:50%}
-#goal{border:0;border-radius:0;padding:4px 14px;text-align:left;background:#eae2c9;color:#3a503a;font-size:13px}
+#goal{border:0;font-weight:650;border-radius:0;padding:4px 14px;text-align:left;background:#eae2c9;color:#3a503a;font-size:13px}
 #goal.ready{background:#ffc970;color:#2f3724}
 main,#pins button{touch-action:none!important}
 #pins button:hover{cursor:pointer}
@@ -52,6 +52,8 @@ footer button{padding:6px 8px;font-size:13px;flex:auto}
 footer #speed{min-width:44px;flex:none}
 dialog{max-width:min(410px,94vw);padding:23px 22px 20px;background:var(--linen);color:inherit;border-radius:20px;border:1px solid var(--rim);box-shadow:0 20px 70px #09282159;max-height:86dvh}
 dialog::backdrop{background:#152f28a6}
+dialog button:first-of-type small,dialog button.primary small{color:#f9e6b6;letter-spacing:normal}
+#pins[hidden]{display:none}
 dialog small{letter-spacing:.09em;color:#876236}
 dialog h1{font:32px Georgia;margin:7px 0 14px}
 dialog p{line-height:1.5}

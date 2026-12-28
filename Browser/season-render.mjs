@@ -22,6 +22,58 @@ export async function check({url,call,value,folder,sleep}){
   }
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
+  if(url.searchParams.has('ending')){
+    const prepare=await value(`(()=>{
+      const api=window.inlandersYear
+      document.querySelector('dialog').close()
+      const step=n=>{api.advance(n);document.querySelector('dialog').close()}
+      for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut'],[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock'],[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house'],[13,'pair'],[14,'pair'],[6,'saw'],[12,'house']]){
+        if(at===6&&action==='saw'&&api.observe().helped===4){
+          while(api.observe().time<540)step(540-api.observe().time)
+        }
+        const o={at,action}
+        for(let t=0;t<540&&api.preview(o);t++)step(1)
+        if(!api.order(o))throw Error('failed '+action)
+      }
+      while(api.observe().time<850&&api.preview({at:0,action:'invite'}))step(1)
+      return document.querySelector('#goal').innerText
+    })()`)
+    console.log(prepare)
+    assert.match(prepare,/Invite Anne/)
+    await click('#goal')
+    await capture('invite')
+    await click('#sheet button.primary')
+    assert.equal(await value('inlandersYear.observe().population'),6)
+    const result=await value(`(()=>{
+      const api=window.inlandersYear
+      for(const [at,action] of [[6,'saw'],[15,'frame'],[6,'saw'],[6,'saw'],[15,'roof']]){
+        const o={at,action}
+        for(let t=0;t<180&&api.preview(o);t++){api.advance(1);document.querySelector('dialog').close()}
+        if(!api.order(o))return 'failed '+action
+      }
+      for(let t=0;t<180&&api.preview({at:15,action:'feast'});t++){api.advance(1);document.querySelector('dialog').close()}
+      return api.observe().hall
+    })()`)
+    assert.equal(result,2)
+    await capture('village')
+    await click('[data-site="15"]')
+    await click('[data-action="feast"]')
+    await capture('ending')
+    assert.match(await value('document.querySelector("dialog h1").innerText'),/one table/)
+    await click('#sheet button')
+    await capture('party')
+    const final=await value('inlandersYear.observe()')
+    assert(final.celebrated)
+    await call('Page.reload')
+    await sleep(2000)
+    await wait('!!window.inlandersYear')
+    assert.deepEqual(await value('inlandersYear.observe()'),final)
+    await click('#goal')
+    await click('#sheet button:last-child')
+    await wait('inlandersYear.observe().time>'+final.time)
+    console.log('PASS invite, gathering, reload and free play at',final.time)
+    return
+  }
   await click('#sheet button')
   await value('if(document.querySelector("#play").textContent.includes("Pause"))document.querySelector("#play").click()')
   await capture('spring')

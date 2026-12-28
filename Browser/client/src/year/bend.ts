@@ -40,6 +40,8 @@ export class Bend {
   onSelect:(site:number)=>void=()=>{}
   onBoat:()=>void=()=>{}
   marker:Mesh
+  gathering=false
+  guests:TransformNode[]=[]
   private state?:Game
   private dirty=true
   zoom=1
@@ -77,6 +79,7 @@ export class Bend {
     this.resize()
     this.inputs()
     for(let i=0;i<6;i++)this.actors.push(this.person(i))
+    for(let i=0;i<4;i++)this.guests.push(this.person(i+2))
     for(let i=0;i<7;i++)this.smoke.push(this.ball(this.actors[0],0,0,0,.27,.26,.24,'#fff8da'))
     for(const m of this.smoke)m.parent=null
   }
@@ -231,7 +234,7 @@ export class Bend {
     const edge=new TransformNode('edge',this.scene);edge.parent=r
     for(let i=0;i<184;i++){
       const x=rand(i)*36-18,z=rand(300+i)*24-12
-      if(Math.abs(x-river(z))<2.1 || (x>-11.65 && x<10.4 && Math.abs(z)<6.75))continue
+      if(distance(sites[hall],{x,z})<4.8 || Math.abs(x-river(z))<2.1 || (x>-11.65 && x<10.4 && Math.abs(z)<6.75))continue
       this.tree(edge,x,z,.6+rand(700+i)*.86,i)
     }
     for(let i=0;i<76;i++){
@@ -306,13 +309,16 @@ export class Bend {
           this.ball(r,q*1.53,2,-.91,.48,.64,.48,'#ffc455')
         }
         for(let n=-4;n<=4;n++)this.cone(r,n*.32,1.77+n*n*.019,-.93,.035,.31,n%2?clay:'#ffc455',.29)
-        this.box(r,0,.52,-1.45,2.8,.15,.79,straw)
+        this.box(r,0,.52,-1.85,3.35,.15,.79,straw)
+        this.box(r,0,.61,-1.85,3.38,.035,.34,clay)
+        for(const q of [-1,1]){
+          this.box(r,q*1.35,.26,-1.85,.2,.52,.73,timber)
+          this.cone(r,q*1.53,.83,-1.85,.14,.4,'#fff3bf',.14)
+          this.ball(r,q*1.53,1.09,-1.85,.11,.18,.11,'#ff8936')
+        }
         for(let n=0;n<6;n++){
           const x=-1.14+n*.46
-          this.ball(r,x,.67,-1.47,.32,.17,.28,'#b86430')
-          this.cone(r,x,.43,-2,.4,.68,['#994736','#406854','#375476'][n%3],.28)
-          this.ball(r,x,.92,-2,.35,.38,.34,'#efbd8a')
-          this.cone(r,x,1.08,-2,.4,.17,n%2?'#fff0b4':'#b65234',.32)
+          this.ball(r,x,.73,-1.85,.32,.2,.27,n%2?'#ecaa4f':'#863e25')
         }
       }
     }else if(stage>=0){
@@ -373,7 +379,7 @@ export class Bend {
   }
   render(g:Game,fraction:number,clock:number){
     this.state=g
-    const focus=this.hover>=0?this.hover:this.selected
+    const focus=this.gathering?-1:this.hover>=0?this.hover:this.selected
     this.marker.setEnabled(focus>=0)
     if(focus>=0){
       const t=sites[focus]
@@ -409,12 +415,27 @@ export class Bend {
     boat.rotation.y=.45
     this.paddling=false
     sites.forEach((_,i)=>this.plot(g,i))
+    const table=sites[hall]
+    const partyTime=performance.now()/1000
+    this.guests.forEach((r,i)=>{
+      r.setEnabled(this.gathering)
+      if(!this.gathering)return
+      r.position.set(table.x+(i-1.5)*.71,.04,table.z-1.18)
+      r.rotation.y=Math.PI
+      const parts=r.getChildMeshes()
+      parts[7].setEnabled(false)
+      parts[4].rotation.x=-.75+.6*Math.sin(2*partyTime+i*2)
+    })
     this.actors.forEach((r,i)=>{
       r.setEnabled(i<g.population)
       const j=g.jobs.find(t=>t.id===i)
       const origin={x:sites[0].x+(i%3-1)*.65,z:-(1.5+Math.floor(i/3)*.57)}
       let x=origin.x,z=origin.z,step=0,chop=0,loaded=false
-      if(j){
+      if(this.gathering){
+        x=table.x+(i-2.5)*.56;z=table.z-2.52
+        r.rotation.y=.14*Math.sin(partyTime+i)
+        chop=-.85+.55*Math.sin(2*partyTime+i*1.6)
+      }else if(j){
         const age=j.age+fraction,back=age>=j.walk+j.work
         const pct=back?1-(age-j.walk-j.work)/j.walk:Math.min(1,age/j.walk)
         const route=path(j.at,j.route)
