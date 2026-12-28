@@ -366,12 +366,12 @@ function milestone(){
   const debt=owed(game)
   const title=!d?(game.lastHard?'The river thaws':'Four warm nights'):d===420?'The river freezes':d===280?'Autumn stores':'The summer run'
   const detail=!d?(game.lastHard?quantity(game.lastHard,'difficult nights')+'. Your neighbors made it through.':'Everyone ate and slept warm.')+
-    ' Island households supplied · '+game.lastHelped+'/4. This year · '+appeal()+' '+(year(game)%2===0?'Expect a colder winter. ':'')+(!game.hallAt?'Choose where to host in the goal bar. ':'')+(game.population===4?'Invite Anne and Jacques to keep working during the roof raising.':'The six of you can plant again.'):
+    ' You supplied '+game.lastHelped+'/4 island homes. '+appeal()+(year(game)%2===0?' A colder winter lies ahead.':'')+(game.population===4?' Invite Anne and Jacques before raising the roof to keep two hands free.':!game.hallAt?' Choose a hall site in the goal bar.':''):
     d===420?'Fishing and logging stop. Four nights need '+(n.food-game.hunger)+' food and '+quantity(n.logs-game.cold,'logs')+'. '+(debt?'Still owed · '+debt+'. ':'')+(game.helped<4?'Help over ice brings supplies at thaw.':'All four families supplied.'):
     d===280?'Bring in the last fish. '+(game.helped===4?'Both pairs are ready for winter.':appeal()):
     game.winters?'Fresh fish are running. '+appeal()+' You have until autumn to plant wheat.':
     'Fresh fish have arrived. Plant your last wheat and start baking. A sawmill can supply planks for warmer houses.'
-  const receipt=gift?'<b>'+[goods.food?'Fishers +'+goods.food+' food':'',goods.logs?'Woodcutters +'+goods.logs+' logs':''].filter(Boolean).join(' · ')+'</b>':''
+  const receipt=gift?'<b>Received · '+[goods.food?'Fishers +'+goods.food+' food':'',goods.logs?'Woodcutters +'+goods.logs+' logs':''].filter(Boolean).join(' · ')+'</b>':''
   sheet(title,receipt+'<p>'+detail+'</p>',[button('Continue','',()=>{modal.close();stopDelivery();paused=false;render()}),button('Look around','Stay paused',()=>{modal.close();stopDelivery()})])
   if(gift){
     root.classList.add('receiving')
@@ -439,7 +439,7 @@ function action(i:number,a:Action){
     a==='pair'?'Both homes':a==='share'?'One home':a==='ice'?'Ice fish':a==='cut'?'Cut once':a==='fish'?'Fish once':a==='pause'?(p.rest?'Resume':'Pause'):
     a==='cancel'?'Cancel order':a==='saw'?'Saw 4 planks':a==='invite'?'Invite two':confirmRemove?'Confirm removal':'Dismantle'
   const hold=a==='loaves'&&why?.includes('grain')&&game.plots.some(p=>p.building==='oven'&&!p.rest)
-  const detail=hold?'4 grain + 2 logs · Pause oven to save grain':a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'?' · 2 hands':a==='roof'?' · 4 hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
+  const detail=hold?resources(price(a,game,i))+' · Pause oven to save grain':a in hallNames?resources(price(a,game,i))+(why?' · '+why:a==='frame'?' · 2 hands':a==='roof'?' · 4 hands':''):why || (a==='share'||a==='pair'?'Send '+resources(price(a,game,i))+' · '+tripTime(game,a)+'s':
     a==='cut'?Math.min(p.stock,sites[i].far?5:3)+' logs'+(i===cedar?' · '+tripTime(game,a)+'s':''):
     a==='fish'?Math.min(game.catchLeft,3)+' food':
     a==='ice'?'2 food · 27s':a==='pause'?'After this trip':a==='remove'?'Recover half':resources(price(a,game,i)))

@@ -636,7 +636,10 @@ export class Bend {
     boat.rotation.y=.45
     this.paddling=false
     sites.forEach((_,i)=>this.plot(g,i))
-    const table=sites[hallSite(g)]
+    // Cut away the foreground grove for the island table's left aisle.
+    const host=hallSite(g)
+    this.plots[cedar].setEnabled(!(this.gathering&&host===islandHall))
+    const table=sites[host]
     const now=performance.now(),partyTime=this.motion?now/1000:0
     const elapsed=this.motion?(now-this.partyStart)/1000:5
     this.bundles.forEach(load=>load.setEnabled(false))

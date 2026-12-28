@@ -119,7 +119,7 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
 #app.receiving #sheet>*{margin:0}
 #app.receiving #sheet>:not(button){grid-column:1/-1}
 #app.receiving h1{font-size:25px}
-#app.receiving b{color:#27574a}
+#app.receiving b{color:#27574a;font-size:14px;text-wrap:balance}
 #app.receiving p{font-size:14px;line-height:1.38}
 #supper{display:none}
 #app.gathering>:not(main,dialog,#supper),#app.gathering :is(#pins,#zoom,#news){display:none}

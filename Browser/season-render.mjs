@@ -39,7 +39,7 @@ export async function check({url,call,value,folder,sleep}){
       return connect.call(this,target,...args)
     }
   }`})
-  if(url.searchParams.has('reduced'))await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
+  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:url.searchParams.has('reduced')?'reduce':'no-preference'}]})
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
   const arrival=async()=>{
@@ -132,10 +132,12 @@ export async function check({url,call,value,folder,sleep}){
     const reduced=url.searchParams.has('reduced')
     const receive=async(time,load,name)=>{
       await wait('document.querySelector("#app.receiving #parcel")?.dataset.arrived')
+      assert.equal(await value('document.querySelector("#parcel").dataset.arrived'),String(reduced))
       const g=await value('inlandersYear.observe()')
       assert.equal(g.time,time)
-      assert.match(await value('document.querySelector("#sheet b").textContent'),load)
-      if(reduced)assert.equal(await value('document.querySelector("#parcel").dataset.arrived'),'true')
+      const receipt=await value('document.querySelector("#sheet b").textContent')
+      assert.match(receipt,/^Received · /)
+      assert.match(receipt,load)
       if(!reduced&&time===540&&bridge){
         await click('#sheet button:last-of-type')
         assert(await value('!document.querySelector("#app.receiving")'))
@@ -461,6 +463,7 @@ export async function check({url,call,value,folder,sleep}){
   for(const name of ['summer','autumn','winter','thaw']){
     await value('inlandersYear.advance(150)')
     await wait('document.querySelector("dialog").open')
+    assert.equal(await value('document.querySelector("#app").classList.contains("receiving")'),name==='winter')
     const then=await value('inlandersYear.observe().time')
     await value('inlandersYear.advance(10)')
     assert.equal(await value('inlandersYear.observe().time'),then)
