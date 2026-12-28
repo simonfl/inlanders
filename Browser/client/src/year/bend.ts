@@ -100,7 +100,7 @@ export class Bend {
     this.engine.setSize(Math.max(1,Math.round(width/this.engine.getHardwareScalingLevel())),
       Math.max(1,Math.round(height/this.engine.getHardwareScalingLevel())))
     const a=width/height
-    const w=Math.max(12.65,6.45*a)/this.zoom
+    const w=this.gathering?Math.max(3.6,2.95*a):Math.max(12.65,6.45*a)/this.zoom
     this.camera.orthoLeft=-w;this.camera.orthoRight=w
     this.camera.orthoTop=w/a;this.camera.orthoBottom=-w/a
     this.camera.getProjectionMatrix(true)

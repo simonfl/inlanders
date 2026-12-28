@@ -108,4 +108,22 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
 @media(max-height:540px) and (orientation:landscape){
   #app{overflow:auto}main{min-height:260px}
 }
+#supper{display:none}
+#app.gathering>:not(main,dialog,#supper),#app.gathering :is(#pins,#zoom,#news){display:none}
+#app.gathering main{position:absolute;inset:0;min-height:0}
+#app.gathering #supper{display:flex;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;color:#fff6df;background:linear-gradient(#0d281fde,transparent 32%,transparent 67%,#0d281ff5);padding:max(18px,env(safe-area-inset-top)) 8px max(18px,env(safe-area-inset-bottom))}
+#supper h1{font:clamp(26px,6vw,42px) Georgia;margin:4px 0;text-shadow:0 1px 6px #112920;outline:none}
+#supper small{font-weight:700;color:#ffdf95;text-transform:uppercase;letter-spacing:.14em}
+#supper p{font:clamp(15px,3.5vw,20px) Georgia;margin:0 0 14px;text-shadow:0 1px 4px #0d2118}
+#supper button{min-width:min(138px,43vw);padding:7px 10px;margin:0 3px;background:#143c33;color:#fff5d5}
+#supper #tend{background:#ffe3a6;color:#173831;border-color:#ffe3a6}
+dialog[data-sheet="A veillée for both shores"]{padding:14px 16px}
+dialog[data-sheet="A veillée for both shores"] h1{font-size:24px;margin:5px 0}
+dialog[data-sheet="A veillée for both shores"] p{font-size:14px;margin:8px 0}
+dialog button:first-of-type.secondary{color:var(--pine);background:transparent;border-color:var(--rim)}
+@media(max-height:480px){
+  #app.gathering #supper{padding:5px 0}
+  #supper h1{font-size:22px}
+  #supper p{display:none}
+}
 @media(prefers-reduced-motion:reduce){#snow{animation:none!important}}

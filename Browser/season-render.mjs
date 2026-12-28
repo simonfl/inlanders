@@ -82,6 +82,38 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS last beacon on navigation, revision',mirrored.revision)
     return
   }
+  if(url.searchParams.has('partial')){
+    await value(`(()=>{
+      const api=inlandersYear
+      document.querySelector('dialog').close()
+      const step=n=>{api.advance(n);document.querySelector('dialog').close()}
+      for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut'],[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock'],[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house'],[13,'pair']]){
+        const o={at,action}
+        for(let t=0;t<420&&api.preview(o);t++)step(1)
+        if(!api.order(o))throw Error(action)
+      }
+      while(api.observe().time<540)step(540-api.observe().time)
+      api.order({at:6,action:'saw'});step(25)
+    })()`)
+    await click('#goal')
+    await capture('guests')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Fishers 2\/2 · Woodcutters 0\/2/)
+    await click('#sheet button:first-of-type')
+    await click('#actions button:last-child')
+    await capture('trade')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Fishers · 2\/2 invited · optional trade/)
+    await click('#sheet button:first-of-type')
+    await click('#goal')
+    await click('#sheet button:nth-last-child(3)')
+    assert.match(await value('document.querySelector("#title").innerText'),/Woodcutters · 0\/2 invited/)
+    assert.match(await value(`document.querySelector('[data-site="13"]').ariaLabel`),/2\/2 invited/)
+    await capture('missing')
+    await click('[data-action="pair"]')
+    await value('inlandersYear.advance(38)')
+    assert.deepEqual(await value('inlandersYear.observe().shore.map(s=>s.homes)'),[2,2])
+    console.log('PASS guest list directs a partial thaw to the missing homes')
+    return
+  }
   if(url.searchParams.has('ending')){
     const prepare=await value(`(()=>{
       const api=window.inlandersYear
@@ -122,10 +154,17 @@ export async function check({url,call,value,folder,sleep}){
     await click('#sheet button')
     await click('[data-site="15"]')
     await click('[data-action="feast"]')
+    const table=async()=>{
+      assert(await value('!document.querySelector("dialog").open && document.querySelector("#supper").offsetWidth>0'))
+      assert(await value('["hands","activity","stores","zoom","pins","orders"].every(id=>!document.getElementById(id).offsetWidth)'))
+    }
+    await table()
+    await capture('party')
+    await click('#recap')
     await capture('ending')
     assert.match(await value('document.querySelector("dialog h1").innerText'),/one table/)
     await click('#sheet button')
-    await capture('party')
+    await table()
     await wait('window.level?.()>.001')
     console.log('Gathering audio peak',await value('level()'))
     const final=await value('inlandersYear.observe()')
@@ -134,10 +173,34 @@ export async function check({url,call,value,folder,sleep}){
     await sleep(2000)
     await wait('!!window.inlandersYear')
     assert.deepEqual(await value('inlandersYear.observe()'),final)
-    await click('#goal')
-    await click('#sheet button:last-child')
+    await table()
+    await click('#tend')
     await wait('inlandersYear.observe().time>'+final.time)
-    console.log('PASS invite, gathering, reload and free play at',final.time)
+    await click('#goal')
+    await table()
+    await call('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false})
+    await capture('party-desktop')
+    await table()
+    console.log('PASS invite, gathering, reload, free play and revisit at',final.time)
+    const {targetId}=await call('Target.createTarget',{url:'about:blank'},null)
+    const {sessionId}=await call('Target.attachToTarget',{targetId,flatten:true},null)
+    const second=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true},sessionId)).result.value
+    await sleep(500)
+    await call('Page.navigate',{url:url.href},sessionId)
+    for(let i=0;i<100&&!await second('!!window.inlandersYear');i++)await sleep(200)
+    assert.equal(await second('inlandersYear.observe().celebrated'),final.celebrated)
+    const newer=await second('inlandersYear.advance(10);document.querySelector("#mark").click();inlandersYear.trace()')
+    await wait('document.querySelector("dialog[open] h1")?.textContent.includes("another tab")')
+    await value('window.dispatchEvent(new Event("pagehide"));document.querySelector("#mark").click()')
+    assert.deepEqual(await second('JSON.parse(localStorage.getItem("inlanders-year-7"))'),newer)
+    await call('Target.closeTarget',{targetId},null)
+    await sleep(500)
+    await click('#sheet button')
+    await wait('!!window.inlandersYear && !document.querySelector("dialog").open')
+    assert.equal(await value('inlandersYear.observe().time'),newer.time)
+    assert.deepEqual(await value('inlandersYear.trace().marks'),newer.marks)
+    assert.equal(await value('inlandersYear.observe().celebrated'),final.celebrated)
+    console.log('PASS fresh completion survives stale tab hide, write attempt and reload')
     return
   }
   await capture('arrival')
