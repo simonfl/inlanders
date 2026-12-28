@@ -127,6 +127,61 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS mark retention at compaction, corrupt primary, failed recovery write and denied preferences')
     return
   }
+  if(url.searchParams.has('reserve')){
+    await value(`(()=>{
+      const api=inlandersYear,modal=document.querySelector('dialog')
+      modal.close()
+      for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut'],[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock'],[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house'],[13,'pair'],[14,'pair']]){
+        const o={at,action}
+        for(let t=0;t<420&&api.preview(o);t++){api.advance(1);modal.close()}
+        if(!api.order(o))throw Error(action)
+      }
+    })()`)
+    await click('[data-site="5"]')
+    await capture('oven-policy')
+    await click('[data-action="pause"]')
+    await click('[data-site="5"]')
+    await click('[data-action="hold"]')
+    assert(await value('inlandersYear.observe().plots[5].hold&&!inlandersYear.observe().plots[5].rest'))
+    await value('inlandersYear.advance(420-inlandersYear.observe().time)')
+    await click('#sheet button:last-of-type')
+    assert.doesNotMatch(await value('document.querySelector("#actions").innerText'),/To thaw/)
+    await value('inlandersYear.advance(5)')
+    await capture('quiet-winter')
+    assert.match(await value('document.querySelector("#actions button:last-child").innerText'),/4 safe nights/)
+    await click('#actions button:last-child')
+    await capture('sleep-plan')
+    assert.match(await value('document.querySelector("#sheet button").innerText'),/Sleep until thaw/)
+    await click('#sheet button')
+    assert.equal(await value('inlandersYear.observe().time'),540)
+    assert.equal(await value('inlandersYear.observe().lastHard'),0)
+    await click('#sheet button:last-of-type')
+    await call('Page.reload')
+    await sleep(2000)
+    await wait('window.inlandersYear?.observe().time===540')
+    assert(await value('inlandersYear.observe().plots[5].hold'))
+    await value(`for(let n=0;n<4&&inlandersYear.observe().time<960;n++){
+      document.querySelector("dialog").close()
+      inlandersYear.advance(960-inlandersYear.observe().time)
+    }`)
+    await click('#sheet button:last-of-type')
+    await click('#ledger')
+    assert.match(await value('document.querySelector("#sheet button").innerText'),/Sleep until thaw/)
+    await click('#sheet button')
+    await click('#sheet button:last-of-type')
+    const run=await value('inlandersYear.trace()')
+    const g=await value('inlandersYear.observe()')
+    assert.equal(g.time,1080)
+    assert.equal(g.stock.food,13)
+    assert.equal(g.stock.grain,4)
+    assert.deepEqual(JSON.parse(JSON.stringify(replay(run.trace,g.time))),g)
+    await click('[data-site="5"]')
+    await capture('oven-holding')
+    await click('[data-action="release"]')
+    assert(!await value('inlandersYear.observe().plots[5].hold'))
+    console.log('PASS paused oven to hold, 2 winter shortcuts, save/reload, replay, release')
+    return
+  }
   if(url.searchParams.has('delivery')){
     const bridge=url.searchParams.has('bridge')
     const reduced=url.searchParams.has('reduced')
@@ -327,6 +382,7 @@ export async function check({url,call,value,folder,sleep}){
       await click('#sheet button')
     }
     await click('[data-site="'+site+'"]')
+    assert.match(await value('document.querySelector("#actions").innerText'),/Hold 4 grain/)
     await click('[data-action="'+meal+'"]')
     const table=async()=>{
       assert(await value('!document.querySelector("dialog").open && document.querySelector("#supper").offsetWidth>0'))

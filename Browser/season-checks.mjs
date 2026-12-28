@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue} from './client/src/year/game.ts'
+import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
 const grammar=fresh()
@@ -33,6 +33,96 @@ assert.equal(cancel.stock.logs,5)
 const opening=[[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut']]
 const baking=[[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock']]
 const housing=[[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house']]
+// A baker may use the surplus even when the old pause would have stranded
+// the whole harvest. Keep the hold through a pause, but not a demolition.
+const oven=fresh()
+oven.plots[5].building='oven'
+Object.assign(oven.stock,{grain:20,logs:18,food:0})
+assert(!order(oven,4,'hold'))
+assert(order(oven,5,'pause'))
+advance(oven,3)
+assert(!oven.jobs.length)
+assert(order(oven,5,'hold'))
+assert(!oven.plots[5].rest)
+tick(oven)
+assert.equal(oven.stock.grain,18)
+assert(order(oven,5,'release'))
+assert(order(oven,5,'hold'))
+assert.equal(oven.stock.grain,18)
+assert(order(oven,5,'pause'))
+advance(oven,36)
+assert.equal(oven.totalBread,6)
+assert(oven.plots[5].hold)
+assert(order(oven,5,'remove'))
+assert(!oven.plots[5].hold)
+const seed=fresh()
+Object.assign(seed,{time:1080,winters:2})
+seed.plots[5].building='oven'
+Object.assign(seed.stock,{food:4,logs:9,grain:6})
+assert(order(seed,5,'hold'))
+advance(seed,60)
+assert.equal(seed.totalBread,6)
+assert.equal(seed.stock.grain,4)
+assert(order(seed,13,'share'))
+assert.equal(seed.stock.grain,1)
+assert(order(seed,13,'cancel'))
+assert.equal(seed.stock.grain,4)
+assert(order(seed,5,'release'))
+tick(seed)
+assert.equal(seed.stock.grain,2)
+// A full woodshed on paper is insufficient if the baker will burn a log.
+const prepared=fresh()
+prepared.time=420
+Object.assign(prepared.stock,{grain:4,food:16,logs:20})
+prepared.plots[5].building='oven'
+assert.equal(quietNights(prepared),0)
+assert(order(prepared,5,'hold'))
+const still=structuredClone(prepared)
+assert.equal(quietNights(prepared),4)
+assert.deepEqual(prepared,still)
+assert(order(prepared,2,'ice'))
+assert.equal(quietNights(prepared),0)
+assert(order(prepared,2,'cancel'))
+advance(prepared,120)
+assert.equal(prepared.lastHard,0)
+assert.equal(prepared.stock.food,0)
+assert.equal(prepared.stock.logs,0)
+assert.equal(quietNights(prepared),0)
+// The last night happens before spring shipments. Never use a promised fish.
+const lastNight=fresh()
+lastNight.time=539
+Object.assign(lastNight.stock,{food:3,logs:5})
+lastNight.shore[0].served=1
+assert.equal(quietNights(lastNight),0)
+tick(lastNight)
+assert.equal(lastNight.lastHard,1)
+assert.equal(lastNight.hunger,0)
+const ready=fresh()
+Object.assign(ready,{time:960,winters:1,warmWinter:1,hall:2,hallAt:15,population:6})
+for(const i of [4,7,8])ready.plots[i].building='house'
+for(const s of ready.shore)s.homes=2
+Object.assign(ready.stock,{food:30,logs:12})
+assert.equal(issue(ready,{at:15,action:'feast'}),null)
+assert.equal(quietNights(ready),0)
+ready.plots[5].building='oven'
+ready.stock.grain=4
+assert(order(ready,5,'hold'))
+assert(order(ready,15,'loaves'))
+assert.equal(ready.stock.grain,0)
+// Same ordinary orders up to the first autumn. Only the oven policy changes.
+for(const policy of ['pause','hold','default']){
+  const g=fresh(),trace={version:1,base:fresh(),orders:[]}
+  for(const [at,action] of [...opening,...baking,...housing,[13,'pair'],[14,'pair'],...(policy==='default'?[]:[[5,policy]])]){
+    while(issue(g,{at,action})&&g.time<420)tick(g)
+    assert(order(g,at,action))
+    trace.orders.push({at,action,time:g.time})
+  }
+  advance(g,1080-g.time)
+  assert.deepEqual(replay(trace,g.time),g)
+  const expected={pause:[4,10],hold:[13,4],default:[21,0]}
+  assert.deepEqual([g.stock.food,g.stock.grain],expected[policy])
+  console.log('Second thaw',policy,g.stock.food,'food',g.stock.grain,'grain')
+}
 for(const route of ['pier','bread','housing']){
   const g=fresh(),trace={version:1,base:fresh(),orders:[]}
   const plan=[...opening,...(route==='pier'?[[2,'dock']]:baking),...(route==='housing'?housing:[])]

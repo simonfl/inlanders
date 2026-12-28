@@ -1,4 +1,12 @@
-# Active experiment — Can we see our neighbors return the favor?
+# Active experiment — Can I trust the oven and enjoy a prepared winter?
+
+On `44821aa` Vigie ran a bakery without a pier. An active oven spent the last grain before supper. Pausing protected the next harvest but left hungry neighbors beside 20 grain. Waiting for the crop took nearly four simulation minutes. A prepared winter also took up to two minutes to resolve. Simon liked earning automation and feeling the danger of dwindling supplies. Can planning ahead earn time back without erasing that risk?
+
+In one session compare the original pause with an explicit four-grain hold and ordinary nights with an optional jump through safe nights. Surface the policy at the oven and the hall, and show remaining nights before committing. Keep the ordinary tick, manual trade, hunger and supper rules. Try the same opening with and without the hold, trade from the reserve and try a winter where the oven can burn the last log. Reject if this hides a shortage, skips work or a supper opportunity, makes the policy hard to undo, or forces a particular opening. The competing explanation is a shortage of interesting winter decisions. Ask Vigie whether the shortcut leaves a satisfying choice about staying on the ice before adding new work.
+
+## Earlier experiment — Can we see our neighbors return the favor?
+
+**Decision after play.** Keep the seasonal receipts and immediate supper controls. Vigie identified both deliveries and revisited the gathering. Separate captured frames confirmed the crossing and walk. No new human response.
 
 Vigie watched a woodcutter return three logs and a fisher send two food on `90b0062`. Both returns appeared as numbers behind a modal. Does seeing the households carry their gifts home and bring lanterns to supper make the help worth watching? A competing explanation is that the satisfying part is earning the supplies and a scene will only get in the way.
 

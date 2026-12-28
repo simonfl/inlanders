@@ -33,12 +33,12 @@ export const plans={
   bridge:{name:'Timber bridge',cost:6,terrain:'water',info:'Skip the canoe. Open an island wood yard and fertile field.'}
 } as const
 export type Plan=keyof typeof plans
-export type Action=Plan|'cut'|'fish'|'cancel'|'pause'|'invite'|'remove'|'saw'|'share'|'pair'|'ice'|'frame'|'roof'|'feast'|'loaves'
+export type Action=Plan|'cut'|'fish'|'cancel'|'pause'|'hold'|'release'|'invite'|'remove'|'saw'|'share'|'pair'|'ice'|'frame'|'roof'|'feast'|'loaves'
 export type Order={at:number,action:Action}
 export const seasons=['Spring','Summer','Autumn','Winter']
 export const yearLength=540
 export const names=['Jeanne','Louis','Rose','Pierre','Anne','Jacques']
-export type Plot={building?:Plan,rest:boolean,stock:number,next:number,ripe:number}
+export type Plot={building?:Plan,rest:boolean,hold?:boolean,stock:number,next:number,ripe:number}
 export type Job={id:number,at:number,what:string,kind:'manual'|'build'|'auto'|'rescue',cost:Goods,gain:Goods,
   plan?:Plan,route?:'canoe'|'ice'|'bridge',load?:number,walk:number,work:number,age:number}
 export type Game={time:number,stock:Record<Resource,number>,plots:Plot[],jobs:Job[],population:number,
@@ -109,6 +109,10 @@ export function options(g:Game,i:number):Action[]{
     if(p.building==='mill')return j?['cancel']:['saw','remove']
     if(p.building==='bridge')return []
     if(p.building==='house')return ['remove']
+    if(p.building==='oven'){
+      const policy=p.hold?'release':'hold'
+      return j?[policy,'pause']:[policy,'pause','remove']
+    }
     return j?['pause']:['pause','remove']
   }
   if(sites[i].terrain==='trees')return ['cut','yard']
@@ -142,7 +146,7 @@ export function price(action:Action,g:Game,i=fishers):Goods{
 export function issue(g:Game,o:Order):string|null{
   const {action:a,at:i}=o
   if(!options(g,i).includes(a))return 'Choose another site.'
-  if(a==='pause' || a==='cancel')return null
+  if(a==='pause'||a==='cancel'||a==='hold'||a==='release')return null
   if(a==='remove')return null
   if(isHall(i)){
     if(!g.winters)return 'After the first thaw'
@@ -254,7 +258,15 @@ export function apply(g:Game,o:Order):boolean{
     }
     else g.jobs.splice(g.jobs.indexOf(j),1)
   }else if(a==='pause')p.rest=!p.rest
-  else if(a==='remove'){
+  else if(a==='hold'||a==='release'){
+    // Manual orders can always spend the reserve. Only future oven jobs
+    // respect this floor. Never refund a batch already in the baker's hands.
+    if(a==='hold')p.hold=true
+    else delete p.hold
+    p.rest=false
+    note(g,p.hold?'Oven · keeping 4 grain, baking the surplus':'Oven · baking with all available grain')
+  }else if(a==='remove'){
+    delete p.hold
     const b=p.building!
     const salvage=Math.floor(plans[b].cost/2)
     change(g,b==='house'?{planks:salvage}:{logs:salvage})
@@ -349,7 +361,7 @@ function automate(g:Game){
         }
         break
       case 'field':if(!frozen(g)&&p.ripe && g.time>=p.ripe)auto('Harvesting',9,{grain:sites[i].far?12:8});break
-      case 'oven':if(g.stock.grain>=2 && g.stock.logs>0 && g.stock.food<24)
+      case 'oven':if(g.stock.grain>=2+(p.hold?4:0) && g.stock.logs>0 && g.stock.food<24)
         auto('Baking',nearWheat(g,i)?7:19,{food:6},{grain:2,logs:1})
     }
   }
@@ -404,6 +416,22 @@ export function tick(g:Game){
   recover(g)
   startBookedRoof(g)
   if(!g.roofBooked)automate(g)
+}
+export function supperReady(g:Game){
+  const at=hallSite(g)
+  return g.hall===2&&(!issue(g,{at,action:'feast'})||!issue(g,{at,action:'loaves'}))
+}
+// A stock comparison misses logs the baker will burn and bread on its way.
+// Forecast at most 120 ordinary ticks. No early credit for thaw deliveries.
+export function quietNights(g:Game){
+  if(!frozen(g)||g.hunger||g.cold||g.roofBooked||g.jobs.some(j=>j.what!=='Baking'))return 0
+  const future=structuredClone(g)
+  while(frozen(future)){
+    if(supperReady(future))return 0
+    tick(future)
+    if(future.hunger||future.cold)return 0
+  }
+  return future.lastHard===g.hard?needs(g).tonight:0
 }
 export function advance(g:Game,seconds:number){
   if(!Number.isSafeInteger(seconds)||seconds<0||seconds>86400)throw Error('Invalid duration')
