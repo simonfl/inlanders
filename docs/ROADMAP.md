@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**December 28 — [Follow the player's choice](NEXT_CHUNKS.md).** Vigie's second village used the first six logs for wheat and an oven and then bridged the river. Keep the same terrain for now. The guide should back the player's plan. A legal supper can risk an empty store, so reserve gold for a menu that covers the winter with current work. Keep the option to serve anyway. Before adding mechanics, test whether a returning player can read those stakes and still find the ending on a phone.
+
 **December 28 — [Another shore](NEXT_CHUNKS.md).** Vigie enjoyed comparing suppers and felt done after visiting the decorated hall. Keep the village finite. Try a return to the gathering and a direct invitation to start again, keeping a small local memory of distinct tables. Look for a different plan in the first spring of a second run. If the new opening feels identical, reassess how geography and local work shape the first few minutes before adding any further progression.
 
 **December 28 — [What stays home after supper?](NEXT_CHUNKS.md)** A celebration should reward the way the village learned to feed itself. Keep the freedom to finish on a lean evening. Let an established crew put aside a supper surplus, and let the player see whether either meal will carry the village through the next thaw. Reconsider if players feel obliged to wait for a perfect forecast, if the green choice is automatic, or if the extra trips regularly tie up the hands needed elsewhere.
