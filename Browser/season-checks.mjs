@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast,invitationReady} from './client/src/year/game.ts'
+import {foodTarget,supperPreview,fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast,invitationReady} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
 const grammar=fresh()
@@ -448,6 +448,69 @@ for(const trips of [2,3]){
   assert.equal(g.stock.food,3)
   assert.deepEqual(replay(JSON.parse(JSON.stringify(trace)),g.time),g)
   console.log(trips,'ice trips, supper at',g.time,'warm winter',g.warmWinter)
+}
+// The two invitations have different menus. Store the surplus with
+// ordinary workers and preserve four grain for the bakery.
+for(const welcome of ['invite','invitePier']){
+  const g=fresh(),trace={version:1,base:fresh(),orders:[]}
+  function send(at,action){
+    const o={at,action}
+    for(let t=0;t<540&&issue(g,o);t++)tick(g)
+    assert(apply(g,o),action+' at '+g.time)
+    trace.orders.push({...o,time:g.time})
+  }
+  for(const [at,a] of [...opening,...baking,...housing,[13,'pair'],[14,'pair'],[6,'saw'],[12,'house'],[5,'hold']])send(at,a)
+  advance(g,420-g.time)
+  for(let t=0;t<4;t++){send(2,'ice');advance(g,27)}
+  advance(g,540-g.time)
+  send(0,welcome)
+  assert.equal(foodTarget(g),24)
+  for(const [at,a] of [[6,'saw'],[15,'frame'],[6,'saw'],[15,'roof']])send(at,a)
+  const pier=welcome==='invitePier'
+  if(pier){send(6,'saw');send(13,'pair')}
+  advance(g,959-g.time)
+  assert.equal(foodTarget(g),pier?36:32)
+  if(pier)tick(g) // the island delivery is still outstanding until freeze
+  const meal=pier?'feast':'shared'
+  const before=structuredClone(g)
+  const result=supperPreview(g,meal)
+  assert.deepEqual(g,before)
+  assert.deepEqual(result,{food:pier?28:24,logs:20})
+  assert.equal(g.stock.grain,4)
+  send(15,meal)
+  assert.equal(foodTarget(g),24)
+  advance(g,1080-g.time)
+  assert.deepEqual([g.lastHard,g.hunger,g.cold],[0,0,0])
+  assert.deepEqual(g.supperStores,result)
+  assert.deepEqual(replay(JSON.parse(JSON.stringify(trace)),1080),g)
+}
+// A baker can make surplus with a spare log. Heating and held grain
+// take precedence. No free supply appears on departure.
+for(const [logs,grain,start] of [[8,6,false],[9,4,false],[9,6,true]]){
+  const g=structuredClone(ready)
+  g.time=900;g.celebrated=0;g.stock={food:24,grain,logs,planks:0}
+  g.plots[5].hold=true
+  tick(g)
+  assert.equal(g.jobs.some(j=>j.what==='Baking'),start)
+  assert.equal(g.stock.logs,start?8:logs)
+  assert.equal(g.stock.food,24)
+}
+// At freeze one menu spends food, the other fuel. A single meal
+// before freeze or a working oven can change the answer.
+for(const [time,food,logs] of [[960,24,10],[960,36,8],[959,36,10],[1079,6,4],[943,36,10]]){
+  for(const action of ['feast','loaves']){
+    const g=structuredClone(ready)
+    g.celebrated=0;g.time=time;g.stock={food,logs,grain:4,planks:0}
+    const outcome=supperPreview(g,action)
+    if(!order(g,15,action)){assert(!outcome);continue}
+    let first
+    while(g.time<1080){
+      tick(g)
+      if(!first&&(g.hunger||g.cold))first=g.time-time
+    }
+    assert.equal(outcome.inSeconds,first)
+    assert.deepEqual(g.supperStores,outcome)
+  }
 }
 // One welcome cannot be claimed again by replacing the pier. A new run
 // adds two ordinary loads to the shoal, never straight into stores.

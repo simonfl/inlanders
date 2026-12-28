@@ -25,7 +25,7 @@ export const sites:Site[]=[
 ]
 export const plans={
   yard:{name:'Wood yard',cost:5,terrain:'trees',info:'Renew and cut 4 logs at a time. Stops at 18 in store.'},
-  dock:{name:'Fishing pier',cost:5,terrain:'fish',info:'Land 4 food per trip until freeze-up. Stops at 24.'},
+  dock:{name:'Fishing pier',cost:5,terrain:'fish',info:'Land 4 food per trip until freeze-up. Room for supper once the hall opens.'},
   field:{name:'Wheat field',cost:2,terrain:'land',info:'Plant before autumn. Harvest grain for the oven.'},
   oven:{name:'Clay oven',cost:4,terrain:'land',info:'Bake 2 grain and 1 log into 6 food. Faster near wheat.'},
   mill:{name:'Sawmill',cost:5,terrain:'land',info:'Order 4 planks for 2 logs. Each house needs one batch.'},
@@ -42,8 +42,10 @@ export const names=['Jeanne','Louis','Rose','Pierre','Anne','Jacques']
 export type Plot={building?:Plan,rest:boolean,hold?:boolean,stock:number,next:number,ripe:number}
 export type Job={id:number,at:number,what:string,kind:'manual'|'build'|'auto'|'rescue',cost:Goods,gain:Goods,
   plan?:Plan,route?:'canoe'|'ice'|'bridge',load?:number,walk:number,work:number,age:number}
+export type Meal='feast'|'loaves'|'shared'
+type SupperStores={food:number,logs:number,shortage?:'food'|'logs'|'both'|'last night',inSeconds?:number}
 export type Game={time:number,stock:Record<Resource,number>,plots:Plot[],jobs:Job[],population:number,
-  hall:number,hallAt?:number,roofBooked?:boolean,welcome?:'bread'|'pier',meal?:'feast'|'loaves'|'shared',warmWinter:number,celebrated:number,
+  hall:number,hallAt?:number,roofBooked?:boolean,welcome?:'bread'|'pier',meal?:Meal,supperStores?:SupperStores,warmWinter:number,celebrated:number,
   thawCargo?:Goods,shore:{served:number,homes:number,returned:number}[],helped:number,lastHelped:number,hunger:number,cold:number,hard:number,lastHard:number,winters:number,catchLeft:number,totalBread:number,log:string[]}
 export function fresh():Game{
   return {time:0,stock:{food:5,logs:0,grain:0,planks:0},plots:sites.map(p=>({rest:false,
@@ -262,6 +264,7 @@ export function apply(g:Game,o:Order):boolean{
   }else if(a==='loaves'||a==='feast'||a==='shared'){
     change(g,price(a,g,i),-1)
     g.celebrated=g.time;g.meal=a
+    g.supperStores=afterSupper(g)
     note(g,'The first veillée · both shores at one table')
   }else if(a==='share'||a==='pair'){
     const load=a==='pair'?2:1
@@ -386,8 +389,14 @@ function sendFisher(g:Game){
   g.catchLeft-=food
   start(g,2,'auto','Fishing',13,{},{food})
 }
+// Once the village has a table, gather enough for the menu as well as
+// four nights. Baskets may overshoot the target, just as they did at 24.
+export const foodTarget=(g:Game)=>g.population===6&&g.hall===2&&!g.celebrated&&!frozen(g)?
+  24+price(supperOrder(g),g).food!:24
 function automate(g:Game){
   let launching=false
+  const target=foodTarget(g)
+  const expected=()=>g.jobs.reduce((sum,j)=>sum+(j.gain.food||0),g.stock.food)
   for(const [i,p] of g.plots.entries()){
     if(!available(g))break
     if(!p.building||p.rest||busy(g,i)||p.next>g.time)continue
@@ -395,21 +404,26 @@ function automate(g:Game){
     switch(p.building){
       case 'yard':if(!frozen(g)&&g.stock.logs<18)auto('Logging',14,{logs:sites[i].far?7:4});break
       case 'dock':
-        if(!frozen(g)&&g.stock.food<24 && g.catchLeft){
+        if(!frozen(g)&&g.stock.food<target && g.catchLeft){
           sendFisher(g)
           launching=true
         }
         break
       case 'field':if(!frozen(g)&&p.ripe && g.time>=p.ripe)auto('Harvesting',9,{grain:sites[i].far?12:8});break
-      case 'oven':if(g.stock.grain>=2+(p.hold?4:0) && g.stock.logs>0 && g.stock.food<24)
-        auto('Baking',nearWheat(g,i)?7:19,{food:6},{grain:2,logs:1})
+      case 'oven':{
+        // Extra loaves must not consume winter fuel or duplicate a catch on its way.
+        const extra=g.stock.food>=24
+        if(g.stock.grain>=2+(p.hold?4:0)&&g.stock.logs>0&&g.stock.food<target&&
+          (!extra||(g.stock.logs>needs(g).logs&&expected()<target)))
+          auto('Baking',nearWheat(g,i)?7:19,{food:6},{grain:2,logs:1})
+        break
+      }
     }
   }
   // Only pair departures on the same tick. Rescue, booked crews and each
   // ordinary workplace have first claim on hands. Count food already out.
   if(launching&&available(g)&&g.catchLeft&&deepWater(g)){
-    const incoming=g.jobs.reduce((sum,j)=>sum+(j.gain.food||0),0)
-    if(g.stock.food+incoming<24)sendFisher(g)
+    if(expected()<target)sendFisher(g)
   }
 }
 // Jobs are paid up front and products only exist after the return walk.
@@ -469,6 +483,26 @@ export function tick(g:Game){
 export function supperReady(g:Game){
   const at=hallSite(g)
   return g.hall===2&&(!issue(g,{at,action:supperOrder(g)})||!issue(g,{at,action:'loaves'}))
+}
+// Run only at the menu and on commitment. Follow the same post-supper
+// workers and ordinary meals through the last night, without new orders.
+function afterSupper(g:Game):SupperStores{
+  const result:SupperStores={food:g.stock.food,logs:g.stock.logs}
+  const future=structuredClone(g)
+  const end=g.time+yearLength-day(g)
+  while(future.time<end){
+    tick(future)
+    if(future.hunger||future.cold||future.time===end&&future.lastHard>g.hard){
+      result.inSeconds=future.time-g.time
+      result.shortage=future.hunger?future.cold?'both':'food':future.cold?'logs':'last night'
+      break
+    }
+  }
+  return result
+}
+export function supperPreview(g:Game,action:Meal){
+  const copy=structuredClone(g)
+  if(apply(copy,{action,at:hallSite(copy)}))return copy.supperStores
 }
 // A stock comparison misses logs the baker will burn and bread on its way.
 // Forecast at most 120 ordinary ticks. No early credit for thaw deliveries.

@@ -1,4 +1,14 @@
-# Active experiment — Can I watch my neighbors work without losing the winter plan?
+# Active experiment — Is there enough left after supper?
+
+On `584c19c` Vigie spent 12 of 13 food at a triumphant gathering. Seven simulation seconds later the village owed food. Simon enjoyed the urgency of feeding people. Can a good plan feel generous without taking away the choice to share the last basket?
+
+In one session let a six-person village with a finished hall work toward an extra supper before freeze. Keep ordinary limits in year one and after hosting. Show the price and what stays home for each menu. Use the same simulation to check the next shortage if work continues through thaw. Replay Vigie’s depleted table, a capable bakery, a staffed pier and both sides of freeze. Verify the advice against actual continuation and make the choice survive reopening the story. Keep ordinary play and recovery accessible even with lean stores.
+
+A rival explanation is that anyone who reaches this evening considers the story complete and never tends again. Reject if the comparison feels like another gate, encourages waiting for perfect stores or causes the baker to waste precious winter fuel. Ask Vigie to judge the decision itself, separate from forecast accuracy.
+
+## Earlier experiment — Can I watch my neighbors work without losing the winter plan?
+
+**Decision after live play.** Keep the expanded phone view. Vigie followed workers across both shores, restored the previous camera with Back and identified the cost of a short winter at a glance.
 
 Vigie and the whole-game panel both saw a 259px strip of river on the 402 × 681 phone. Seven bands of interface and a persistent notice competed with people for attention. Simon likes the lean controls and the pressure of running low. Keep that information visible as we make more room for the work he earned.
 

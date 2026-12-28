@@ -81,6 +81,15 @@ dialog button:first-of-type small,dialog button.primary small{color:#f9e6b6;lett
 dialog small{letter-spacing:.09em;color:#876236}
 dialog h1{font:32px Georgia;margin:7px 0 14px}
 dialog p{line-height:1.5}
+dialog[data-sheet="Supper for ten"]{padding:16px 18px}
+dialog[data-sheet="Supper for ten"] h1{font-size:26px;margin:6px 0}
+dialog[data-sheet="Supper for ten"] p{font-size:14px;margin:8px 0}
+dialog [data-meal]{padding:10px 8px;font-size:15px}
+dialog [data-meal] small{letter-spacing:0;font-size:13px}
+dialog [data-meal] strong{display:block;font-size:13px;margin-top:5px}
+dialog [data-meal].primary small{color:#fff1cd}
+dialog [data-meal].lean{background:#fff2de;border-color:#cf996c}
+dialog [data-meal].lean strong{color:#913c18}
 dialog[data-sheet="Winter plan"]{padding:16px 18px}
 dialog[data-sheet="Winter plan"] p{margin:9px 0;line-height:1.4}
 dialog summary{cursor:pointer;line-height:44px;color:var(--pine);text-decoration:underline}
@@ -127,7 +136,7 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   #stores .target{display:inline;font-weight:500;font-size:13px}
   #beds{display:block}
   #stores .held{font-size:9px;letter-spacing:0;color:#855122}
-  #stores:has(.held){padding-block:3px}
+  #stores b{white-space:nowrap}
   #forecast{display:none}
   #forecast.warning{display:block;text-align:center;grid-column:1/-1;padding:4px 0;background:#ffe1aa}
   #track{grid-column:1/-1;margin:0;border-radius:0;height:4px}
@@ -153,7 +162,7 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
   #orders{padding-inline:6px}
   #actions{grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:4px}
   #actions button{font-size:12px;padding-inline:2px}
-  #stores .held{display:block}
+  #stores .held{font-size:8px}
   footer{padding-inline:5px;gap:4px}
   footer button{padding-inline:4px}
 }
