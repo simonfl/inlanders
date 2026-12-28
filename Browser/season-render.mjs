@@ -219,18 +219,91 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS paused oven to hold, 2 winter shortcuts, save/reload, replay, release')
     return
   }
+  if(url.searchParams.has('rough')){
+    // Exercise consecutive hits on the actual controls within one task, even on slow CI.
+    const duplicate=async selector=>value(`(()=>{
+      const r=document.querySelector('${selector}').getBoundingClientRect()
+      const x=r.left+r.width/2,y=r.top+r.height/2
+      return [1,2].map(detail=>{
+        const target=document.elementFromPoint(x,y),b=target.closest('button')
+        target.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y,detail}))
+        return b?.dataset.action||b?.id||b?.firstChild.textContent
+      })
+    })()`)
+    console.log('Camp taps',await duplicate('#sheet button'))
+    assert.match(await value('document.querySelector("#play").textContent'),/Pause/)
+    assert.equal(await value('inlandersYear.observe().time'),0)
+    assert.equal(await value('document.querySelector("#speed").textContent'),'1×')
+    await duplicate('#play')
+    assert.match(await value('document.querySelector("#play").textContent'),/Play/)
+    // Replay the island village with a rough thaw through completion of its roof.
+    const g=await value(`(()=>{
+      const api=inlandersYear,modal=document.querySelector('dialog')
+      const until=time=>{while(api.observe().time<time){api.advance(time-api.observe().time);modal.close()}}
+      const orders=[[17,1,'cut'],[25,3,'cut'],[26,2,'fish'],[33,10,'cut'],[45,1,'cut'],
+        [45,3,'cut'],[49,2,'dock'],[116,8,'mill'],[123,13,'share'],[155,10,'cut'],
+        [214,8,'saw'],[272,13,'share'],[289,7,'house'],[294,1,'cut'],[420,8,'saw'],
+        [443,6,'house'],[443,14,'pair'],[443,2,'ice'],[471,2,'ice'],[540,8,'saw'],
+        [540,3,'cut'],[540,10,'cut'],[583,5,'house'],[583,9,'bridge'],[583,8,'saw'],
+        [620,0,'invitePier'],[627,16,'frame'],[627,1,'cut'],[627,3,'cut'],[647,8,'saw'],
+        [687,2,'pause'],[695,2,'pause'],[704,16,'roof']]
+      for(const [time,at,action] of orders){
+        until(time)
+        if(time===540&&!document.querySelector('#goal').textContent.includes('1 food needed'))throw Error('Missing shortage')
+        if(!api.order({at,action}))throw Error(action+' at '+time)
+      }
+      until(762)
+      return api.observe()
+    })()`)
+    assert.deepEqual([g.hall,g.stock.food,g.hunger,g.lastHard,g.warmWinter],[2,12,0,1,0])
+    assert.deepEqual(await duplicate('#actions button:nth-child(2)'),['Food','pause'])
+    assert.deepEqual(await value('inlandersYear.observe()'),g)
+    await click('[data-action=pause]')
+    assert.match(await value('document.querySelector("#actions").textContent'),/Pier paused/)
+    await click('#actions button:nth-child(2)')
+    await click('[data-action=pause]')
+    assert.deepEqual(await value('inlandersYear.observe()'),g)
+    await call('Page.reload')
+    await sleep(2000)
+    await wait('window.inlandersYear?.observe().time===762')
+    assert.deepEqual(await value('inlandersYear.observe()'),g)
+    assert.match(await value('document.querySelector("#goal").innerText'),/Host the veillée/)
+    await click('#goal')
+    await capture('rough-ready')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/Through a hard winter/)
+    await click('#sheet button:nth-last-child(2)')
+    await click('[data-action=feast]')
+    const final=await value('inlandersYear.observe()')
+    assert.equal(final.celebrated,762)
+    assert.equal(final.stock.food,0)
+    assert.deepEqual(JSON.parse(JSON.stringify(replay(await value('inlandersYear.trace().trace'),762))),final)
+    await click('#recap')
+    await capture('rough-story')
+    assert.match(await value('document.querySelector("#sheet").innerText'),/After a hard winter/)
+    console.log('PASS repeated taps, pier toggle, rough thaw, ready at 762, reload, hosting, replay and story')
+    return
+  }
   if(url.searchParams.has('delivery')){
     const bridge=url.searchParams.has('bridge')
     const reduced=url.searchParams.has('reduced')
+    const toggle=url.searchParams.has('toggle')
+    const motion=value=>call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value}]})
     const receive=async(time,load,name)=>{
       await wait('document.querySelector("#app.receiving #parcel")?.dataset.arrived')
-      assert.equal(await value('document.querySelector("#parcel").dataset.arrived'),String(reduced))
+      assert.equal(await value('document.querySelector("#parcel").dataset.arrived'),String(reduced&&!(toggle&&time===540)))
       const g=await value('inlandersYear.observe()')
       assert.equal(g.time,time)
       const receipt=await value('document.querySelector("#sheet b").textContent')
       assert.match(receipt,/^Received · /)
       assert.match(receipt,load)
-      if(!reduced&&time===540&&bridge){
+      if(toggle&&time===420){
+        await motion('reduce')
+        await wait('document.querySelector("#parcel").dataset.arrived==="true"')
+        await motion('no-preference')
+        await sleep(300)
+        assert.equal(await value('document.querySelector("#parcel").dataset.arrived'),'true')
+        await click('#sheet button:last-of-type')
+      }else if(!reduced&&time===540&&bridge){
         await click('#sheet button:last-of-type')
         assert(await value('!document.querySelector("#app.receiving")'))
       }else{
@@ -257,6 +330,7 @@ export async function check({url,call,value,folder,sleep}){
     })()`)
     await receive(420,bridge?/Fishers \+2 food · Woodcutters \+3 logs/:/Woodcutters \+3 logs/,reduced?'reduced-delivery':bridge?'bridge-delivery':'ice-delivery')
     assert(await value('inlandersYear.order({at:13,action:"share"})'))
+    if(toggle)await motion('no-preference')
     await value('inlandersYear.advance(120)')
     await receive(540,bridge?/Fishers \+3 food/:/Fishers \+2 food/,reduced?'reduced-thaw':'canoe-delivery')
     console.log('PASS island return, immediate accounting, exact replay and dismissal',{bridge,reduced})

@@ -179,7 +179,6 @@ export function issue(g:Game,o:Order):string|null{
     if(a==='frame'||a==='roof'){
       if(a==='frame'&&available(g)<2)return 'Needs two free hands'
     }else{
-      if(!g.warmWinter)return 'Finish a winter with four warm nights'
       if(g.population<6)return 'Invite Anne and Jacques'
       if(beds(g)<6)return 'Restore six beds'
       if(homes(g)<4)return 'Help all four island homes'

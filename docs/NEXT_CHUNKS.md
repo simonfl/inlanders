@@ -1,4 +1,12 @@
-# Active experiment — Can spare hands bring supper home?
+# Active experiment — Can a village earn its way back after one hungry night?
+
+Two pier villages reached the same full table at 843 seconds. Only one could host, because the other had once owed one food. Vigie saw an otherwise ready island wait from 762 to 1682 seconds. Test whether current relief, a first thaw, six housed neighbors, four guests, a finished hall and the actual supper cost are enough. Keep a warm winter as a distinction and make the state at thaw legible. Keep every price, journey and night unchanged.
+
+Replay both cases and a neglected start. Verify ongoing needs block all menus, a ready supper stops sleep, and free play cannot rewrite the story. Check a repeated pier tap and changed motion preference on the way. Ask Vigie to try recovery and deliberate neglect through ordinary controls. Reject if ignoring winter becomes the easy route or if nobody can explain what preparation saved. In that case compare a visible night of provisions after supper against current relief.
+
+## Earlier experiment — Can spare hands bring supper home?
+
+**Decision after live play.** Keep the paired pier and existing catch limits. Vigie observed the second worker and a shorter delivery. The next wait was caused by a historical winter gate even with food in stores.
 
 Vigie saw five idle neighbors and one worker fishing after the hall opened. Replaying the two pier-only routes on `22e1451` gave waits of 216 and 162 simulation seconds between a finished hall and enough food. A trial with two hands cut those waits to 68 and 45 seconds. The alternative explanation is that the wait comes from too little to decide, even with a faster crew.
 

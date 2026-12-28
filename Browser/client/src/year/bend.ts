@@ -35,7 +35,8 @@ export class Bend {
   private lights:Mesh[]=[]
   private sun:DirectionalLight
   private sky:HemisphericLight
-  private motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+  private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+  private get motion(){return !this.reducedMotion.matches}
   private builtAt=new Map<TransformNode,number>()
   private previousStages:string[]=[]
   private islandHomes=[0,0]
@@ -471,7 +472,7 @@ export class Bend {
   private atmosphere(g:Game,seconds:number){
     const now=performance.now()
     for(const [node,started] of this.builtAt){
-      const t=Math.min(1,(now-started)/330)
+      const t=this.motion?Math.min(1,(now-started)/330):1
       if(node.isDisposed()||t===1)this.builtAt.delete(node)
       if(node.isDisposed())continue
       // Keep the foundation in place while the frame rises and settles.
@@ -553,7 +554,7 @@ export class Bend {
   }
   private showCarriers(now:number){
     const trip=this.delivery!
-    const t=this.motion?Math.min(1,(now-trip.start)/4400):1
+    const t=this.motion&&!trip.arrived?Math.min(1,(now-trip.start)/4400):1
     trip.arrived=t>=1
     const afloat=trip.route==='canoe'&&t>=.31&&t<=.66
     const z=trip.route==='bridge'?0:-1.8
@@ -653,7 +654,9 @@ export class Bend {
     this.plots[cedar].setEnabled(!(this.gathering&&host===islandHall))
     const table=sites[host]
     const now=performance.now(),partyTime=this.motion?now/1000:0
-    const elapsed=this.motion?(now-this.partyStart)/1000:5
+    // Turning motion back on must not pull seated guests back out to the path.
+    if(this.gathering&&!this.motion)this.partyStart=-5000
+    const elapsed=(now-this.partyStart)/1000
     this.bundles.forEach(load=>load.setEnabled(false))
     this.guests.forEach((r,i)=>{
       r.setEnabled(this.gathering)
@@ -694,8 +697,10 @@ export class Bend {
         route[0]=origin
         let d=route.slice(1).reduce((s,p,k)=>s+distance(p,route[k]),0)*pct
         const working=pct===1
-        if(working)chop=Math.sin(age*6)
-        else step=Math.sin(d*6)
+        if(this.motion){
+          if(working)chop=Math.sin(age*6)
+          else step=Math.sin(d*6)
+        }
         for(let n=1;n<route.length;n++){
           const a=route[n-1],b=route[n],l=distance(a,b)
           if(d<=l+.001){
@@ -736,12 +741,12 @@ export class Bend {
         }
         if(j.route==='canoe'){
           const afloat=x>=route[1].x && x<=route[2].x
-          boat.position.set(Math.min(route[2].x,Math.max(route[1].x,x)),-.04+.035*Math.sin(clock*4),route[1].z)
+          boat.position.set(Math.min(route[2].x,Math.max(route[1].x,x)),-.04+(this.motion?.035*Math.sin(clock*4):0),route[1].z)
           boat.rotation.y=(back?-1:1)*Math.PI/2
           this.paddling=afloat
           if(afloat){
             step=0
-            chop=Math.sin(age*4.2)
+            chop=this.motion?Math.sin(age*4.2):0
             this.blade.rotation.x=chop*.89
           }
         }

@@ -409,6 +409,46 @@ for(const bakery of [true,false]){
   }
   assert(times[1]<times[0])
 }
+// A third ice trip earns a memory. A missed meal must not disqualify
+// the same six settled neighbors after they have paid off their debt.
+for(const trips of [2,3]){
+  const g=fresh(),trace={version:1,base:fresh(),orders:[]}
+  function send(at,action){
+    const o={at,action}
+    for(let t=0;t<540&&issue(g,o);t++)tick(g)
+    assert(apply(g,o),action+' at '+g.time)
+    trace.orders.push({...o,time:g.time})
+  }
+  for(const [at,a] of [...opening,...baking,...housing,[13,'pair'],[14,'pair'],[6,'saw'],[12,'house']]){
+    if(a!=='field'&&a!=='oven')send(at,a)
+  }
+  advance(g,420-g.time)
+  for(let i=0;i<trips;i++)send(2,'ice')
+  advance(g,540-g.time)
+  assert.equal(g.hunger,trips===2?1:0)
+  assert.equal(g.warmWinter,trips===2?0:1)
+  send(0,'invitePier')
+  assert.equal(g.time,601)
+  for(const [at,a] of [[6,'saw'],[15,'frame'],[6,'saw'],[15,'roof']])send(at,a)
+  while(g.time<843&&issue(g,{at:15,action:'feast'}))tick(g)
+  assert.deepEqual([g.time,g.hall,g.stock.food,g.stock.logs],[843,2,15,20])
+  for(const debt of ['hunger','cold']){
+    const blocked=structuredClone(g)
+    blocked[debt]=1
+    assert.equal(issue(blocked,{at:15,action:'feast'}),'Meet urgent needs first')
+    assert.equal(issue(blocked,{at:15,action:'loaves'}),'Meet urgent needs first')
+  }
+  const late=structuredClone(g)
+  advance(late,960-late.time)
+  assert.equal(quietNights(late),0)
+  assert.equal(winterForecast(late)?.supperIn,0)
+  assert(!issue(g,{at:15,action:'feast'}))
+  send(15,'feast')
+  assert.equal(g.celebrated,843)
+  assert.equal(g.stock.food,3)
+  assert.deepEqual(replay(JSON.parse(JSON.stringify(trace)),g.time),g)
+  console.log(trips,'ice trips, supper at',g.time,'warm winter',g.warmWinter)
+}
 // One welcome cannot be claimed again by replacing the pier. A new run
 // adds two ordinary loads to the shoal, never straight into stores.
 const hosts=fresh()
