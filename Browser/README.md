@@ -12,6 +12,14 @@ Use **Mark** to flag a moment. In PowerShell, pass the recording filename withou
 
 For isolated review, use a separate browser profile and `/seasons/?test` to suppress uploads. This query still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run `node Browser/season-checks.mjs` and `node Browser/checkpoint-checks.mjs` for rules and local recovery. With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
 
+To check interruption without reloading, run this against the local server in PowerShell with Chrome installed.
+
+```powershell
+node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&background' --width 402 --height 681 --out artifacts/browser/season-402
+```
+
+The test switches tabs at 6× during gathering and again after paying for a field. It requires browser-generated visibility events and checks the local save, automatic pause, single charge and final replay. This covers Chrome tab switches. A phone OS terminating the browser is a separate case.
+
 ## Earlier browser games
 
 The default level is **A living from the land**: gather finite berry-patch batches, choose whether to organize recurring collection, house newcomers and send supplies upriver. **Home again at Les Saules**, **A harvest to share** and **A home on the river** remain in Village. Earlier comparisons remain under Village → Earlier playtests. The C# simulation runs on this Windows laptop; Babylon.js renders a touch-friendly village in the browser. The browser and agent use the same ordinary commands. No Godot window is needed.

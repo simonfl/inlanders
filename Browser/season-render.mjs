@@ -93,6 +93,77 @@ export async function check({url,call,value,folder,sleep}){
     console.log('Opening map colors',colors)
   }
   await arrival()
+  if(url.searchParams.has('background')){
+    // Real Chrome tab changes. Never synthesize visibility events, and
+    // fail if this browser keeps both tabs visible. No reload on return.
+    const {targetId}=await call('Target.createTarget',{url:'about:blank',background:true},null)
+    const state=()=>value('inlandersYear.observe()')
+    const trace=()=>value('inlandersYear.trace()')
+    const switches=()=>value('window.visibilityLog')
+    await call('Page.bringToFront')
+    await wait('!document.hidden')
+    await click('#sheet button')
+    await click('#play')
+    await wait('document.querySelector("#play").textContent.includes("Play")')
+    for(const [site,order] of [[1,'cut'],[2,'fish'],[3,'cut']]){
+      await click('[data-site="'+site+'"]')
+      await click('[data-action="'+order+'"]')
+    }
+    assert.equal((await state()).jobs.length,3)
+    await value(`(()=>{
+      window.visibilityLog=[]
+      document.addEventListener('visibilitychange',e=>visibilityLog.push({
+        trusted:e.isTrusted,hidden:document.hidden,time:inlandersYear.observe().time
+      }))
+    })()`)
+    const switchAway=async()=>{
+      const at=(await switches()).length
+      await call('Target.activateTarget',{targetId},null)
+      await wait('document.hidden&&window.visibilityLog.length>'+at)
+      const hidden=await state()
+      const flushed=await trace()
+      assert.equal(flushed.time,hidden.time)
+      assert.deepEqual(await value('JSON.parse(localStorage.getItem("inlanders-year-11"))'),flushed)
+      await sleep(4500)
+      await call('Page.bringToFront')
+      await wait('!document.hidden&&window.visibilityLog.length>'+ (at+1))
+      await sleep(700)
+      assert.deepEqual(await state(),hidden)
+      assert.match(await value('document.querySelector("#play").innerText'),/Play/)
+      assert.equal(await value('document.querySelector("#speed").innerText'),'6×')
+      const events=(await switches()).slice(at)
+      assert.deepEqual(events,[{trusted:true,hidden:true,time:hidden.time},{trusted:true,hidden:false,time:hidden.time}])
+      console.log('Chrome returned paused',events,hidden.jobs.map(j=>j.what))
+      return hidden
+    }
+    await click('#speed')
+    await click('#speed')
+    const first=await switchAway()
+    assert.equal(first.jobs.length,3)
+    await capture('returned-crew')
+    await click('#play')
+    await wait('!inlandersYear.observe().jobs.length')
+    await click('#play')
+    assert.equal((await state()).stock.logs,6)
+    await click('[data-site="7"]')
+    await click('[data-action=field]')
+    await click('[data-confirm-plan=field]')
+    await click('#play')
+    const paid=await switchAway()
+    assert.equal(paid.jobs[0].plan,'field')
+    assert.equal(paid.stock.logs,4)
+    await click('#play')
+    await wait('inlandersYear.observe().plots[7].building==="field"')
+    await click('#play')
+    const end=await state()
+    assert.equal(end.stock.logs,4)
+    const run=await trace()
+    assert.equal(run.trace.orders.filter(o=>o.action==='field').length,1)
+    assert.deepEqual(JSON.parse(JSON.stringify(replay(run.trace,run.time))),end)
+    await call('Target.closeTarget',{targetId},null)
+    console.log('PASS two real 6× background interruptions, resume, single field charge and replay')
+    return
+  }
   if(url.searchParams.has('install')){
     await wait('!!navigator.serviceWorker.controller')
     const paid=await value(`(()=>{
