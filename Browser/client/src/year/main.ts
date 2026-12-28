@@ -2,7 +2,7 @@ import './style.css'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {openCheckpoint,preference} from './checkpoint.ts'
 import {Bend} from './bend.ts'
-import {openingHint,supperAdvice} from './guidance.ts'
+import {hallNeeds,openingHint,supperAdvice} from './guidance.ts'
 import {foodTarget,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
 import {RiverMusic} from './riverMusic.ts'
@@ -138,14 +138,14 @@ function say(s:string){
 const fmt=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 const resources=(goods:object)=>Object.entries(goods).map(([k,n])=>quantity(n,k)).join(' + ')
 // A second tap can land on a command exposed by the first tap. Guard only
-// accidental toggles and cancellations. Repeated Next and keyboard input stay live.
+// accidental toggles, confirmations and cancellations. Next and keyboard input stay live.
 let tap:{x:number,y:number,time:number,button:Element}|undefined
 root.addEventListener('click',event=>{
   if(!(event instanceof MouseEvent)||!event.detail||!(event.target instanceof Element))return
   const button=event.target.closest('button')
   if(!button)return
   if(tap&&event.timeStamp-tap.time<400&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<22&&
-    (button.id==='play'||button!==tap.button&&button.matches('footer button,[data-action=pause],[data-action=remove],[data-action=cancel],#sheet [data-meal],#sheet [data-reset]'))){
+    (button.id==='play'||button!==tap.button&&button.matches('footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-meal],#sheet [data-reset]'))){
     event.stopPropagation()
     return
   }
@@ -342,7 +342,7 @@ function goal(){
   const housing=beds(g)<6?button(!built(g,'mill')?'Build a sawmill':g.stock.planks<4?'Saw planks':'Build a house',
     'Each house takes 4 planks and sleeps two',()=>choose(!built(g,'mill')||g.stock.planks<4?'mill':'house')):null
   const missing=[fishers,woodcutters].filter(i=>g.shore[i-fishers].homes<2)
-  const guests=missing.length===1?button('Help the '+sites[missing[0]].name.toLowerCase(),guestStatus(missing[0]),go(missing[0])):
+  const guests=missing.length===1?button((busy(g,missing[0])?'Visit the ':'Help the ')+sites[missing[0]].name.toLowerCase(),guestStatus(missing[0]),go(missing[0])):
     button('Island homes',missing.length?'Help both pairs to invite them':'All invited · optional trade',river)
   const ready=table
   const visitHall=g.winters&&!g.hallAt?button('Choose a hall site','Hearth or island · compare costs',compareHalls):
@@ -404,11 +404,14 @@ function story(){
   const meal=g.meal==='shared'?'Both fishing families brought their catch to the long table.':
     g.meal==='loaves'?'Anne broke the first warm loaf. The crust crackled as she passed it down the table.':
     'Anne set the last of the harvest beside a dish of river fish.'
+  const tableStory=g.welcome==='bread'&&g.meal==='loaves'?
+    'On her first evening here, someone had handed Anne a warm loaf. Tonight she broke one for the guests from across the river.':
+    welcome+' '+meal
   // A perfect winter earned while tending later cannot rewrite this evening.
   const warm=g.warmWinter&&g.warmWinter<=Math.floor(g.celebrated/yearLength)
   const winter=warm?'First warm winter · Year '+g.warmWinter:'After a hard winter, everyone ate together.'
   sheet('Both shores, one table',
-    '<p>'+welcome+' '+meal+' '+memory+'</p>'+
+    '<p>'+tableStory+' '+memory+'</p>'+
     '<p>'+winter+'<br>'+sites[site].name+' · Year '+(Math.floor(g.celebrated/540)+1)+
     '<br>'+menuName(g)+' · Six neighbors and four guests</p>'+earlier,
     [button('Back to the table','',()=>modal.close()),
@@ -436,7 +439,8 @@ function appeal(){
 }
 function guestStatus(i:number){
   const count=game.shore[i-fishers].homes
-  return count===2?'2/2 invited · optional trade':count+'/2 invited · help '+(2-count)+' more'
+  if(count===2)return '2/2 invited · optional trade'
+  return count+'/2 invited · '+(busy(game,i)?'supplies on the way':'help '+(2-count)+' more')
 }
 function shoreInfo(i:number){
   const s=game.shore[i-fishers]
@@ -547,7 +551,7 @@ function caption(i:number){
   if(isHall(i)){
     if(!game.winters)return 'Choose a shore after the first thaw'
     if(game.celebrated)return 'Both shores together'
-    if(game.hall===2)return supperReady(game)?'Choose supper':mealPlan()
+    if(game.hall===2)return hallNeeds(game)??(supperReady(game)?'Choose supper':mealPlan())
     if(game.roofBooked)return 'Supplies held · '+crewStatus(game)
     if(game.hall)return 'Four raise the roof · '+(game.population===4?'invite two to keep working':'two can keep working')
     return i===islandHall?'Stone footings save 4 planks · bridge required':'Short walk · no bridge needed'
@@ -639,11 +643,16 @@ function action(i:number,a:Action){
   const late=!frozen(game)&&day(game)+tripTime(game,a)>420
   const b=button(gain&&!why?title+' → '+gain:title,detail+(gain&&!why&&(late||frozen(game))?' · at thaw':''),()=>{
     if(a==='remove'&&!confirmRemove){confirmRemove=true;render();return}
-    if(a in plans && building!==a){building=a as Plan;render();return}
+    if(a in plans && building!==a){
+      if(enabled){unlock();sounds?.cue('select')}
+      building=a as Plan
+      render()
+      return
+    }
     execute(o)
   },!!why && !(a in plans && !building))
   b.dataset.action=a
-  if(building===a){b.className='primary';b.firstChild!.textContent='Build '+title}
+  if(building===a){b.dataset.confirmPlan=a;b.className='primary';b.firstChild!.textContent='Build '+title}
   return b
 }
 function guide(){
@@ -657,7 +666,9 @@ function guide(){
   if(g.celebrated)return view.gathering?'Both shores together · Play to keep tending':'Your village is complete · tend it freely'
   if(g.roofBooked)return crewStatus(g)
   if(table)return table.covered?'Select the hall to choose supper':'Stock up or serve now · check the hall'
-  if(g.hall===2&&g.winters&&g.population===6&&beds(g)>=6&&homes(g)===4){
+  const missing=hallNeeds(g)
+  if(missing)return missing
+  if(g.hall===2){
     const trip=pierTrip()
     if(trip)return 'Supper · '+trip
     if(deepWater(g)&&!frozen(g)&&!g.plots[2].rest){
@@ -690,7 +701,7 @@ function orders(safe:number){
   const i=selected,p=game.plots[i]
   const bonus=building==='field'&&sites[i].far?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
   const waiting=game.roofBooked&&!game.hunger&&!game.cold&&el('hands').offsetWidth
-  el('title').textContent=i<0?waiting?'Supplies held · new orders can delay the roof':guide():building?plans[building].info+bonus:
+  el('title').textContent=i<0?waiting?'Supplies held · new orders can delay the roof':guide():building?plans[building].name+' · '+plans[building].info+bonus:
     (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
   const oven=ovenSite()
   const policy=isHall(i)&&game.hall===2&&!game.celebrated&&oven>=0?

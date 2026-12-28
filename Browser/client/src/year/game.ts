@@ -101,6 +101,11 @@ export const cargo=(i:number,homes:number,paid=0):Goods=>{
 const tripWalk=(route:Job['route'])=>route==='canoe'?13:8
 const unloading=(load:number)=>load===2?12:3
 export const tripTime=(g:Game,a:Action)=>2*tripWalk(crossing(g))+(a==='cut'?10:unloading(a==='pair'?2:1))
+export function waitForCrossing(g:Game,a:'share'|'pair'|'cut'){
+  const arrival=day(g)+tripTime(g,a)
+  if(a!=='cut'&&arrival>=yearLength)return 'thaw'
+  if(crossing(g)==='canoe'&&arrival>420)return 'ice'
+}
 export function path(i:number,route?:Job['route']):Point[]{
   if(route==='canoe')return [sites[0],{x:2,z:-1.8},{x:5.3,z:-1.8},sites[i]]
   if(route==='ice')return [sites[0],sites[i]]
@@ -194,12 +199,12 @@ export function issue(g:Game,o:Order):string|null{
     if(count===2)return 'Both homes supplied'
     if(count && a==='pair')return 'Only one home left'
     if(g.cold || g.hunger)return 'Feed and warm your village first'
-    if(day(g)+tripTime(g,a)>=yearLength)return 'Too late before thaw'
+    if(waitForCrossing(g,a)==='thaw')return 'Too late before thaw'
   }
   if(a==='cut'&&frozen(g))return 'Snowbound until spring'
   if((aid||a==='cut'&&i===cedar)&&crossing(g)==='canoe'){
     if(g.jobs.some(j=>j.route==='canoe'))return 'Canoe in use'
-    if(day(g)+tripTime(g,a)>420)return 'Too close to freeze'
+    if(waitForCrossing(g,a)==='ice')return 'Too close to freeze'
   }
   if(isWelcome(a)){
     if(!g.winters || frozen(g))return 'After the first thaw'

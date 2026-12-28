@@ -1,4 +1,4 @@
-import {beds,built,plans,sites,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
+import {beds,built,busy,fishers,frozen,invitationReady,plans,sites,waitForCrossing,woodcutters,supperReady,supperOrder,supperPreview,type Game,type Meal} from './game.ts'
 
 export function openingHint(g:Game){
   if(g.time>=140)return
@@ -19,6 +19,27 @@ export function openingHint(g:Game){
     if(g.plots.some(p=>p.ripe>g.time))return 'Wheat growing · keep food for the wait'
     if(g.stock.grain>=2)return 'Baking takes 1 log for every 2 grain'
   }
+}
+
+// Permanent invitations and this year's trade are separate. A boat still
+// in transit counts only once it lands, but never ask for a duplicate trip.
+export function hallNeeds(g:Game){
+  if(g.hall!==2||g.celebrated)return
+  if(g.hunger||g.cold)return 'Relief first · feed and warm the village'
+  if(beds(g)<6)return 'Six beds needed for the veillée'
+  if(g.population===4)return frozen(g)?'Invite Anne and Jacques at thaw':
+    invitationReady(g)?'Invite Anne and Jacques · tap the goal':'Prepare a welcome for Anne and Jacques'
+  const missing=[fishers,woodcutters].filter(i=>g.shore[i-fishers].homes<2)
+  if(!missing.length)return
+  const waiting=missing.filter(i=>!busy(g,i))
+  if(!waiting.length){
+    const left=missing.reduce((n,i)=>n+Math.max(0,2-g.shore[i-fishers].homes-(busy(g,i)?.load??0)),0)
+    return left?'Supplies on the way · '+left+' more to invite':'Last supplies on the way · invitations pending'
+  }
+  const who=waiting.length===2?'island homes':sites[waiting[0]].name.toLowerCase()
+  const wait=waitForCrossing(g,'share')
+  if(wait)return 'Help the '+who+(wait==='ice'?' on the ice':' at thaw')
+  return 'Hall ready · help the '+who
 }
 
 // Compute once per HUD update, including orders given at the same time.

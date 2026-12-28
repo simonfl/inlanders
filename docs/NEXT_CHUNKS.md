@@ -1,4 +1,12 @@
-# Active experiment — Can I trust the village's advice?
+# Active experiment — Did my tap count?
+
+Vigie saw a cedar order turn a lean supper gold immediately on `aefc153`, but the first tap on a building felt like it might have missed. Simon reported hard-to-tap buildings. In one session, make the preview acknowledge the named plan and reserve the charge for explicit confirmation. Keep the same principle at the end by showing which invitations are outstanding or underway and remembering a bread welcome in the story.
+
+The alternative is a missed hit target. Test the same spots on small screens with deliberate taps and rapid repeats. Require an immediate visible response, a quiet selection sound when enabled, no premature cost, and a single construction order on confirmation. Verify the last island delivery changes the guide and that the closing story fits. If ordinary taps still fail, investigate the targets before adding more prompts.
+
+## Earlier experiment — Can I trust the village's advice?
+
+Vigie chose wheat first and saw the guide follow it. One cedar order turned a fuel warning into a covered supper. Keep the forecast and stakes.
 
 On `a2211aa` Vigie chose wheat and an oven with the first six logs, then built a bridge. Spring kept recommending a pier. At 655s the gold goal invited a feast that would leave people hungry twenty seconds later.
 

@@ -219,6 +219,47 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS paused oven to hold, 2 winter shortcuts, save/reload, replay, release')
     return
   }
+  if(url.searchParams.has('plans')){
+    await call('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true})
+    const before=await value(`(()=>{
+      document.querySelector('dialog').close()
+      const api=inlandersYear
+      api.order({at:1,action:'cut'})
+      api.order({at:3,action:'cut'})
+      api.advance(21)
+      return api.observe()
+    })()`)
+    assert.equal(before.stock.logs,6)
+    await click('#actions button:nth-child(3)')
+    await click('#actions [data-action=house]')
+    await capture('house-preview')
+    assert.match(await value('document.querySelector("#title").innerText'),/^Stone-hearth house · Shelter two/)
+    assert(await value('document.querySelector("[data-confirm-plan=house]").disabled'))
+    await click('#actions button:last-child')
+    // Simulate two near-simultaneous clicks at the same point, including
+    // the case where the confirmation replaces the first button.
+    const cues=await value(`(()=>{
+      const start=AudioBufferSourceNode.prototype.start
+      let sounds=0
+      AudioBufferSourceNode.prototype.start=function(...args){sounds++;return start.apply(this,args)}
+      const events=[1,2].map(detail=>new MouseEvent('click',{bubbles:true,detail,clientX:111,clientY:470}))
+      try{
+        for(const e of events)document.querySelector('[data-action=field]').dispatchEvent(e)
+      }finally{AudioBufferSourceNode.prototype.start=start}
+      return sounds
+    })()`)
+    assert.equal(cues,1)
+    await capture('wheat-preview')
+    assert.deepEqual(await value('inlandersYear.observe()'),before)
+    assert.match(await value('document.querySelector("#title").innerText'),/^Wheat field · Plant/)
+    assert(await value('document.querySelector("#app").scrollWidth<=innerWidth'))
+    await click('[data-confirm-plan=field]')
+    const after=await value('inlandersYear.observe()')
+    assert.equal(after.jobs.filter(j=>j.plan==='field').length,1)
+    assert.equal(after.stock.logs,4)
+    console.log('PASS 320px preview, back, blocked housing, repeated field tap, audio cue, one charge')
+    return
+  }
   if(url.searchParams.has('paths')){
     // A returning player's spring wheat opening through a lean island meal.
     const size=(width,height)=>call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true})
@@ -268,6 +309,7 @@ export async function check({url,call,value,folder,sleep}){
     await click('#sheet [data-action=loaves]')
     assert.equal(await value('inlandersYear.observe().celebrated'),655)
     await click('#recap')
+    assert.match(await value('document.querySelector("#sheet p").innerText'),/On her first evening.*Tonight she broke one/)
     await fits('lean-story')
     console.log('PASS wheat and bridge opening, lean supper, small phone story')
     return
@@ -549,6 +591,7 @@ export async function check({url,call,value,folder,sleep}){
     return
   }
   if(url.searchParams.has('nets')){
+    const lateGuests=url.searchParams.has('lateGuests')
     // Timed ordinary commands from the pier-only island playthrough. The
     // old one-person pier could serve at 888. The hall opens at 672.
     const setup=await value(`(()=>{
@@ -562,12 +605,28 @@ export async function check({url,call,value,folder,sleep}){
         [480,2,'ice'],[510,2,'ice'],[540,5,'house'],[540,1,'cut'],[540,3,'cut'],[564,0,'invitePier'],
         [564,8,'saw'],[564,10,'cut'],[564,1,'cut'],[564,3,'cut'],[564,16,'frame'],[614,16,'roof'],
         [614,10,'cut'],[672,8,'saw']]){
+        if(${lateGuests}&&at===14)continue
         while(api.observe().time<time){api.advance(time-api.observe().time);modal.close()}
         if(!api.order({at,action}))return action+' at '+time
       }
       return api.observe().hall
     })()`)
     assert.equal(setup,2)
+    if(lateGuests){
+      const hint=()=>value('document.querySelector("#title").innerText')
+      assert.match(await hint(),/Hall ready · help the woodcutters/)
+      await value('inlandersYear.advance(8);document.querySelector("dialog").close();inlandersYear.advance(15)')
+      await capture('missing-after-roof')
+      await click('#goal')
+      await click('#sheet button:nth-last-child(3)')
+      await click('[data-action=pair]')
+      assert.match(await hint(),/supplies on the way/)
+      await value('inlandersYear.advance(28)')
+      assert.deepEqual(await value('inlandersYear.observe().shore.map(s=>s.homes)'),[2,2])
+      assert.match(await hint(),/Supper/)
+      console.log('PASS completed roof, missing woodcutters, in transit and supper')
+      return
+    }
     await click('#next')
     assert.equal(await value('inlandersYear.observe().time'),675)
     await click('#next')

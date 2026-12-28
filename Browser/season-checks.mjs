@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {openingHint} from './client/src/year/guidance.ts'
+import {hallNeeds,openingHint} from './client/src/year/guidance.ts'
 import {foodTarget,supperPreview,fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast,invitationReady} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
@@ -39,6 +39,28 @@ for(const [at,action] of [[1,'cut'],[3,'cut'],[2,'fish'],[10,'cut'],[9,'bridge']
 }
 advance(islandStart,90-islandStart.time)
 assert.match(openingHint(islandStart),/Clay oven/)
+// No bridge. The last canoe can return at freeze, and the last sled
+// must land before thaw. One delivery can still leave a second guest.
+const guests=fresh()
+guests.population=6
+guests.hall=2
+guests.hallAt=15
+guests.winters=1
+guests.shore[0].homes=2
+for(const i of [4,5,6])guests.plots[i].building='house'
+Object.assign(guests.stock,{logs:12,food:50,planks:8})
+guests.time=931
+assert.equal(issue(guests,{at:14,action:'share'}),null)
+tick(guests)
+assert.equal(issue(guests,{at:14,action:'share'}),'Too close to freeze')
+assert.match(hallNeeds(guests),/woodcutters on the ice/)
+advance(guests,128)
+assert(order(guests,14,'share'))
+assert.match(hallNeeds(guests),/1 more to invite/)
+advance(guests,19)
+assert.match(hallNeeds(guests),/woodcutters at thaw/)
+tick(guests)
+assert.match(hallNeeds(guests),/Hall ready · help the woodcutters/)
 const opening=[[1,'cut'],[3,'cut'],[2,'fish'],[1,'yard'],[3,'cut']]
 const baking=[[4,'field'],[2,'fish'],[2,'fish'],[5,'oven'],[2,'dock']]
 const housing=[[6,'mill'],[6,'saw'],[7,'house'],[6,'saw'],[8,'house']]
