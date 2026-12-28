@@ -20,6 +20,25 @@ export async function check({url,call,value,folder,sleep}){
     await writeFile(join(folder,name+'.png'),Buffer.from(shot.data,'base64'))
     console.log(name,await value('document.querySelector("#title").textContent'))
   }
+  // Monitor the actual Web Audio master for signal, without recording any device audio.
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:`{
+    const connect=AudioNode.prototype.connect
+    AudioNode.prototype.connect=function(target,...args){
+      if(target===this.context.destination){
+        if(!window.meter){
+          window.meter=this.context.createAnalyser()
+          connect.call(window.meter,target)
+          window.level=()=>{
+            const s=new Float32Array(window.meter.fftSize)
+            window.meter.getFloatTimeDomainData(s)
+            return Math.max(...s.map(Math.abs))
+          }
+        }
+        return connect.call(this,window.meter,...args)
+      }
+      return connect.call(this,target,...args)
+    }
+  }`})
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
   if(url.searchParams.has('ending')){
@@ -46,7 +65,7 @@ export async function check({url,call,value,folder,sleep}){
     assert.equal(await value('inlandersYear.observe().population'),6)
     const result=await value(`(()=>{
       const api=window.inlandersYear
-      for(const [at,action] of [[6,'saw'],[15,'frame'],[6,'saw'],[6,'saw'],[15,'roof']]){
+      for(const [at,action] of [[6,'saw'],[15,'frame'],[6,'saw'],[15,'roof']]){
         const o={at,action}
         for(let t=0;t<180&&api.preview(o);t++){api.advance(1);document.querySelector('dialog').close()}
         if(!api.order(o))return 'failed '+action
@@ -62,6 +81,8 @@ export async function check({url,call,value,folder,sleep}){
     assert.match(await value('document.querySelector("dialog h1").innerText'),/one table/)
     await click('#sheet button')
     await capture('party')
+    await wait('window.level?.()>.001')
+    console.log('Gathering audio peak',await value('level()'))
     const final=await value('inlandersYear.observe()')
     assert(final.celebrated)
     await call('Page.reload')
@@ -74,7 +95,10 @@ export async function check({url,call,value,folder,sleep}){
     console.log('PASS invite, gathering, reload and free play at',final.time)
     return
   }
+  await capture('arrival')
   await click('#sheet button')
+  await wait('window.level?.()>.001')
+  console.log('Opening music peak',await value('level()'))
   await value('if(document.querySelector("#play").textContent.includes("Pause"))document.querySelector("#play").click()')
   await capture('spring')
   const size=await value('({width:innerWidth,height:innerHeight})')

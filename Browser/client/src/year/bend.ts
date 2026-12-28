@@ -29,6 +29,14 @@ export class Bend {
   keys:string[]=[]
   actors:TransformNode[]=[]
   smoke:Mesh[]=[]
+  glints:Mesh[]=[]
+  private lights:Mesh[]=[]
+  private sun:DirectionalLight
+  private sky:HemisphericLight
+  private motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+  private builtAt=new Map<TransformNode,number>()
+  private previousStages:string[]=[]
+  private islandHomes=[0,0]
   colors=-1
   island?:TransformNode
   shoreKey=''
@@ -52,9 +60,9 @@ export class Bend {
     this.scene.clearColor=Color4.FromHexString('#79a6a9ff')
     this.camera=new ArcRotateCamera('overlook',-Math.PI*.48,.76,48,new Vector3(-.7,0,0),this.scene)
     this.camera.mode=Camera.ORTHOGRAPHIC_CAMERA
-    const sky=new HemisphericLight('day',new Vector3(0,1,0),this.scene)
+    const sky=this.sky=new HemisphericLight('day',new Vector3(0,1,0),this.scene)
     sky.intensity=.74;sky.groundColor=Color3.FromHexString('#c8997a')
-    const sun=new DirectionalLight('sun',new Vector3(-.6,-1,.65),this.scene)
+    const sun=this.sun=new DirectionalLight('sun',new Vector3(-.6,-1,.65),this.scene)
     sun.intensity=.64
     new ResizeObserver(()=>{this.dirty=true}).observe(canvas)
     const canoe=this.canoe=new TransformNode('Birchbark canoe',this.scene)
@@ -80,8 +88,10 @@ export class Bend {
     this.inputs()
     for(let i=0;i<6;i++)this.actors.push(this.person(i))
     for(let i=0;i<4;i++)this.guests.push(this.person(i+2))
-    for(let i=0;i<7;i++)this.smoke.push(this.ball(this.actors[0],0,0,0,.27,.26,.24,'#fff8da'))
-    for(const m of this.smoke)m.parent=null
+    const air=new TransformNode('River air',this.scene)
+    for(let i=0;i<30;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
+    for(let i=0;i<15;i++)this.glints.push(this.box(air,0,0,0,.065,.025,.53,'#ace6df'))
+    for(let i=0;i<3;i++)this.lights.push(this.ball(air,0,0,0,1.3,.74,1.3,'#ffc455'))
   }
   resize(){
     const {clientWidth:width,clientHeight:height}=this.canvas
@@ -363,6 +373,60 @@ export class Bend {
       }
     }
     this.merge(r);r.position.set(site.x,0,site.z)
+    const completed=i===hall?String(g.hall):b||''
+    if(completed&&this.previousStages[i]!==undefined&&completed!==this.previousStages[i])this.pop(r)
+    this.previousStages[i]=completed
+  }
+  private pop(node:TransformNode){
+    if(this.motion)this.builtAt.set(node,performance.now())
+  }
+  private atmosphere(g:Game,seconds:number){
+    const now=performance.now()
+    for(const [node,started] of this.builtAt){
+      const t=Math.min(1,(now-started)/520)
+      if(node.isDisposed()||t===1)this.builtAt.delete(node)
+      if(!node.isDisposed())node.scaling.y=1-.32*Math.cos(8*t)*(1-t)**2
+    }
+    const evening=this.gathering||frozen(g)
+    const flicker=this.motion?.065*Math.sin(seconds*5)+.023*Math.sin(seconds*13):0
+    this.sun.intensity=this.gathering?.26:evening?.45:.64
+    this.sky.intensity=this.gathering?.56:.74
+    this.sky.diffuse.set(evening?.77:1,evening?.86:1,1)
+    this.mats.get('#ffc455')?.emissiveColor.set((evening?.94:.64)+flicker,.32+flicker,.04)
+    this.lights.forEach((m,i)=>{
+      m.setEnabled(i===0?!g.cold:this.gathering)
+      m.visibility=.19+flicker
+      if(i===0)m.position.set(-2,.38,-.52)
+      else m.position.set(sites[hall].x+(i===1?-1:1)*1.53,2,sites[hall].z-.91)
+    })
+    this.glints.forEach((m,i)=>{
+      m.setEnabled(!frozen(g))
+      const t=(seconds*.38+rand(i+236)*11)%1,z=(i-7)*1.23-.55*t
+      m.position.set(river(z)+(rand(i+31)-.5)*2,-.125,z)
+      m.scaling.z=.38+.87*Math.sin(t*Math.PI)
+      m.rotation.y=.43*Math.cos(z*.56)
+      m.visibility=.8*Math.sin(t*Math.PI)
+    })
+    let emitters=0
+    const plume=(x:number,h:number,z:number)=>{
+      const seed=emitters++
+      for(let i=0;i<5;i++){
+        const m=this.smoke[seed*5+i],p=(seconds*.26+i/5+rand(seed))%1
+        m.setEnabled(true)
+        m.position.set(x+p*p*.92+Math.sin(p*6+seconds+seed)*p*.21,h+p*2.12,z+p*.17)
+        m.visibility=.52*(1-p);m.scaling.setAll(.62+p*1.1)
+      }
+    }
+    if(!g.cold){
+      plume(-2,.73,-.52)
+      g.plots.forEach((p,i)=>{
+        const {x,z}=sites[i]
+        if(p.building==='house')plume(x+.68,2.19,z+.24)
+        if(p.building==='oven'&&busy(g,i)?.what==='Baking')plume(x+.36,1.94,z+.13)
+      })
+      if(g.hall===2)plume(sites[hall].x+.8,2.6,sites[hall].z+.46)
+    }
+    for(let i=emitters*5;i<this.smoke.length;i++)this.smoke[i].setEnabled(false)
   }
   person(i:number){
     const root=new TransformNode('neighbor',this.scene)
@@ -390,6 +454,7 @@ export class Bend {
     if(this.dirty)this.resize()
     const key=[this.colors,...g.shore.flatMap(s=>[s.homes,s.served])].join('.')
     if(this.shoreKey!==key){
+      const initial=!this.island
       this.shoreKey=key
       this.island?.dispose()
       const shore=this.island=new TransformNode('Island households',this.scene)
@@ -397,8 +462,13 @@ export class Bend {
         const site=sites[fishers+k]
         for(let n=0;n<2;n++){
           const x=site.x+(n-.5)*1.45,z=site.z-n*.42
-          if(n<s.homes)this.house(shore,x,z,.56,k?clay:'#33676b')
-          else {
+          if(n<s.homes){
+            const cottage=new TransformNode('Island cottage',this.scene)
+            this.house(cottage,0,0,.56,k?clay:'#33676b')
+            this.merge(cottage)
+            cottage.position.set(x,0,z);cottage.parent=shore
+            if(!initial&&n>=this.islandHomes[k])this.pop(cottage)
+          }else {
             for(const q of [-1,1])this.box(shore,x+.29*q,.43,z,.09,1.12,1.13,'#ecd3a0').rotation.z=q*.58
             this.box(shore,x,.32,z-.4,.33,.65,.19,timber)
           }
@@ -406,12 +476,20 @@ export class Bend {
           this.box(shore,x,.82,z-.77,.29,.39,.29,n<s.served?'#ffc455':'#554437')
           if(n<s.served)this.ball(shore,x,.04,z-.77,.8,.06,.76,'#ffc455')
         }
+        this.islandHomes[k]=s.homes
       })
-      this.merge(shore)
+      // Leave each cottage independent so only the restored one springs up.
+      const posts=shore.getChildMeshes(true) as Mesh[]
+      if(posts.length>1){
+        const merged=Mesh.MergeMeshes(posts,true,true,undefined,false,true)
+        if(merged)merged.parent=shore
+      }
     }
     const boat=this.canoe
     boat.setEnabled(!frozen(g))
-    boat.position.set(2.15,-.04,-1.8)
+    const ambient=this.motion?performance.now()/1000:0
+    boat.position.set(2.15,-.04+.03*Math.sin(ambient*2.3),-1.8)
+    boat.rotation.z=.034*Math.sin(ambient*2)
     boat.rotation.y=.45
     this.paddling=false
     sites.forEach((_,i)=>this.plot(g,i))
@@ -475,11 +553,7 @@ export class Bend {
       parts[7].setEnabled(loaded)
     })
     this.blade.setEnabled(this.paddling)
-    this.smoke.forEach((m,i)=>{
-      const p=(clock*.24+i/7)%1
-      m.setEnabled(!g.cold)
-      m.position.set(-2+p*p,.73+p*2.54,-.52);m.visibility=.58*(1-p);m.scaling.setAll(.67+p)
-    })
+    this.atmosphere(g,ambient)
     this.scene.render()
   }
 }

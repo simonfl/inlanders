@@ -2,6 +2,7 @@ import './style.css'
 import {Bend} from './bend.ts'
 import {hall,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,sites,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
+import {RiverMusic} from './riverMusic.ts'
 import {VillageSound} from '../workSound.ts'
 
 const root=document.querySelector('#app')!
@@ -21,7 +22,7 @@ root.innerHTML=`
 const el=(id:string)=>document.getElementById(id)!
 const modal=document.querySelector('dialog')!
 const view=new Bend(document.querySelector('canvas')!)
-const storage='inlanders-year-6'
+const storage='inlanders-year-7'
 type ViewEvent={time:number,view:string,zoom:number,x:number,z:number}
 type RecordData={id:string,revision:number,trace:Trace,time:number,events:ViewEvent[],marks:number[],sum:string}
 let game=fresh()
@@ -50,11 +51,20 @@ async function upload(payload:string,leaving=false){
   if(sending&&!leaving){pending=payload;return}
   if(!leaving)sending=true
   pending=''
-  try{
-    const r=await fetch('/api/year/'+run.id,{method:'POST',headers:{'Content-Type':'application/json'},body:payload,keepalive:true})
-    synced=r.ok
-  }catch{synced=false}
+  const send=async()=>{
+    try{
+      const r=await fetch('/api/year/'+run.id,{method:'POST',headers:{'Content-Type':'application/json'},body:payload,keepalive:true})
+      return r.ok
+    }catch{return false}
+  }
+  synced=await send()
   if(!leaving){
+    if(!synced&&!pending&&navigator.onLine){
+      await new Promise(resolve=>setTimeout(resolve,1500))
+      if(!pending&&!document.hidden&&!resetting&&payload===JSON.stringify(run)){
+        synced=await send()
+      }
+    }
     sending=false
     if(pending)void upload(pending)
   }
@@ -82,12 +92,14 @@ function save(sync=false){
 }
 let paused=true,speed=1,selected=-1,building:Plan|null=null,confirmRemove=false,offline=false
 let clock=0,part=0,last=performance.now(),message='',hideAt=0
-let audio:AudioContext|undefined,sounds:VillageSound|undefined
+let audio:AudioContext|undefined,sounds:VillageSound|undefined,music:RiverMusic|undefined
+let scoreOn=localStorage.getItem('year-music')!=='off'
 let enabled=localStorage.getItem('year-audio')!=='off'
 function unlock(){
   if(!enabled)return
   audio??=new AudioContext()
   sounds??=new VillageSound(audio)
+  music??=new RiverMusic(audio)
   if(audio.state!=='running')void audio.resume()
 }
 function record(label:string){
@@ -123,6 +135,10 @@ const menu=()=>sheet('Your village',
   [back(),button(game.population===4?'Invite Anne & Jacques':'Village goal',goalText(),goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
     enabled=!enabled;localStorage.setItem('year-audio',enabled?'on':'off')
     if(enabled)unlock();else void audio?.suspend()
+    menu()
+  }),button(scoreOn?'Music off':'Music on',scoreOn?'Plucked strings and flute':'Keep effects only',()=>{
+    scoreOn=!scoreOn;localStorage.setItem('year-music',scoreOn?'on':'off')
+    if(scoreOn)unlock()
     menu()
   }),button('Start over','',()=>sheet('Start over?','<p>Replace this village on this device.</p>',[back(),button('Make a fresh camp','',()=>{
     resetting=true;localStorage.removeItem(storage);localStorage.removeItem(storage+'-old');location.reload()
@@ -213,7 +229,7 @@ function report(){
     (frozen(game)?'':'<p>Before winter, neighbors also eat '+(9-Math.floor(day(game)/45))*game.population/2+' more food. The pier and wood yard stop at the freeze.</p>')+
     '<p>Island request · '+appeal()+(incoming?'<br>Due at '+(frozen(game)?'thaw':'freeze')+' · '+incoming:'')+'</p>'+
     '<p>Wheat ripens in 60s. The oven turns grain into food, even during winter. If supplies run out, free neighbors find emergency food or fuel.</p>'+
-    '<p>'+game.log.slice(0,3).join('<br>')+'</p>',[back(),button('Across the river',game.helped+'/4 helped',river),button('Check the hearth','',()=>{modal.close();select(0)})])
+    '<p>'+game.log.slice(0,3).join('<br>')+'</p>',[back(),button('Across the river',game.helped+'/4 this year',river),button('Check the hearth','',()=>{modal.close();select(0)})])
 }
 const owed=(g:Game)=>[g.hunger?g.hunger+' food':'',g.cold?quantity(g.cold,'logs'):''].filter(Boolean).join(' + ')
 function milestone(){
@@ -224,9 +240,9 @@ function milestone(){
   const debt=owed(game)
   const title=!d?(game.lastHard?'The river thaws':'Four warm nights'):d===420?'The river freezes':d===280?'Autumn stores':'The summer run'
   const detail=!d?(game.lastHard?game.lastHard+' difficult nights. Your neighbors made it through.':'Everyone ate and slept warm.')+
-    received+' Island households supplied · '+game.lastHelped+'/4. This year · '+appeal()+' '+(year(game)%2===0?'Expect a colder winter. ':'')+(game.population===4?'With six beds you can invite Anne and Jacques at the hearth.':'The six of you can plant again.'):
+    received+' Island households supplied · '+game.lastHelped+'/4. This year · '+appeal()+' '+(year(game)%2===0?'Expect a colder winter. ':'')+(game.population===4?'Use the goal bar to invite Anne and Jacques once you have six beds and 8 food.':'The six of you can plant again.'):
     d===420?'Fishing and logging stop.'+received+' Four nights need '+(n.food-game.hunger)+' food and '+quantity(n.logs-game.cold,'logs')+'. '+(debt?'Still owed · '+debt+'. ':'')+(game.helped<4?'Help over ice brings supplies at thaw.':'All four families supplied.'):
-    d===280?'Bring in the last fish. '+(game.helped===4?'Both pairs are ready for winter.':'Before freeze, supply both fishers for 5 food or both woodcutters for 6 logs.'):
+    d===280?'Bring in the last fish. '+(game.helped===4?'Both pairs are ready for winter.':appeal()):
     game.winters?'Fresh fish are running. '+appeal()+' You have until autumn to plant wheat.':
     'Fresh fish have arrived. Plant your last wheat and start baking. A sawmill can supply planks for warmer houses.'
   sheet(title,'<p>'+detail+'</p>',[button('Continue','',()=>{modal.close();paused=false;render()}),button('Look around','Stay paused',()=>modal.close())])
@@ -238,6 +254,7 @@ function caption(i:number){
   if(i===2&&frozen(game))return 'Cut through the ice for 2 food'
   if(s.terrain==='shore')return shoreInfo(i)+' · '+crossing(game)
   if(s.terrain==='trees'&&!p.building&&frozen(game))return 'Snowbound until spring'
+  if(s.terrain==='trees'&&!p.building&&!p.stock)return 'Regrowing · '+(p.next-game.time)+'s'
   if(i===cedar&&!accessible(game,i))return p.stock+' logs · canoe · bridge for yard'
   if(!accessible(game,i))return 'Build a bridge to reach this bank'
   if(p.building){
@@ -255,6 +272,7 @@ function caption(i:number){
   return s.far?'Rich soil · 12 grain':walk(i)+'s from the hearth'
 }
 function select(i:number){
+  if(i>=0&&enabled){unlock();sounds?.cue('select')}
   leaveParty();selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
   render()
 }
@@ -263,7 +281,7 @@ function execute(o:Order){
   leaveParty()
   if(!apply(game,o)){say(issue(game,o)||'Unavailable');render();return false}
   run.trace.orders.push({...o,time:game.time})
-  if(enabled)sounds?.cue('place')
+  if(enabled){unlock();sounds?.cue('place')}
   const aid=o.action==='share'||o.action==='pair'
   say(o.action==='cancel'?'Order withdrawn':o.action==='invite'?'Welcome, Anne and Jacques':aid?game.log[0]:'Work ordered · '+sites[o.at].name)
   selected=-1;view.selected=-1;building=null
@@ -302,13 +320,20 @@ function guide(){
   if(g.hunger||g.cold)return 'Needed now · '+owed(g)+' · gathering relief'
   if(g.celebrated)return view.gathering?'Both shores together · Play to keep tending':'Your village is complete · tend it freely'
   if(g.hall===2&&g.warmWinter&&g.population===6&&beds(g)>=6&&homes(g)===4)return 'Select the hall to choose supper'
-  if(frozen(g))return n.tonight+' nights left · '+g.helped+'/4 island families helped'
+  if(frozen(g))return n.tonight+' nights left · '+g.helped+'/4 supplied this year'
   if(invitationReady(g))return 'Anne and Jacques can join you · tap Invite above'
   if(g.winters && g.population===4 && beds(g)<6)return 'Three houses make room for Anne and Jacques'
   if(g.time<45 && !g.jobs.length&&!g.stock.logs)return 'Cut a grove and fish at the bend'
-  if(!built(g,'dock')&&!built(g,'yard')&&day(g)<140){
+  if(!g.winters&&!built(g,'dock')&&!built(g,'yard')&&day(g)<140){
     if(g.jobs.some(j=>j.plan==='dock'||j.plan==='yard'))return 'Neighbors are building · choose the next site'
     return g.stock.logs<5?'Cut another grove · '+g.stock.logs+'/5 logs for a pier or yard':'Spend 5 logs on a fishing pier or wood yard'
+  }
+  if(g.winters&&g.hall<2){
+    const j=busy(g,hall)
+    if(j)return j.what+' · '+(j.work+2*j.walk-j.age)+'s left'
+    if(g.stock.planks<4)return built(g,'mill')?'Saw 4 planks for the hall '+(g.hall?'roof':'frame'):'Build a sawmill for the hall'
+    const logs=price(g.hall?'roof':'frame',g).logs!
+    return g.stock.logs<logs?'Hall · '+g.stock.logs+'/'+logs+' logs':'Select the hall to '+(g.hall?'fit the roof':'raise the frame')
   }
   if(day(g)<280&&!built(g,'field'))return 'Plant wheat or save logs for a warmer home'
   if(g.stock.grain && !built(g,'oven'))return 'Build an oven to bake the grain'
@@ -323,15 +348,19 @@ function orders(){
   const bonus=building==='field'&&sites[i].far?' · 12 grain':building==='oven'&&nearWheat(game,i)?' · Nearby wheat!':''
   el('title').textContent=i<0?guide():building?plans[building].info+bonus:
     (p.building?plans[p.building].name:sites[i].name)+' · '+caption(i)
-  const actions=i<0&&frozen(game)?[button('Island',game.helped+'/4 supplied',river),
+  const actions=i<0&&frozen(game)?[button('Island',game.helped+'/4 this year',river),
     button('Ice fish','2 food',()=>select(2)),button('Places','All sites',directory)]:
-    i<0?[button('Wood',built(game,'yard')?'Yard':'Cut a grove',()=>select(game.plots[1].stock||game.plots[1].building?1:3)),
+    i<0?[button('Wood',built(game,'yard')?'Yard':'Cut a grove',()=>{
+      const trees=[1,3,cedar]
+      select(trees.find(k=>game.plots[k].building==='yard')??trees.find(k=>!issue(game,{at:k,action:'cut'}))??
+        trees.sort((a,b)=>game.plots[a].next-game.plots[b].next)[0])
+    }),
     button('Food',built(game,'dock')?'Pier':'Fish the bend',()=>select(2)),
     button('Build','Choose land',()=>{
       const spot=sites.findIndex((s,k)=>s.terrain==='land' && !s.far && !game.plots[k].building&&!busy(game,k))
       if(spot<0)directory();else select(spot)
     }),
-    button('River',game.helped?game.helped+'/4 helped':built(game,'bridge')?'Island':'Canoe',river)]:
+    button('River',game.helped?game.helped+'/4 this year':built(game,'bridge')?'Island':'Canoe',river)]:
     [...(building?[building]:options(game,i)).map(a=>action(i,a)),
       ...(!accessible(game,i)?[button('See bridge','6 logs',()=>select(9))]:[]),
       button('Back','',()=>building?select(i):select(-1))]
@@ -381,7 +410,9 @@ function progress(n:number,stop:boolean){
   leaveParty()
   for(let i=0;i<n;i++){
     const before=game.log[0],jobs=game.jobs.length
+    const stages=game.hall+homes(game)+game.plots.filter(p=>p.building).length
     tick(game)
+    if(enabled&&stages<game.hall+homes(game)+game.plots.filter(p=>p.building).length)sounds?.cue('finish')
     if([0,140,280,420].includes(day(game))){save(true);milestone();break}
     if(stop && (before!==game.log[0]||jobs!==game.jobs.length || frozen(game)&&day(game)%30===0))break
   }
@@ -401,7 +432,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{if(!document.hidden)save(true)})
 window.addEventListener('online',()=>save(true))
 if('serviceWorker' in navigator && import.meta.env.PROD){
-  navigator.serviceWorker.register('/seasons/sw.js',{scope:'/seasons/'}).then(()=>navigator.serviceWorker.ready).then(()=>offline=true).catch(()=>{})
+  navigator.serviceWorker.register('/seasons/sw.js',{scope:'/seasons/',updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>offline=true).catch(()=>{})
 }
 // Small, replayable public surface. Inspection always returns a copy.
 Object.assign(window,{inlandersYear:{
@@ -411,6 +442,7 @@ Object.assign(window,{inlandersYear:{
 }})
 render()
 view.render(game,0,0)
+view.scene.executeWhenReady(()=>view.render(game,part,clock))
 if(restored)save(true)
 if(!restored)sheet('Two shores, before the ice','<p>Keep four neighbors fed and warm through winter. Cut a grove and fish before the river freezes.</p><p>Then welcome two more neighbors and host a veillée, a shared supper for both shores.</p><p class="fine">Your orders, view and marks are saved here and shared with your laptop when connected.</p>',
   [button('Make camp','',()=>{unlock();modal.close();paused=false;save(true);render()})])
@@ -433,6 +465,8 @@ view.engine.runRenderLoop(()=>{
       }
     }
   }
+  const audible=scoreOn&&enabled&&!document.hidden
+  music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering)
   view.render(game,part,clock)
   pins.forEach((pin,i)=>{
     const p=view.project(sites[i],pin.classList.contains('quiet')?.48:i===0?1.1:sites[i].terrain==='shore'?1.32:game.plots[i].building||sites[i].terrain==='trees'?1.72:.48)

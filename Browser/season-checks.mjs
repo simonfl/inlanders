@@ -149,6 +149,21 @@ advance(bridged,28)
 assert.equal(bridged.helped,4)
 assert.equal(bridged.stock.logs,25)
 // A complete game using only issued orders. Early warmth and home improvements persist.
+const succession=fresh()
+succession.time=540;succession.winters=1
+succession.stock.food=30
+for(const i of [1,3,10]){
+  succession.plots[i].stock=3
+  assert(order(succession,i,'cut'))
+}
+advance(succession,105)
+assert.equal(succession.plots[1].stock,6)
+assert.equal(succession.plots[3].stock,0)
+assert.equal(succession.plots[10].stock,0)
+advance(succession,25)
+assert.equal(succession.plots[3].stock,6)
+advance(succession,46)
+assert.equal(succession.plots[10].stock,15)
 const village=fresh(),history={version:1,base:fresh(),orders:[]}
 function send(at,action){
   const o={at,action}
@@ -173,7 +188,7 @@ assert.equal(village.stock.logs,paid.logs+6)
 assert.equal(village.stock.planks,paid.planks+4)
 assert(!village.jobs.some(j=>j.at===15))
 send(15,'frame')
-send(6,'saw');send(6,'saw');send(15,'roof')
+send(6,'saw');send(15,'roof')
 assert(!order(village,15,'feast'))
 send(15,'feast')
 assert(village.celebrated>=540&&village.celebrated<1080)

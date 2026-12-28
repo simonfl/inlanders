@@ -47,26 +47,44 @@ app.MapGet("/api/guide", () => new {
 // Optional, write-only playtest mirror. Client play and saves never depend on it.
 var traces = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "../../artifacts/browser/years"));
 var traceLock = new object();
-app.MapPost("/api/year/{id:guid}", (Guid id, JsonElement trace) =>
+app.MapPost("/api/year/{id:guid}", async Task<IResult> (Guid id, JsonElement trace) =>
 {
     if (trace.ValueKind!=JsonValueKind.Object || !trace.TryGetProperty("id",out var session) ||
         session.ValueKind!=JsonValueKind.String || session.GetString()!=id.ToString("D") ||
         !trace.TryGetProperty("revision",out var rev) || rev.ValueKind!=JsonValueKind.Number ||
         !rev.TryGetInt64(out var revision) || revision<1 || !trace.TryGetProperty("trace",out _))
         return Results.BadRequest();
-    lock(traceLock)
+    var file=Path.Combine(traces,id.ToString("N")+".json");
+    var payload=trace.GetRawText();
+    // Indexers can briefly block replacement on Windows. Back off outside
+    // the lock, checking for a newer snapshot again on every attempt.
+    for(int attempt=0;;attempt++)
     {
-        Directory.CreateDirectory(traces);
-        var file=Path.Combine(traces,id.ToString("N")+".json");
-        if(File.Exists(file))
+        try
         {
-            using var old=JsonDocument.Parse(File.ReadAllText(file));
-            if(old.RootElement.GetProperty("revision").GetInt64()>=revision)return Results.NoContent();
+            lock(traceLock)
+            {
+                Directory.CreateDirectory(traces);
+                if(File.Exists(file))
+                {
+                    using var old=JsonDocument.Parse(File.ReadAllText(file));
+                    if(old.RootElement.GetProperty("revision").GetInt64()>=revision)return Results.NoContent();
+                }
+                File.WriteAllText(file+".tmp",payload);
+                File.Move(file+".tmp",file,true);
+            }
+            return Results.NoContent();
         }
-        File.WriteAllText(file+".tmp",trace.GetRawText());
-        File.Move(file+".tmp",file,true);
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+        {
+            if(attempt>=6)
+            {
+                app.Logger.LogWarning(ex,"Playtest mirror temporarily unavailable for {Session}",id);
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
+            await Task.Delay(25 << attempt);
+        }
     }
-    return Results.NoContent();
 });
 var client = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "../client/dist"));
 if (Directory.Exists(client))

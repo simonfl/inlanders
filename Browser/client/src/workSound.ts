@@ -1,9 +1,9 @@
 import type { State, View } from './types';
 
-export type WorkSound = 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'saw' | 'place';
+export type WorkSound = 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'select' | 'finish' | 'saw' | 'place';
 // Shared PCM generator: the browser and the developer audition use the same samples.
 export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Array {
-  const seconds = kind === 'water' ? 4 : kind === 'wood' ? .24 : .17;
+  const seconds = kind === 'water' ? 4 : kind==='finish'?.48: kind === 'wood' ? .24 : .17;
   const samples = new Float32Array(Math.ceil(rate * seconds));
   let low = 0, smooth = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -14,6 +14,11 @@ export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Ar
       // Soft filtered movement without sharp clicks; equal endpoints for looping.
       const edge = Math.min(1, t / .15, (seconds - t) / .15);
       samples[i] = (low * .1 + smooth * .5) * edge;
+    } else if(kind==='select'){
+      samples[i]=(.07*Math.sin(2*Math.PI*390*t)+low*.09)*Math.min(t/.003,1)*Math.exp(-t*58)
+    } else if(kind==='finish'){
+      const knock=(u:number,hz:number)=>u>0?Math.sin(Math.PI*2*hz*u)*Math.min(1,u/.008)*Math.exp(-u*15):0
+      samples[i]=.12*knock(t,330)+.10*knock(t-.095,495)
     } else if(kind==='paddle'){
       const u=t/seconds
       samples[i]=(low*.82+noise*.055)*Math.sin(Math.PI*u)**2*(1-u)

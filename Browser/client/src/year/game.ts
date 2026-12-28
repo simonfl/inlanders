@@ -120,7 +120,7 @@ export function request(g:Game,i=fishers):{reason:string,cost:Goods}{
 }
 export function price(action:Action,g:Game,i=fishers):Goods{
   if(action==='frame')return {logs:6,planks:4}
-  if(action==='roof')return {logs:4,planks:8}
+  if(action==='roof')return {logs:4,planks:4}
   if(action==='feast')return {food:12}
   if(action==='loaves')return {grain:4,logs:2}
   if(action==='share'||action==='pair'){
@@ -265,7 +265,8 @@ function finish(g:Game,j:Job){
     if(j.plan==='yard')p.stock=0
     note(g,plans[j.plan].name+' ready at '+sites[j.at].name)
   }else{
-    if(j.what==='Cutting' && !p.stock)p.next=g.time+175
+    // After the first winter the smaller stands coppice before the cedars.
+    if(j.what==='Cutting' && !p.stock)p.next=g.time+(!g.winters?175:j.at===cedar?140:j.at===1?85:110)
     if(j.what==='Baking')g.totalBread+=6
     if(j.what==='Harvesting')p.ripe=0
     if(j.kind==='auto')p.next=g.time+(j.what==='Logging'?20:14)
