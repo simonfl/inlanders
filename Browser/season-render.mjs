@@ -51,7 +51,7 @@ export async function check({url,call,value,folder,sleep}){
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
   if(url.searchParams.get('level')==='2'){
-    const {buildVillage}=await import('./upriver-checks.mjs')
+    const {buildVillage}=await import('./upriver-route.mjs')
     const {trace,g}=JSON.parse(JSON.stringify(buildVillage(true)))
     await click('#sheet button')
     await click('#play')
@@ -108,9 +108,18 @@ export async function check({url,call,value,folder,sleep}){
     assert.equal(hoisting.jobs.filter(j=>j.at===15).length,8)
     await click('[data-site="15"]')
     await click('#actions button:nth-child(2)')
-    await value('inlandersYear.advance(11)')
+    const advanceLift=async age=>{
+      const target=roof.time+age
+      for(let n=0;n<2;n++){
+        const t=await value('inlandersYear.observe().time')
+        if(t<target)await value('inlandersYear.advance('+Number(target-t)+')')
+        if(await value("document.querySelector('dialog').open"))await click('#sheet button:nth-of-type(2)')
+      }
+      assert.equal(await value('inlandersYear.observe().time'),target)
+    }
+    await advanceLift(11)
     await capture('upriver-lift')
-    await value('inlandersYear.advance(19)')
+    await advanceLift(30)
     await capture('upriver-hoist')
     const result=await playOrders(trace.orders.filter(o=>o.time>roof.time))
     assert.deepEqual(result,g)
