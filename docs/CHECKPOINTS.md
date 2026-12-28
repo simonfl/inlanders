@@ -1,3 +1,9 @@
+# Veillée candidate — first overnight comparison
+
+December 27, 2026. Playable 50b1ad2 / build `C2729736FB20`. Simon liked the first year, struggled with building taps, missed invitations and found little purpose after the opening. Keep the opening with reciprocal island requests. Test a visible goal leading to an invitation, a shared hall and a supper with optional continued play. One warm winter is remembered. No further winter is required to finish.
+
+The independent 402×681 touch run on 2d36912 selected a cottage with 6px jitter and used accelerated setup to check the invitation, cancel and restart the frame and finish. It exposed obstructing trees, low contrast and a competing hint. The revision cleared the hall, seated both shores at the table and clarified the guide. Fresh simulated commands completed at 716s. On the revised build the phone-sized Chrome route reached the ending at 674s, reloaded and kept playing. Separate Chrome checks covered resize, 1× canoe, offline reload, modal stops and replay through thaw. No physical iPhone, audible mix or owner verdict on the new ending yet. Hold the integrated outcome count until the overnight review.
+
 # Seasonal prototype under review — Two shores, before the ice
 
 December 27, 2026. Playable 8633ba6 / browser `80311E288C4A` at /seasons/. This revises the first winter comparison after independent play through three years on 9f4fe88. One canoe, cedar hauling, two pairs of households, persistent cottages and seasonal returns replace four identical winter walks. The bridge opens concurrent crossings and production. The fourth night now charges the forecast winter rate.
