@@ -1,6 +1,24 @@
-# Active experiment — The winter road
+# Active question — Who needs the last free hand?
 
-**Current build AE956C94B565 · Ready for play.** Open `/seasons/?level=3`. The two choices appear together when the guides arrive. A third household can help but is optional. “Ready for the night” recognizes a rescue that also covers the next meal, fuel and open hearths. The game allows an immediate rescue if those reserves look thin. See [outcome 271](CHECKPOINTS.md). The question is whether the player now forms a plan of their own. Keep further levels on hold.
+**December 29 · Retire the route picker as the main design bet.** Simon still found the rescue similar. Familiarity could explain the apparent gain in clarity. He chose to walk at 1:00, having already ordered the barn, then supplied both sides. At 3:30 all ten people were busy. His last free neighbor carried provisions to Creek mill. That mundane order mattered more to the ending than several conspicuous projects.
+
+**Replay audit on AE956C94B565.** These are deterministic comparisons against the recorded run. No player intent is inferred. Keep the original order times. Check all remaining orders are legal, launch, then advance without further orders through the next cold turn at 5:00.
+
+| Orders | Rescue | Ready for the night | Food / logs on departure |
+| --- | --- | --- | --- |
+| All 30 as played | 4:21 | Yes | 0 / 10 |
+| Omit only Creek mill relief at 3:30 | 4:21 | No, the mill goes cold at 5:00 | 2 / 11 |
+| Omit the east trail, forge and three further relief orders | 4:21 | Yes | 6 / 7 |
+
+For the last comparison remove seconds 74, 153, 166, 190, 208, 210 and 260. It still uses the barn. The outcome matches on both explicit goals despite a different village. Removing just the late relief orders at 208, 210 and 260 leaves the rescue time unchanged but loses the night objective. A successful removal establishes redundancy in this run only. An invalid later order would not prove the removed order necessary in another strategy.
+
+**Bounded comparison, one session.** Keep the valley and the homecoming. Test the last free worker as the player's decision in the world. While the climbing party is away, two households need help. Give the player time to anticipate it. The last free worker can deliver to one before the cold turn. Whichever household waits loses its contribution until help reaches it. Show the person moving, the fire they save, and what happens at the other home. Make recovery possible, and let good preparation avoid the dilemma. Retain the rescue objective. No automatic recommendation for which household to favor.
+
+The competing explanation is that the owner wants freedom to build a village, and a constrained rescue is the wrong format. Reject the comparison if choosing both still works without preparation, the player sees no reason to prefer one destination, or it only feels like extra upkeep. No third replay of the same fork needed. No new level yet.
+
+## Previous experiment — The winter road
+
+**Deployed build AE956C94B565 · Played.** Open `/seasons/?level=3`. The two choices appear together when the guides arrive. A third household can help but is optional. “Ready for the night” recognizes a rescue that also covers the next meal, fuel and open hearths. The game allows an immediate rescue if those reserves look thin. See [outcome 271](CHECKPOINTS.md). The question is whether the player now forms a plan of their own. Keep further levels on hold.
 
 **December 29 · Can the player explain how they brought four travelers home?** Simon liked the distinct landscape, movement and story. He won without feeling responsible for the outcome. His recorded 442s run opened Timber camp, built both automatic gatherers and eventually hauled every load. That was compulsory. Better directions alone might remove confusion but leave the same checklist.
 
