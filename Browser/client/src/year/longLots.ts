@@ -80,6 +80,7 @@ export type LotAction =
   | LotBuilding
   | 'cut'
   | 'clear'
+  | 'driftwood'
   | 'fish'
   | 'ice'
   | 'saw'
@@ -113,12 +114,15 @@ export type LotPlot = {
   ripe: number
 }
 
+export type LotCue = 'hammer' | 'saw' | 'chisel' | 'wood' | 'paddle' | 'soil'
+
 export type LotJob = {
   id: number
   at: number
   hub: number // Drop-off hub (Hearth or nearest Granary!)
   what: string
   kind: 'manual' | 'build' | 'auto' | 'rescue' | 'trade'
+  cue: LotCue
   cost: LotGoods
   gain: LotGoods
   plan?: LotBuilding
@@ -158,6 +162,8 @@ export type LotGame = {
   population: number
   winters: number
   warmWinters: number
+  parishNights: number
+  parishWarmWinters: number
   hard: number
   lastHard: number
   hunger: number
@@ -184,6 +190,8 @@ export function freshLots(): LotGame {
     population: 4,
     winters: 0,
     warmWinters: 0,
+    parishNights: 0,
+    parishWarmWinters: 0,
     hard: 0,
     lastHard: 0,
     hunger: 0,
@@ -262,6 +270,33 @@ export function isShelteredHouse(g: LotGame, at: number) {
   return adjacentWoods(g, at, false) > 0
 }
 
+// Compute exact spatial impact of clearing standing woodlot `at` (affected yards & windbreak houses).
+export function lotClearImpact(g: LotGame, at: number) {
+  const origin = lotSites[at]
+  const yards: { site: number; before: number; after: number }[] = []
+  const windbreakHouses: number[] = []
+  for (let i = 0; i < lotSites.length; i++) {
+    if (i === at) continue
+    if (lotDist(origin, lotSites[i]) > 6.2) continue
+    const b = g.plots[i].building
+    if (b === 'yard') {
+      const before = lotYardYield(g, i, false)
+      yards.push({ site: i, before, after: Math.max(2, before - 1) })
+    } else if (b === 'house' && adjacentWoods(g, i, false) === 1) {
+      // Removing `at` removes this house's last remaining adjacent standing woodlot!
+      windbreakHouses.push(i)
+    }
+  }
+  return { yards, windbreakHouses }
+}
+
+// True when no standing woodlot can be cut right now and no Wood yard exists (prevents timber dead-ends).
+export function needsDriftwoodFallback(g: LotGame) {
+  if (lotBuilt(g, 'yard')) return false
+  const hasCuttableWood = lotSites.some((_, i) => isStandingWood(g, i, true) && g.plots[i].stock > 0 && !lotBusy(g, i))
+  return !hasCuttableWood
+}
+
 export function lotNearWheat(g: LotGame, at: number) {
   const origin = lotSites[at]
   return g.plots.some((p, i) => p.building === 'field' && lotDist(origin, lotSites[i]) <= 6.0)
@@ -321,7 +356,7 @@ export function lotNeeds(g: LotGame) {
     winterFood: g.population * nights + g.hunger,
     winterLogs: fuel * nights + g.cold,
     preMeals,
-    until: lotFrozen(g) ? 30 - (d % 30) : 280 - d,
+    until: lotFrozen(g) ? 30 - ((d - 280) % 30) : 280 - d,
   }
 }
 
@@ -341,7 +376,12 @@ export function lotPillars(g: LotGame): PillarInfo[] {
 
   const wharfDone = lotBuilt(g, 'wharf') && g.tradesDone >= 2
 
-  const parishDone = g.population >= 10 && lotBeds(g) >= 10 && g.warmWinters >= 1
+  const parishDone = g.parishWarmWinters >= 1
+  const parishDetail = parishDone
+    ? `✓ Sheltered 10+ warm through winter`
+    : lotFrozen(g) && g.parishNights > 0
+      ? `${g.population}/10 neighbors · ${lotBeds(g)}/10 beds · ${g.parishNights}/4 warm nights`
+      : `${g.population}/10 neighbors · ${lotBeds(g)}/10 beds · shelter 10+ through 4 warm winter nights`
 
   return [
     {
@@ -360,7 +400,7 @@ export function lotPillars(g: LotGame): PillarInfo[] {
       key: 'parish',
       name: 'Warm Parish',
       done: parishDone,
-      detail: `${g.population}/10 neighbors · ${lotBeds(g)}/10 beds · ${g.warmWinters ? '✓' : '○'} warm winter`,
+      detail: parishDetail,
     },
   ]
 }
@@ -402,9 +442,13 @@ export function lotOptions(g: LotGame, at: number): LotAction[] {
   const p = g.plots[at]
   const j = lotBusy(g, at)
   if (s.terrain === 'camp') {
-    if (g.population >= 12 || lotFrozen(g)) return []
-    const acts: LotAction[] = ['invite']
-    if (lotBuilt(g, 'oven')) acts.push('inviteBread')
+    const acts: LotAction[] = []
+    if (g.population < 12 && !lotFrozen(g)) {
+      acts.push('invite')
+      if (lotBuilt(g, 'oven')) acts.push('inviteBread')
+    }
+    if (j && j.kind !== 'auto') acts.push('cancel')
+    else if (needsDriftwoodFallback(g)) acts.push('driftwood')
     return acts
   }
   if (j && j.kind !== 'auto') return ['cancel']
@@ -510,6 +554,7 @@ function startJob(
   at: number,
   kind: LotJob['kind'],
   what: string,
+  cue: LotCue,
   work: number,
   cost: LotGoods,
   gain: LotGoods,
@@ -519,8 +564,8 @@ function startJob(
   if (id < 0) throw Error('No free worker')
   change(g, cost, -1)
   const hub = lotNearestHub(g, at)
-  const walk = lotWalk(g, at)
-  const job: LotJob = { id, at, hub, what, kind, cost, gain, plan, walk, work, age: 0 }
+  const walk = at === hearthLot ? 2 : lotWalk(g, at)
+  const job: LotJob = { id, at, hub, what, kind, cue, cost, gain, plan, walk, work, age: 0 }
   g.jobs.push(job)
   return job
 }
@@ -576,20 +621,22 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
   } else if (action === 'cut') {
     const logs = Math.min(p.stock, 4)
     p.stock -= logs
-    startJob(g, at, 'manual', 'Cutting', 10, {}, { logs })
+    startJob(g, at, 'manual', 'Cutting', 'wood', 10, {}, { logs })
   } else if (action === 'clear') {
-    startJob(g, at, 'manual', 'Clearing', 18, {}, { logs: 4 })
+    startJob(g, at, 'manual', 'Clearing', 'wood', 18, {}, { logs: 4 })
+  } else if (action === 'driftwood') {
+    startJob(g, at, 'manual', 'Gathering driftwood', 'wood', 22, {}, { logs: 2 })
   } else if (action === 'fish') {
     const food = Math.min(4, g.catchLeft)
     g.catchLeft -= food
-    startJob(g, at, 'manual', 'Fishing', 10, {}, { food })
+    startJob(g, at, 'manual', 'Fishing', 'paddle', 10, {}, { food })
   } else if (action === 'ice') {
-    startJob(g, at, 'manual', 'Ice fishing', 14, {}, { food: 3 })
+    startJob(g, at, 'manual', 'Ice fishing', 'paddle', 14, {}, { food: 3 })
   } else if (action === 'saw') {
-    startJob(g, at, 'manual', 'Sawing', 14, { logs: 2 }, { planks: 4 })
+    startJob(g, at, 'manual', 'Sawing', 'saw', 14, { logs: 2 }, { planks: 4 })
   } else if (action === 'tradePlanks' || action === 'tradeStone' || action === 'tradeFood') {
     const gain = lotTradeReturn(action)
-    startJob(g, at, 'trade', 'Loading river barge', 14, lotPrice(action), gain)
+    startJob(g, at, 'trade', 'Loading river barge', 'paddle', 14, lotPrice(action), gain)
     note(g, 'Loading trade barge at ' + lotSites[at].name)
   } else if (action === 'charter') {
     change(g, lotPrice('charter'), -1)
@@ -611,7 +658,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     note(g, 'La Fête des Côtes · Parish chartered!')
   } else {
     const b = action as LotBuilding
-    startJob(g, at, 'build', 'Building ' + lotPlans[b].name.toLowerCase(), 14, lotPrice(b), {}, b)
+    startJob(g, at, 'build', 'Building ' + lotPlans[b].name.toLowerCase(), 'hammer', 14, lotPrice(b), {}, b)
   }
   return true
 }
@@ -665,9 +712,10 @@ function recoverLots(g: LotGame) {
     const target = k === 'food' ? 1 : lotSites.findIndex((_, i) => isStandingWood(g, i))
     startJob(
       g,
-      target >= 0 ? target : 1,
+      target >= 0 ? target : hearthLot,
       'rescue',
-      k === 'food' ? (lotFrozen(g) ? 'Ice fishing' : 'Foraging') : 'Gathering deadwood',
+      k === 'food' ? (lotFrozen(g) ? 'Ice fishing' : 'Foraging') : target >= 0 ? 'Gathering deadwood' : 'Gathering driftwood',
+      k === 'food' ? 'paddle' : 'wood',
       15,
       {},
       k === 'food' ? { food: 3 } : { logs: 3 }
@@ -683,38 +731,38 @@ function automateLots(g: LotGame) {
     switch (p.building) {
       case 'yard':
         if (!lotFrozen(g) && g.stock.logs < 24) {
-          startJob(g, i, 'auto', 'Logging', 12, {}, { logs: lotYardYield(g, i) })
+          startJob(g, i, 'auto', 'Logging', 'wood', 12, {}, { logs: lotYardYield(g, i) })
         }
         break
       case 'pier':
         if (!lotFrozen(g) && g.stock.food < targetFood && g.catchLeft > 0) {
           const food = Math.min(lotFishYield(g, i), g.catchLeft)
           g.catchLeft -= food
-          startJob(g, i, 'auto', 'Fishing', 12, {}, { food })
+          startJob(g, i, 'auto', 'Fishing', 'paddle', 12, {}, { food })
         }
         break
       case 'field':
         if (!lotFrozen(g) && p.ripe && g.time >= p.ripe) {
-          startJob(g, i, 'auto', 'Harvesting', 8, {}, { grain: lotGrainYield(i) })
+          startJob(g, i, 'auto', 'Harvesting', 'soil', 8, {}, { grain: lotGrainYield(i) })
         }
         break
       case 'oven': {
         const minGrain = 2 + (p.hold ? 4 : 0)
         const extra = g.stock.food >= targetFood - 4
         if (g.stock.grain >= minGrain && g.stock.logs > 0 && g.stock.food < targetFood && (!extra || g.stock.logs > lotNeeds(g).winterLogs)) {
-          startJob(g, i, 'auto', 'Baking', lotNearWheat(g, i) ? 8 : 18, { grain: 2, logs: 1 }, { food: 6 })
+          startJob(g, i, 'auto', 'Baking', 'soil', lotNearWheat(g, i) ? 8 : 18, { grain: 2, logs: 1 }, { food: 6 })
         }
         break
       }
       case 'quarry':
         if (g.stock.stone < 18) {
           const shore = !!p.brace && g.stock.planks >= 8
-          startJob(g, i, 'auto', shore ? 'Shored quarrying' : 'Quarrying', 18, shore ? { planks: 4 } : {}, { stone: shore ? 6 : 3 })
+          startJob(g, i, 'auto', shore ? 'Shored quarrying' : 'Quarrying', 'chisel', 18, shore ? { planks: 4 } : {}, { stone: shore ? 6 : 3 })
         }
         break
       case 'mill':
         if (p.autoSaw && g.stock.planks < 12 && g.stock.logs >= lotSawReserve(g) + 2) {
-          startJob(g, i, 'auto', 'Auto-sawing', 14, { logs: 2 }, { planks: 4 })
+          startJob(g, i, 'auto', 'Auto-sawing', 'saw', 14, { logs: 2 }, { planks: 4 })
         }
         break
     }
@@ -736,6 +784,7 @@ export function lotTick(g: LotGame) {
     g.catchLeft = 20 + lotBuiltCount(g, 'pier') * 4 + (lotBuilt(g, 'wharf') ? 6 : 0)
   }
   if (d === 280) {
+    g.parishNights = 0
     g.catchLeft = 0
     for (const j of [...g.jobs]) {
       if (['Fishing', 'Harvesting', 'Loading river barge'].includes(j.what) && j.age < j.walk + j.work) {
@@ -766,12 +815,15 @@ export function lotTick(g: LotGame) {
       g.hard++
       note(g, 'Hard winter night · neighbors gathering relief')
     } else {
+      if (g.population >= 10 && lotBeds(g) >= 10) g.parishNights++
       note(g, 'Everyone slept warm and fed')
     }
   }
   if (d === 0) {
     g.winters++
     if (g.hard === 0) g.warmWinters++
+    if (g.hard === 0 && g.parishNights === 4) g.parishWarmWinters++
+    g.parishNights = 0
     g.lastHard = g.hard
     g.hard = 0
     for (const j of g.jobs) if (j.kind === 'rescue' && j.what === 'Ice fishing') j.what = 'Foraging'
@@ -805,16 +857,18 @@ export function lotReplay(t: LotTrace, end: number) {
 }
 
 // Truthful copy-tick forecast through the next winter (or through thaw if already frozen).
+// Counts ONLY future hard nights from g.time to thaw, keeping past hard nights separate!
 export function lotWinterForecast(g: LotGame) {
   const copy = structuredClone(g)
+  const priorHard = lotFrozen(g) ? copy.hard : 0
   const end = g.time + (lotYearLength - lotDay(g))
-  let hardNights = 0
   let firstShortage: number | undefined
   while (copy.time < end) {
     lotTick(copy)
     if (firstShortage === undefined && (copy.hunger || copy.cold)) firstShortage = copy.time - g.time
   }
-  hardNights = copy.lastHard
+  const totalWinterHard = copy.lastHard
+  const hardNights = Math.max(0, totalWinterHard - priorHard)
   const canSleep =
     lotFrozen(g) &&
     !g.hunger &&
@@ -824,6 +878,8 @@ export function lotWinterForecast(g: LotGame) {
   return {
     stock: copy.stock,
     hardNights,
+    pastHardNights: priorHard,
+    totalWinterHard,
     firstShortage,
     canSleep,
     nights: lotNeeds(g).nights,

@@ -12,6 +12,7 @@ import {
   lotBuiltCount,
   lotBusy,
   lotCharterReady,
+  lotClearImpact,
   lotDay,
   lotFishYield,
   lotFrozen,
@@ -19,6 +20,7 @@ import {
   lotIssue,
   lotNearWheat,
   lotNearestHub,
+  lotNeeds,
   lotNightFuel,
   lotOptions,
   lotPillars,
@@ -32,6 +34,7 @@ import {
   lotWinterForecast,
   lotYardYield,
   lotYearLength,
+  needsDriftwoodFallback,
 } from './client/src/year/longLots.ts'
 
 function makeRunner(stockOverride = {}) {
@@ -101,10 +104,24 @@ function makeRunner(stockOverride = {}) {
   assert.equal(lotNightFuel(g), 1)
   assert.ok(lotNightFuel(g) < fuelBefore)
 
+  // Clear impact preview reports affected yard AND windbreak house loss before committing!
+  const cedarImp = lotClearImpact(g, 15)
+  assert.equal(cedarImp.yards.length, 1)
+  assert.equal(cedarImp.yards[0].site, 10)
+  assert.equal(cedarImp.yards[0].before, 3)
+  assert.equal(cedarImp.yards[0].after, 2)
+
   // Clear Cedar ridge (15) -> Maple yard loses its adjacent standing wood!
   act(15, 'clear')
   assert.ok(waitUntil(() => g.plots[15].cleared, 120))
   assert.equal(lotYardYield(g, 10), 2, 'Clearing adjacent woodlot should drop Wood yard yield 3 -> 2')
+
+  // Verify windbreak loss detection when a house has only ONE adjacent woodlot left
+  const wb = makeRunner({ planks: 4 })
+  wb.act(5, 'house') // West loam (-8.8, -0.3) -> adjacent ONLY to Maple stand (10, dist 4.2)!
+  assert.ok(wb.waitUntil(() => wb.g.plots[5].building === 'house', 80))
+  const mapleImp = lotClearImpact(wb.g, 10)
+  assert.deepEqual(mapleImp.windbreakHouses, [5], 'Clearing Maple stand must warn that West loam house loses windbreak')
   checkReplay()
 }
 
@@ -178,11 +195,87 @@ function makeRunner(stockOverride = {}) {
   quarry.checkReplay()
 }
 
+// 5b. Blocker 1 regression: Timber dead-end recovery via slow driftwood (all cleared / last grove busy / yard removed)
+{
+  // Exact Dev Lead repro: clear all 6 woodlots, advance to 800, recover to normal production via driftwood!
+  const { g, act, tryAct, step, waitUntil, checkReplay } = makeRunner()
+  for (const w of [10, 13, 14, 15]) act(w, 'clear')
+  step(40)
+  for (const w of [16, 17]) act(w, 'clear')
+  step(760) // now t = 800!
+  assert.equal(needsDriftwoodFallback(g), true, 'All woodlots cleared must enable driftwood fallback')
+  assert.ok(lotOptions(g, hearthLot).includes('driftwood'), 'Hearth landing must expose driftwood when stranded')
+  // Wait for any active rescue jobs to settle, then gather driftwood until we can build a Sawmill (5 logs) & Wheat field (2 logs)!
+  for (let i = 0; i < 600 && !lotBuilt(g, 'mill'); i++) {
+    if (g.stock.logs >= 5 && !lotBusy(g, 7)) tryAct(7, 'mill')
+    else if (!lotBusy(g, hearthLot)) tryAct(hearthLot, 'driftwood')
+    lotTick(g)
+  }
+  assert.equal(lotBuilt(g, 'mill'), true, 'Stranded village must recover via driftwood to build Sawmill!')
+  for (let i = 0; i < 300 && !lotBuilt(g, 'field'); i++) {
+    if (lotSeason(g) <= 1 && g.stock.logs >= 2 && !lotBusy(g, 5)) tryAct(5, 'field')
+    else if (!lotBusy(g, hearthLot)) tryAct(hearthLot, 'driftwood')
+    lotTick(g)
+  }
+  assert.equal(lotBuilt(g, 'field'), true, 'Stranded village must recover via driftwood into normal farm production!')
+  checkReplay()
+
+  // Edge case A: last standing woodlot under construction (yard building) -> driftwood available immediately
+  const busyLast = makeRunner({ logs: 10 })
+  for (const w of [10, 13, 14, 15]) busyLast.act(w, 'clear')
+  busyLast.step(40)
+  busyLast.act(16, 'clear')
+  busyLast.step(40)
+  busyLast.act(17, 'yard') // last woodlot busy under construction!
+  assert.equal(needsDriftwoodFallback(busyLast.g), true)
+  assert.ok(lotOptions(busyLast.g, hearthLot).includes('driftwood'))
+  // Once yard finishes, driftwood hides; when yard is dismantled, driftwood reappears immediately!
+  assert.ok(busyLast.waitUntil(() => lotBuilt(busyLast.g, 'yard'), 80))
+  assert.equal(needsDriftwoodFallback(busyLast.g), false)
+  busyLast.act(17, 'remove')
+  assert.equal(needsDriftwoodFallback(busyLast.g), true, 'Removing last wood yard with other woods cleared must restore driftwood fallback')
+  busyLast.checkReplay()
+}
+
+// 5c. Blocker 3 regression: Warm Parish cannot certify empty land (Game Designer 536s shortcut fails!)
+{
+  // Survive Year 1 Winter with 4 founders and ZERO houses -> warmWinters = 1, parishWarmWinters = 0!
+  const r = makeRunner({ food: 40, logs: 50, planks: 30, stone: 26 })
+  r.act(2, 'wharf')
+  assert.ok(r.waitUntil(() => lotBuilt(r.g, 'wharf'), 60))
+  r.act(2, 'tradeStone')
+  assert.ok(r.waitUntil(() => r.g.tradesDone === 1, 60))
+  r.act(2, 'tradeStone')
+  assert.ok(r.waitUntil(() => r.g.tradesDone === 2, 60))
+  // Pass Year 1 Winter with 0 houses and 4 founders!
+  r.step(lotYearLength - lotDay(r.g) + 2)
+  assert.equal(r.g.winters, 1)
+  assert.equal(r.g.warmWinters, 1, 'Year 1 had 4 warm nights with 4 founders')
+  assert.equal(r.g.parishWarmWinters, 0, 'Empty-land winter with 4 founders must NOT earn Warm Parish!')
+  // Rush 4 houses + Parish hall + 3 invites in Year 2 Spring!
+  r.act(6, 'house')
+  r.act(8, 'house')
+  r.act(5, 'house')
+  r.act(9, 'house')
+  assert.ok(r.waitUntil(() => lotBeds(r.g) === 10, 80))
+  r.act(12, 'hall')
+  assert.ok(r.waitUntil(() => lotBuilt(r.g, 'hall'), 80))
+  r.act(hearthLot, 'invite')
+  r.act(hearthLot, 'invite')
+  r.act(hearthLot, 'invite')
+  assert.equal(r.g.population, 10)
+  // Wharf pillar is done (1/2), Warm Parish MUST be false, Charter MUST be rejected!
+  const warmPillar = lotPillars(r.g).find(p => p.key === 'parish')
+  assert.equal(warmPillar.done, false, 'Warm Parish must require sheltering 10+ through 4 warm winter nights!')
+  assert.equal(lotPillarsDone(r.g), 1)
+  assert.match(lotIssue(r.g, { at: 12, action: 'charter' }), /Complete 2\/3 Charter pillars/)
+  r.checkReplay()
+}
 // Helper for scripted settlement expansion toward distinct Charter routes
 function playToCharter(mode) {
   const { g, act, tryAct, waitUntil, checkReplay } = makeRunner()
   let ticks = 0
-  const maxTicks = 2200
+  const maxTicks = 2400
 
   while (!g.celebrated && ticks < maxTicks) {
     // Wait for all 3 pillars & 12 neighbors before hosting charter in 'all3' mode!
@@ -208,12 +301,12 @@ function playToCharter(mode) {
     if (!lotBuilt(g, 'pier') && !lotBusy(g, 1)) {
       tryAct(1, 'pier')
     }
-    if (!lotBuilt(g, 'granary') && !lotBusy(g, 12) && (mode === 'farmstead' || mode === 'all3')) {
+    if (!lotBuilt(g, 'granary') && !lotBusy(g, 12) && (mode === 'farmstead' || mode === 'bakery_wharf' || mode === 'all3')) {
       tryAct(12, 'granary')
     }
 
     // Route-specific buildings
-    if (mode === 'farmstead' || mode === 'all3') {
+    if (mode === 'farmstead' || mode === 'bakery_wharf' || mode === 'all3') {
       if (lotBuiltCount(g, 'field') < 2 && lotSeason(g) <= 1) {
         if (!g.plots[5].building && !lotBusy(g, 5)) tryAct(5, 'field')
         else if (!g.plots[9].building && !lotBusy(g, 9)) tryAct(9, 'field')
@@ -223,7 +316,7 @@ function playToCharter(mode) {
       }
     }
 
-    if (mode === 'wharf' || mode === 'all3') {
+    if (mode === 'wharf' || mode === 'bakery_wharf' || mode === 'all3') {
       // Second pier on East cove (4) for abundant food!
       if (lotBuiltCount(g, 'pier') < 2 && !g.plots[4].building && !lotBusy(g, 4)) {
         tryAct(4, 'pier')
@@ -241,14 +334,14 @@ function playToCharter(mode) {
       }
     }
 
-    // Build houses up to needed beds (10 for farmstead/wharf -> 4 houses, 12 for all3 -> 5 houses!)
+    // Build houses up to needed beds (10 for 10-neighbor routes -> 4 houses, 12 for all3 -> 5 houses!)
     const targetBeds = mode === 'all3' ? 12 : 10
     if (lotBeds(g) + 2 * g.jobs.filter(j => j.plan === 'house').length < targetBeds) {
       const houseSlots = [11, 8, 13, 14, 16, 17, 6, 9, 5, 12]
       for (const s of houseSlots) {
         if (g.plots[s].building || lotBusy(g, s)) continue
         if (lotSites[s].terrain === 'woods' && !g.plots[s].cleared) continue
-        if ((mode === 'farmstead' || mode === 'all3') && [5, 6, 9, 12].includes(s)) continue
+        if ((mode === 'farmstead' || mode === 'bakery_wharf' || mode === 'all3') && [5, 6, 9, 12].includes(s)) continue
         if (tryAct(s, 'house')) break
       }
     }
@@ -294,18 +387,25 @@ function playToCharter(mode) {
   return { g, act, waitUntil, checkReplay }
 }
 
-// 6. Three genuinely distinct winning Parish Charter builds!
+// 6. Four genuinely distinct winning Parish Charter builds!
 {
+  const bw = playToCharter('bakery_wharf')
+  assert.ok(bw.g.arrival.pillars.includes('harvest'))
+  assert.ok(bw.g.arrival.pillars.includes('wharf'))
+  assert.equal(bw.g.parishWarmWinters, 0, 'Bakery + Wharf route must win without waiting for a 10-person winter!')
+
   const farm = playToCharter('farmstead')
   assert.equal(lotBuilt(farm.g, 'quarry'), false, 'Farmstead route must win with ZERO Quarry!')
   assert.equal(lotBuilt(farm.g, 'wharf'), false, 'Farmstead route must win with ZERO Stone wharf!')
   assert.equal(farm.g.tradesDone, 0, 'Farmstead route must win with ZERO barges!')
+  assert.equal(farm.g.parishWarmWinters >= 1, true, 'Farmstead + Warm Parish must shelter 10+ through 4 warm nights!')
   assert.ok(farm.g.arrival.pillars.includes('harvest'))
   assert.ok(farm.g.arrival.pillars.includes('parish'))
 
   const wharf = playToCharter('wharf')
   assert.equal(lotBuilt(wharf.g, 'field'), false, 'Wharf route must win with ZERO Wheat fields!')
   assert.equal(lotBuilt(wharf.g, 'oven'), false, 'Wharf route must win with ZERO Clay oven!')
+  assert.equal(wharf.g.parishWarmWinters >= 1, true, 'Wharf + Warm Parish must shelter 10+ through 4 warm nights!')
   assert.ok(wharf.g.arrival.pillars.includes('wharf'))
   assert.ok(wharf.g.arrival.pillars.includes('parish'))
 
@@ -321,20 +421,62 @@ function playToCharter(mode) {
   assert.deepEqual(grand.g.arrival, snap, 'Arrival snapshot must never mutate during Keep tending!')
 }
 
-// 7. Winter forecast truthfulness & safe sleep
+// 7. Blocker 4 regression: Winter countdown anchored at 280s & future-only winter forecast after recovery!
 {
   const { g, act, step, waitUntil } = makeRunner({ food: 40, logs: 30, planks: 8 })
   act(6, 'house')
   assert.ok(waitUntil(() => lotBeds(g) === 4, 80))
-  step(282 - lotDay(g))
+
+  // Check exact countdowns at every winter boundary!
+  step(279 - lotDay(g))
+  assert.equal(lotNeeds(g).until, 1, 'At d=279, freeze is 1s away')
+  step(1) // d = 280!
   assert.equal(lotFrozen(g), true)
+  assert.equal(lotNeeds(g).until, 30, 'At d=280, first winter night (310) must be 30s away!')
+  assert.equal(lotNeeds(g).nights, 4)
+
   const forecast = lotWinterForecast(g)
   assert.equal(forecast.hardNights, 0)
+  assert.equal(forecast.pastHardNights, 0)
   assert.equal(forecast.canSleep, true)
-  const rem = lotYearLength - lotDay(g)
-  lotAdvance(g, rem)
+
+  step(29) // d = 309
+  assert.equal(lotNeeds(g).until, 1)
+  step(1) // d = 310
+  assert.equal(lotNeeds(g).until, 30)
+  assert.equal(lotNeeds(g).nights, 3)
+  step(30) // d = 340
+  assert.equal(lotNeeds(g).until, 30)
+  assert.equal(lotNeeds(g).nights, 2)
+  step(30) // d = 370
+  assert.equal(lotNeeds(g).until, 30)
+  assert.equal(lotNeeds(g).nights, 1)
+  step(10) // d = 380
+  assert.equal(lotNeeds(g).until, 20)
+  step(20) // d = 400 (thaw!)
   assert.deepEqual(g.stock, forecast.stock, 'lotWinterForecast stock must match exact thaw result!')
   assert.equal(g.lastHard, 0)
+
+  // Dev Lead repro: at d=380 after 2 past hard nights, fully stocked & recovered village has 0 future hard nights & canSleep=true!
+  const recovered = makeRunner({ food: 0, logs: 0 })
+  recovered.step(350) // suffers hard nights at 310 & 340 (hard >= 2)
+  assert.ok(recovered.g.hard >= 2, `Expected >=2 past hard nights by 350, got ${recovered.g.hard}`)
+  // Simulate recovery by 380 with ample stores and no jobs/debt
+  recovered.step(30) // now d = 380, 1 remaining night at 400!
+  recovered.g.hunger = 0
+  recovered.g.cold = 0
+  recovered.g.jobs = []
+  recovered.g.stock.food = 20
+  recovered.g.stock.logs = 20
+  const past = recovered.g.hard
+  const rf = lotWinterForecast(recovered.g)
+  assert.equal(rf.nights, 1)
+  assert.equal(rf.pastHardNights, past)
+  assert.equal(rf.hardNights, 0, 'Forecast at 380 with 1 safe night left must report 0 future hard nights!')
+  assert.equal(rf.canSleep, true, 'Recovered village at 380 with 1 safe night left must be able to Sleep until thaw!')
+  lotAdvance(recovered.g, 20)
+  assert.deepEqual(recovered.g.stock, rf.stock)
+  assert.equal(recovered.g.lastHard, past, 'Total winter hard nights stays equal to past nights with 0 new failures')
 }
 
 // 8. 30 randomized exploratory runs + exact lotReplay determinism
@@ -365,4 +507,4 @@ function playToCharter(mode) {
   }
 }
 
-console.log('Level 4 (The long lots) checks passed: spatial Granary hubs, woodlot-fed yards, windbreaks, 3 distinct Charter routes, winter forecast, and 30 deterministic replay runs.')
+console.log('Level 4 (The long lots) checks passed: spatial Granary hubs, woodlot-fed yards, windbreaks, driftwood recovery, Warm Parish 10+ winter check, anchored future-only winter forecast, 4 distinct Charter routes, and 30 deterministic replay runs.')

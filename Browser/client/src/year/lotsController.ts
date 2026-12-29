@@ -10,6 +10,7 @@ import {
   lotBuilt,
   lotBusy,
   lotCharterReady,
+  lotClearImpact,
   lotDay,
   lotDist,
   lotFishYield,
@@ -41,6 +42,7 @@ import {
   lotYear,
   lotYearLength,
   lotsTitle,
+  needsDriftwoodFallback,
   type LotAction,
   type LotBuilding,
   type LotGame,
@@ -65,7 +67,7 @@ type LotRecord = {
   gathering?: boolean
 }
 
-const storage = 'inlanders-lots-1'
+const storage = 'inlanders-lots-2'
 
 function checksum(g: LotGame) {
   let h = 17
@@ -162,7 +164,7 @@ export function startLongLots(root: Element) {
   let paused = true
   let speed = 1
   let selected = -1
-  let previewPlan: LotBuilding | null = null
+  let previewAction: LotBuilding | 'clear' | null = null
   let confirmRemove = false
   let offline = false
   let watchedJob: LotGame['jobs'][number] | undefined
@@ -341,11 +343,11 @@ export function startLongLots(root: Element) {
       'Your village',
       '<p>' +
         game.population +
-        ' neighbors · ' +
+        '/10 settled (max 12) · ' +
         lotBeds(game) +
         ' beds · ' +
         lotPillarsDone(game) +
-        '/3 pillars · ' +
+        '/2 pillars · ' +
         lotQty(game.winters, 'winters') +
         '</p>' +
         '<p class="fine"><span id="save-status">' +
@@ -359,7 +361,7 @@ export function startLongLots(root: Element) {
         level2Btn(),
         level3Btn(),
         button('Neighbors', lotAvailable(game) + ' free', neighbors),
-        button('Parish Charter', lotPillarsDone(game) + '/3 pillars', charterSheet),
+        button('Parish Charter', lotPillarsDone(game) + '/2 pillars', charterSheet),
         button('Find a lot', 'All 19 sites', directory),
         button(enabled ? 'Mute sounds' : 'Enable sounds', '', () => {
           enabled = !enabled
@@ -439,11 +441,26 @@ export function startLongLots(root: Element) {
     const done = pillars.filter(p => p.done).length
     const hallAt = lotHallSite(game)
     const ready = lotCharterReady(game)
+    const debt = owed(game)
+    const feastBlocker = debt
+      ? ' · blocked: owed ' + debt
+      : game.stock.food < 10 || game.stock.logs < 4
+        ? ' · have ' + game.stock.food + ' food, ' + game.stock.logs + ' logs'
+        : ''
     const lines = [
-      (game.population >= 10 ? '✓ ' : '○ ') + 'Settle 10+ neighbors (' + game.population + '/10 · ' + lotBeds(game) + ' beds)',
-      (done >= 2 ? '✓ ' : '○ ') + 'Complete any 2 of 3 Civic Pillars (' + done + '/2)',
+      (game.population >= 10 ? '✓ ' : '○ ') +
+        'Settle 10 neighbors (' +
+        game.population +
+        '/10 · capacity 12 · ' +
+        lotBeds(game) +
+        ' beds)',
+      (done >= 2 ? '✓ ' : '○ ') + 'Complete 2 of 3 Civic Pillars (' + done + '/2 · ' + done + ' of 3 earned)',
       ...pillars.map(p => (p.done ? '  ✓ ' : '  ○ ') + '<b>' + p.name + '</b> · ' + p.detail),
-      (hallAt >= 0 ? '✓ ' : '○ ') + (hallAt >= 0 ? 'Parish hall built at ' + lotSites[hallAt].name : 'Build the Parish hall on any open lot'),
+      (hallAt >= 0 ? '✓ ' : '○ ') +
+        (hallAt >= 0
+          ? 'Parish hall built at ' + lotSites[hallAt].name
+          : 'Build the Parish hall on any open lot (8 planks + 6 logs)'),
+      (ready ? '✓ ' : '○ ') + 'Host La Fête des Côtes · 10 food + 4 logs' + (ready ? ' · Ready!' : feastBlocker),
     ]
     const btns: HTMLButtonElement[] = []
     if (ready) {
@@ -458,22 +475,37 @@ export function startLongLots(root: Element) {
     btns.push(back())
     if (!ready && hallAt >= 0) {
       btns.push(
-        button('Visit Parish hall', lotSites[hallAt].name, () => {
+        button('Visit Parish hall', lotSites[hallAt].name + (feastBlocker || ''), () => {
           modal.close()
           select(hallAt)
+        })
+      )
+    } else if (!ready && game.population >= 10 && done >= 2 && hallAt < 0) {
+      btns.push(
+        button('Choose a lot for Parish hall', '8 planks + 6 logs on any open lot', () => {
+          const open = lotSites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building && !lotBusy(game, idx))
+          modal.close()
+          if (open >= 0) select(open)
+          else directory()
         })
       )
     }
     if (!lotIssue(game, { at: hearthLot, action: 'invite' }) || !lotIssue(game, { at: hearthLot, action: 'inviteBread' })) {
       btns.push(
-        button('Welcome two neighbors', 'Hearth landing · ' + game.population + '/12', () => {
+        button('Welcome two neighbors', 'Hearth landing · ' + game.population + '/10 goal (max 12)', () => {
           modal.close()
           select(hearthLot)
         })
       )
     }
     btns.push(button('Winter plan', 'Check reserves & forecast', report))
-    sheet('Parish Charter', '<p class="lot-list">' + lines.join('<br>') + '</p><p class="fine">Shape the coast your way: farmstead, river trade, timber, or all three.</p>', btns)
+    sheet(
+      'Parish Charter',
+      '<p class="lot-list">' +
+        lines.join('<br>') +
+        '</p><p class="fine">Choose any two pillars — Granary &amp; Bakery, River Trade Wharf, or Warm Parish — and shape the coast your way.</p>',
+      btns
+    )
   }
 
   function restUntilThaw() {
@@ -484,7 +516,7 @@ export function startLongLots(root: Element) {
     view.leaveWatch()
     watchedJob = undefined
     selected = view.selected = -1
-    previewPlan = null
+    previewAction = null
     record('sleep until thaw')
     progress(lotYearLength - lotDay(game), false)
   }
@@ -506,6 +538,10 @@ export function startLongLots(root: Element) {
       ' planks · ' +
       forecast.stock.stone +
       ' stone'
+    const pastNote = forecast.pastHardNights ? ' (' + lotQty(forecast.pastHardNights, 'hard nights') + ' earlier this winter)' : ''
+    const outlookText = forecast.hardNights
+      ? 'Forecast · ' + lotQty(forecast.hardNights, 'future hard nights') + ' if nothing changes' + pastNote
+      : 'Forecast · Fed and warm through remaining ' + lotQty(forecast.nights, 'nights') + pastNote
     sheet(
       'Winter plan',
       '<p><b>Food ' +
@@ -531,13 +567,13 @@ export function startLongLots(root: Element) {
           : '<p>' + (n.preMeals ? 'Allow ~' + n.preMeals + ' food for meals before freeze. ' : '') + 'Piers, yards, fields, and river barges pause at freeze.</p>') +
         '<p><b>' +
         proj +
-        '</b>' +
-        (forecast.hardNights ? '<br>Forecast · ' + lotQty(forecast.hardNights, 'hard nights') + ' if nothing changes' : '<br>Forecast · Fed and warm through thaw') +
+        '</b><br>' +
+        outlookText +
         '</p>' +
-        '<details><summary>Coastal notes & recent news</summary><p>Granaries become local drop-off hubs for every workplace within reach. Standing woods feed adjacent Wood yards (+1 log/run) and shelter adjacent Stone-hearth houses (saving up to 2 logs/night). Clay ovens bake twice as fast beside a Wheat field. Stone wharfs add +1 fish to nearby piers and welcome River Trade Barges.</p><p>' +
+        '<details><summary>Coastal notes & recent news</summary><p>Granaries become local drop-off hubs for every workplace within reach. Standing woods feed adjacent Wood yards (+1 log/run) and shelter adjacent Stone-hearth houses (saving up to 2 logs/night). Clay ovens bake twice as fast beside a Wheat field. Stone wharfs add +1 fish to nearby piers and welcome River Trade Barges. If all woodlots are cleared, gather slow driftwood at Hearth landing.</p><p>' +
         (game.log.slice(0, 4).join('<br>') || 'Calm water along the shore.') +
         '</p></details>',
-      [...sleepBtn, back(), button('Parish Charter', lotPillarsDone(game) + '/3 pillars', charterSheet)]
+      [...sleepBtn, back(), button('Parish Charter', lotPillarsDone(game) + '/2 pillars', charterSheet)]
     )
   }
 
@@ -686,7 +722,15 @@ export function startLongLots(root: Element) {
       return j.what + via + ' · ' + rem + 's'
     }
     if (i === hearthLot) {
-      return game.population + '/12 settled · ' + lotBeds(game) + ' beds · ' + lotNightFuel(game) + ' logs/winter night'
+      return (
+        game.population +
+        '/10 settled (max 12) · ' +
+        lotBeds(game) +
+        ' beds · ' +
+        lotNightFuel(game) +
+        ' logs/winter night' +
+        (needsDriftwoodFallback(game) ? ' · Driftwood fallback available' : '')
+      )
     }
     if (p.building) {
       if (p.building === 'house') {
@@ -756,7 +800,7 @@ export function startLongLots(root: Element) {
     watchedJob = watch
     selected = i
     view.selected = i
-    previewPlan = null
+    previewAction = null
     confirmRemove = false
     record('site ' + i)
     render()
@@ -790,7 +834,7 @@ export function startLongLots(root: Element) {
     )
     selected = -1
     view.selected = -1
-    previewPlan = null
+    previewAction = null
     confirmRemove = false
     if (o.action === 'charter') {
       hideAt = 0
@@ -801,7 +845,23 @@ export function startLongLots(root: Element) {
     return true
   }
 
-  function previewInfo(i: number, b: LotBuilding) {
+  function previewInfo(i: number, b: LotBuilding | 'clear') {
+    if (b === 'clear') {
+      const imp = lotClearImpact(game, i)
+      const losses: string[] = []
+      for (const y of imp.yards) {
+        losses.push(lotSites[y.site].name.split(' ')[0] + ' yard ' + y.before + ' → ' + y.after + ' logs/run')
+      }
+      for (const h of imp.windbreakHouses) {
+        losses.push(lotSites[h].name + ' loses windbreak')
+      }
+      return (
+        'Clear ' +
+        lotSites[i].name +
+        ' · +4 logs & permanent open lot · ' +
+        (losses.length ? 'Sacrifices: ' + losses.join('; ') : 'No nearby yards or windbreaks affected')
+      )
+    }
     const base = lotPlans[b].name + ' · ' + lotPlans[b].info
     if (b === 'granary') {
       const imp = granaryImpact(i)
@@ -837,13 +897,14 @@ export function startLongLots(root: Element) {
     const o: LotOrder = { at: i, action: a }
     const why = lotIssue(game, o)
     const isPlan = a in lotPlans
-    const multiPlanSite = lotOptions(game, i).filter(opt => opt in lotPlans).length > 1
+    // Consistent spatial preview across land, shore, and woods (single-option rock Quarry builds directly).
+    const needsPreview = (isPlan && lotSites[i].terrain !== 'rock') || a === 'clear'
 
     if (isPlan) {
       const b = a as LotBuilding
       const costStr = resources(lotPrice(b))
-      const confirming = previewPlan === b
-      const title = confirming ? 'Build ' + lotPlans[b].name : lotPlans[b].name
+      const confirming = previewAction === b
+      const title = confirming ? 'Confirm: Build ' + lotPlans[b].name : lotSites[i].terrain === 'rock' ? 'Build ' + lotPlans[b].name : lotPlans[b].name
       let extra = ''
       if (b === 'granary') {
         const imp = granaryImpact(i)
@@ -863,8 +924,8 @@ export function startLongLots(root: Element) {
         title,
         why || costStr + extra,
         () => {
-          if (multiPlanSite && !confirming) {
-            previewPlan = b
+          if (needsPreview && !confirming) {
+            previewAction = b
             render()
           } else {
             execute(o)
@@ -886,9 +947,35 @@ export function startLongLots(root: Element) {
       title = 'Cut once'
       sub = why || '+4 logs · ' + (10 + 2 * lotWalk(game, i)) + 's'
     } else if (a === 'clear') {
-      title = 'Clear land'
-      const yardAffected = game.plots.some((pl, idx) => pl.building === 'yard' && lotDist(lotSites[i], lotSites[idx]) <= 6.2)
-      sub = why || '+4 logs · opens lot' + (yardAffected ? ' (−1 yard log)' : '')
+      const confirming = previewAction === 'clear'
+      const imp = lotClearImpact(game, i)
+      const lossTags: string[] = []
+      if (imp.yards.length) lossTags.push('−1 yard log')
+      if (imp.windbreakHouses.length) lossTags.push('−' + imp.windbreakHouses.length + ' windbreak')
+      title = confirming ? 'Confirm: Clear land' : 'Clear land'
+      sub = why || '+4 logs · opens lot' + (lossTags.length ? ' (' + lossTags.join(', ') + ')' : '')
+      const btn = button(
+        title,
+        sub,
+        () => {
+          if (!confirming) {
+            previewAction = 'clear'
+            render()
+          } else {
+            execute(o)
+          }
+        },
+        !!why
+      )
+      btn.dataset.action = a
+      if (confirming) {
+        btn.dataset.confirmPlan = 'true'
+        btn.className = 'primary'
+      }
+      return btn
+    } else if (a === 'driftwood') {
+      title = 'Gather driftwood'
+      sub = why || '+2 logs · 26s (coastal fallback)'
     } else if (a === 'fish') {
       title = 'Fish once'
       sub = why || '+4 food · ' + (10 + 2 * lotWalk(game, i)) + 's'
@@ -959,10 +1046,11 @@ export function startLongLots(root: Element) {
         ? game.celebrated
           ? 'La Fête des Côtes · Keep tending the coast'
           : 'Tap any lot to build or gather · ' + lotAvailable(game) + ' free'
-        : previewPlan
-          ? previewInfo(i, previewPlan)
+        : previewAction
+          ? previewInfo(i, previewAction)
           : (game.plots[i].building ? lotPlans[game.plots[i].building!].name + ' · ' : '') + lotSites[i].name + ' · ' + caption(i)
 
+    const done = lotPillarsDone(game)
     const actions: HTMLButtonElement[] = relief
       ? [button(lotSites[i].name, 'Site orders', () => select(i)), button('Back', '', () => select(-1))]
       : i < 0
@@ -980,22 +1068,22 @@ export function startLongLots(root: Element) {
               const open = lotSites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building)
               select(open >= 0 ? open : 6)
             }),
-            button('Woods', lotBuilt(game, 'yard') ? 'Wood yard' : 'Timber & bluff', () => {
+            button('Woods', lotBuilt(game, 'yard') ? 'Wood yard' : needsDriftwoodFallback(game) ? 'Driftwood' : 'Timber & bluff', () => {
               const target = game.plots.findIndex(p => p.building === 'yard')
               const wood = lotSites.findIndex((_, idx) => isStandingWood(game, idx))
-              select(target >= 0 ? target : wood >= 0 ? wood : bluffLot)
+              select(target >= 0 ? target : wood >= 0 ? wood : needsDriftwoodFallback(game) ? hearthLot : bluffLot)
             }),
             canSleep
               ? button('To thaw', 'Safe winter sleep', report)
-              : button('Charter', lotPillarsDone(game) + '/3 pillars', charterSheet),
+              : button('Charter', done >= 2 && game.population >= 10 ? 'Goals met!' : done + '/2 pillars', charterSheet),
           ]
         : [
             ...(game.plots[i].building === 'hall' && game.celebrated
               ? [button('Revisit festival', 'La Fête des Côtes', revisit)]
-              : (previewPlan ? [previewPlan] : lotOptions(game, i)).map(a => actionBtn(i, a))),
+              : (previewAction ? [previewAction] : lotOptions(game, i)).map(a => actionBtn(i, a))),
             button('Back', '', () => {
-              if (previewPlan) {
-                previewPlan = null
+              if (previewAction) {
+                previewAction = null
                 render()
               } else {
                 select(-1)
@@ -1003,7 +1091,7 @@ export function startLongLots(root: Element) {
             }),
           ]
 
-    const stamp = [i, previewPlan, confirmRemove, canSleep, actions.map(a => a.outerHTML)].join()
+    const stamp = [i, previewAction, confirmRemove, canSleep, actions.map(a => a.outerHTML)].join()
     if (stamp !== key) {
       el('actions').replaceChildren(...actions)
       key = stamp
@@ -1026,26 +1114,31 @@ export function startLongLots(root: Element) {
     const selSite = lotSites[selected]
     const d = lotDist(selSite, lotSites[i])
     // Previewing or inspecting a Granary highlights every workplace whose walk it shortens!
-    if (previewPlan === 'granary' || selPlot.building === 'granary') {
+    if (previewAction === 'granary' || selPlot.building === 'granary') {
       if (i === hearthLot) return false
-      return previewPlan === 'granary' ? lotWalk(game, i, selected) < lotWalk(game, i) : lotNearestHub(game, i) === selected
+      return previewAction === 'granary' ? lotWalk(game, i, selected) < lotWalk(game, i) : lotNearestHub(game, i) === selected
     }
-    // Wood yard or standing woods highlights adjacent standing woodlots feeding the yard!
-    if (previewPlan === 'yard' || selPlot.building === 'yard') {
+    // Wood yard highlights adjacent standing woodlots feeding the yard!
+    if (previewAction === 'yard' || selPlot.building === 'yard') {
       return isStandingWood(game, i) && d <= 6.2
+    }
+    // Previewing clear highlights yards and windbreak houses that will lose timber/shelter!
+    if (previewAction === 'clear') {
+      const imp = lotClearImpact(game, selected)
+      return imp.yards.some(y => y.site === i) || imp.windbreakHouses.includes(i)
     }
     if (isStandingWood(game, selected)) {
       return (game.plots[i].building === 'yard' || game.plots[i].building === 'house') && d <= 6.2
     }
     // Clay oven highlights nearby wheat fields; wheat field highlights nearby ovens!
-    if (previewPlan === 'oven' || selPlot.building === 'oven') {
+    if (previewAction === 'oven' || selPlot.building === 'oven') {
       return game.plots[i].building === 'field' && d <= 6.0
     }
-    if (previewPlan === 'field' || selPlot.building === 'field') {
+    if (previewAction === 'field' || selPlot.building === 'field') {
       return game.plots[i].building === 'oven' && d <= 6.0
     }
     // Stone-hearth house highlights nearby standing woods providing a windbreak!
-    if (previewPlan === 'house' || selPlot.building === 'house') {
+    if (previewAction === 'house' || selPlot.building === 'house') {
       return isStandingWood(game, i) && d <= 6.2
     }
     return false
@@ -1059,12 +1152,24 @@ export function startLongLots(root: Element) {
     root.setAttribute('data-season', lotSeasons[k])
 
     const done = lotPillarsDone(g)
+    const hallAt = lotHallSite(g)
     const charterReady = lotCharterReady(g)
+    const debt = owed(g)
     el('goal').textContent = g.celebrated
       ? 'La Fête des Côtes · Revisit ›'
       : charterReady
         ? 'Parish ready · Host La Fête des Côtes ›'
-        : 'Charter · ' + g.population + '/12 settled · ' + done + '/3 pillars ›'
+        : g.population >= 10 && done >= 2 && hallAt >= 0
+          ? 'Parish hall ready · ' + (debt ? 'Meet urgent needs' : '10 food + 4 logs to host') + ' ›'
+          : g.population >= 10 && done >= 2 && hallAt < 0
+            ? 'Charter met · Build Parish hall on any open lot ›'
+            : 'Charter · ' +
+              (g.population >= 10 ? '✓ ' : '') +
+              g.population +
+              '/10 settled · ' +
+              (done >= 2 ? '✓ ' : '') +
+              done +
+              '/2 pillars ›'
     el('goal').classList.toggle('ready', !g.celebrated && charterReady)
     el('date').textContent = 'Year ' + lotYear(g) + '   ·   ' + lotSeasons[k]
 
@@ -1080,7 +1185,6 @@ export function startLongLots(root: Element) {
 
     el('aim').textContent = lotFrozen(g) ? 'Night in ' + fmt(n.until) : 'Freeze in ' + fmt(n.until)
     const winterOutlook = lotFrozen(g) ? lotWinterForecast(g) : undefined
-    const debt = owed(g)
     el('forecast').classList.toggle('warning', !!debt || (!!winterOutlook && winterOutlook.hardNights > 0))
     el('forecast').innerHTML = debt
       ? '<b>Owed now · ' + debt + '</b>'
@@ -1124,8 +1228,15 @@ export function startLongLots(root: Element) {
       })
     }
 
-    // Update 3D spatial preview ring for Granary / Wood yard preview.
-    view.previewRadius = previewPlan === 'granary' ? 6.8 : previewPlan === 'yard' ? 6.2 : 0
+    // Update 3D spatial preview ring for Granary / Wood yard / House / Clear preview.
+    view.previewRadius =
+      previewAction === 'granary'
+        ? 6.8
+        : previewAction === 'yard' || previewAction === 'house' || previewAction === 'clear'
+          ? 6.2
+          : previewAction === 'oven' || previewAction === 'field'
+            ? 6.0
+            : 0
 
     pins.forEach((pin, i) => {
       const s = lotSites[i]
@@ -1165,7 +1276,9 @@ export function startLongLots(root: Element) {
                 ? '◆'
                 : s.terrain === 'woods' && !p.cleared
                   ? '♠'
-                  : '+'
+                  : s.fertile
+                    ? '✦'
+                    : '+'
       if (pin.textContent !== symbol) pin.textContent = symbol
       pin.setAttribute('aria-label', s.name + ' · ' + (b ? lotPlans[b].name + ' · ' : '') + caption(i))
       pin.title = pin.ariaLabel || s.name
@@ -1190,7 +1303,7 @@ export function startLongLots(root: Element) {
         break
       }
       if (before !== game.log[0]) say(game.log[0])
-      if (stop && (before !== game.log[0] || jobs !== game.jobs.length || (lotFrozen(game) && lotDay(game) % 30 === 0))) break
+      if (stop && (before !== game.log[0] || jobs !== game.jobs.length || (lotFrozen(game) && (lotDay(game) - 280) % 30 === 0))) break
     }
     render()
   }
@@ -1312,8 +1425,8 @@ export function startLongLots(root: Element) {
     if (!restored) {
       sheet(
         lotsTitle,
-        '<p>Nineteen long lots rise from the St. Lawrence to the limestone bluff. Shape the coast your way.</p>' +
-          '<p><b>Charter the parish:</b> settle 10+ neighbors, complete any 2 of 3 Civic Pillars (Granary &amp; Bakery, River Trade Wharf, or Warm Parish), and raise a Parish hall on any open lot.</p>' +
+        '<p>Nineteen long lots rise from the St. Lawrence to the limestone bluff. Gold markers show rich loam (14 grain) and shoal coves (+6 fish).</p>' +
+          '<p><b>Charter the parish:</b> settle 10 neighbors, complete any 2 of 3 Civic Pillars (Granary &amp; Bakery, River Trade Wharf, or Warm Parish), raise a Parish hall on any open lot, and host with 10 food + 4 logs.</p>' +
           (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
         [
           button('Claim the coast', 'Start in Spring · 4 neighbors', () => {
@@ -1353,19 +1466,7 @@ export function startLongLots(root: Element) {
           const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
           const j = working.find(w => w.at === selected) || working[0]
           if (j) {
-            sounds?.cue(
-              j.kind === 'build'
-                ? 'hammer'
-                : j.what.includes('Sawing') || j.what.includes('sawing')
-                  ? 'saw'
-                  : j.what.includes('Quarrying') || j.what.includes('quarrying')
-                    ? 'chisel'
-                    : j.what.includes('Cutting') || j.what.includes('Logging') || j.what.includes('Clearing')
-                      ? 'wood'
-                      : j.what.includes('Fishing') || j.what.includes('barge')
-                        ? 'paddle'
-                        : 'soil'
-            )
+            sounds?.cue(j.cue)
             lastCue = now
           }
         }
