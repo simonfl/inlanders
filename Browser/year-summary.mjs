@@ -2,6 +2,7 @@
 // A mark has second precision, so include all orders at that second.
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {roadReplay} from './client/src/year/winterRoad.ts'
 import {beds,homes,replay,year} from './client/src/year/game.ts'
 
 const ids=process.argv.slice(2)
@@ -19,10 +20,28 @@ async function summarize(input){
   if(!/^[a-f0-9]{32}$/.test(id))throw Error('Expected a seasonal recording ID.')
   const run=JSON.parse(await readFile(join('artifacts','browser','years',id+'.json'),'utf8'))
   const {trace,time,marks}=run
-  const end=replay(trace,time)
+  const isRoad=trace.base.road===true
+  const restore=isRoad?roadReplay:replay
+  const end=restore(trace,time)
   let sum=17
   for(const c of JSON.stringify(end))sum=(Math.imul(sum,31)+c.charCodeAt(0))>>>0
   if(sum.toString(16)!==run.sum)throw Error('Replay mismatch for '+id+'. Check the game version and recording.')
+  if(isRoad){
+    const describe=g=>({
+      plan:g.plan,stock:g.stock,owed:{food:g.hunger,logs:g.cold},shortages:g.hard,
+      freezes:g.coldEvents,relit:g.coldRecoveries,pass:g.passCleared,
+      families:Object.values(g.outposts).filter(o=>o.open).map(o=>({name:o.kind,heat:o.warmth,delivered:o.hauled})),
+      jobs:g.jobs.map(j=>j.what)
+    })
+    const moments=marks.map(t=>{
+      if(t<trace.base.time)return {time:t,detail:'Before the retained checkpoint'}
+      return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
+    })
+    console.log(JSON.stringify({id,level:3,revision:run.revision,from:trace.base.time,through:time,
+      rescue:end.celebrated||null,arrival:end.arrival,forecast:end.convoyStores,
+      ...describe(end),retainedOrders:trace.orders,moments},null,2))
+    return
+  }
   const served=trace.orders.findIndex(o=>['feast','shared','loaves'].includes(o.action))
   const orders=trace.base.celebrated?[]:served<0?trace.orders:trace.orders.slice(0,served+1)
   const counts=list=>({

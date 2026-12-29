@@ -423,7 +423,10 @@ export class RoadView {
       [roadSites[westDrift], roadSites[7]],
       [hub, roadSites[centerDrift]],
       [roadSites[centerDrift], roadSites[8]],
-      [roadSites[8], roadSites[passSite]],
+      ...(['walk', 'ride'] as const).flatMap(plan => {
+        const path = roadPath(passSite, plan).slice(2)
+        return path.slice(1).map((b, i): [RoadPoint, RoadPoint] => [path[i], b])
+      }),
       [hub, roadSites[eastDrift]],
       [roadSites[eastDrift], roadSites[9]],
     ]
@@ -713,14 +716,9 @@ export class RoadView {
     if (this.gathering && !this.motion) this.partyStart = -9000
     const elapsed = (now - this.partyStart) / 1000
 
-    // Straight unobstructed convoy route from High pass right into the open foreground Arrival Square!
-    const convoyRoute: RoadPoint[] = [
-      { x: 0, z: roadSites[passSite].z + 0.9 },
-      roadSites[8],
-      roadSites[5],
-      { x: 0, z: -1.6 },
-      { x: 0, z: roadSites[relaySite].z - 0.5 },
-    ]
+    const convoyRoute = roadPath(passSite, g.plan).reverse()
+    convoyRoute[0] = { x: 0, z: roadSites[passSite].z + 0.9 }
+    convoyRoute[convoyRoute.length - 1] = { x: 0, z: roadSites[relaySite].z - 0.5 }
     const totalLen = convoyRoute.slice(1).reduce((s, p, k) => s + roadDist(convoyRoute[k], p), 0)
     const sampleRoute = (progress: number) => {
       let d = Math.max(0, Math.min(1, progress)) * totalLen
@@ -744,14 +742,14 @@ export class RoadView {
       const arrived = leadT >= 1
       const poses = [sampleRoute(leadT), sampleRoute(trailT * 0.9)]
       this.convoySleds.forEach((s, i) => {
-        s.setEnabled(true)
+        s.setEnabled(g.plan === 'ride')
         const p = poses[i]
         // Park side-by-side cleanly in the wide open square between the cottages!
         const spread = arrived ? (i ? 1.15 : -1.15) : (i ? 0.45 : -0.45) * Math.max(0, (leadT - 0.7) / 0.3)
         s.position.set(p.x + spread, 0.06, p.z + (arrived ? 0.35 : 0))
         s.rotation.y = arrived ? Math.PI : p.rot
       })
-      // Keep ALL THREE LIT OUTPOSTS and the open Arrival Square cleanly visible!
+      // Frame the welcome at the end of either path.
       this.camera.target.set(0, 0, 1.4 - 1.5 * leadT)
       this.sled.setEnabled(false)
     } else {
@@ -834,7 +832,7 @@ export class RoadView {
         z = roadSites[relaySite].z - 1.25 - slot * 0.42
         r.rotation.y = side * -1.1
         chop = this.motion ? -0.75 + 0.5 * Math.sin(ambient * 3 + i) : 0
-      } else if (status.tetheredAt >= 0) {
+      } else if (status.tetheredAt >= 0 && !j) {
         const s = roadSites[status.tetheredAt]
         x = s.x + 0.72
         z = s.z - 1.05
@@ -843,7 +841,7 @@ export class RoadView {
         const age = j.age + fraction
         const back = age >= j.walk + j.work
         const pct = back ? 1 - (age - j.walk - j.work) / j.walk : Math.min(1, age / j.walk)
-        const route = roadPath(j.at)
+        const route = roadPath(j.at, g.plan)
         route[0] = origin
         let d = route.slice(1).reduce((s, p, k) => s + roadDist(p, route[k]), 0) * pct
         const working = pct === 1
@@ -867,14 +865,14 @@ export class RoadView {
         if (j.at === passSite) {
           const crew = g.jobs.filter(other => other.at === passSite)
           const idx = crew.indexOf(j) - (crew.length - 1) / 2
-          x += idx * pct * 0.75
+          x += idx * pct * 0.46
           z -= pct * 1.15
         }
         if (j.sled) {
           this.sled.position.set(x - Math.sin(r.rotation.y) * 0.9, 0.06, z - Math.cos(r.rotation.y) * 0.9)
           this.sled.rotation.y = r.rotation.y
         }
-        loaded = !j.sled && (j.at >= 7 && j.at <= 9 ? !back : back && !j.plan && j.at !== westDrift && j.at !== centerDrift && j.at !== eastDrift)
+        loaded = !j.sled && (j.at >= 7 && j.at <= 9 ? (j.kind === 'haul' ? back : !back) : back && !j.plan && j.at !== westDrift && j.at !== centerDrift && j.at !== eastDrift)
       } else {
         r.rotation.y = Math.atan2(roadSites[relaySite].x - x, roadSites[relaySite].z - z)
       }

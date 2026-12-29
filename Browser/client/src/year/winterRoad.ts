@@ -64,10 +64,10 @@ export const outpostMeta: Record<OutpostKind, {
     openCost: { logs: 4 },
     openGift: { food: 6 },
     turnAid: { food: 4 },
-    haulName: 'Flour crates',
-    haulLabel: 'Haul flour crates',
+    haulName: 'Flour sacks',
+    haulLabel: 'Carry flour home',
     haulGain: { food: 4 },
-    perk: '+2 hands · +6 food now, +4 food/turn · packs convoy flour for the sled',
+    perk: 'Anne & Jacques · +6 food now, +4 each cold turn',
     shortPerk: '+4 food/turn',
   },
   timber: {
@@ -80,8 +80,8 @@ export const outpostMeta: Record<OutpostKind, {
     haulName: 'Pass stakes',
     haulLabel: 'Haul pass stakes',
     haulGain: { logs: 4 },
-    perk: '+2 hands · +6 logs now, +5 logs/turn · 2 trail crews at 2× speed',
-    shortPerk: '+5 logs/turn · 2× breaking',
+    perk: 'Luc & Marie · pass stakes, 6 logs and two trail crews',
+    shortPerk: '+5 logs/turn',
   },
   forge: {
     site: forgeSite,
@@ -93,7 +93,7 @@ export const outpostMeta: Record<OutpostKind, {
     haulName: 'Tow chains',
     haulLabel: 'Haul tow chains',
     haulGain: { food: 1, logs: 2 },
-    perk: '+2 hands · 4-log sled barn, iron runners, cheaper relief · forges convoy chains',
+    perk: 'Émile & Margot · sled barn costs 4 logs instead of 8',
     shortPerk: 'Iron runners · cheap relief',
   },
 }
@@ -102,7 +102,7 @@ export type RoadBuilding = 'shed' | 'shanty' | 'barn'
 export const roadPlans: Record<RoadBuilding, { name: string; info: string }> = {
   shed: { name: 'Wood shed', info: 'Auto-cut 4 logs per trip up to 18 in store.' },
   shanty: { name: 'Ice shanty', info: 'Auto-fish 4 food per trip up to 18 in store.' },
-  barn: { name: 'Sled barn', info: 'Required to haul heavy rescue loads & unlocks Auto-sled patrol.' },
+  barn: { name: 'Sled barn', info: 'Haul tow chains and automatically keep households warm.' },
 }
 
 export type RoadAction =
@@ -118,6 +118,8 @@ export type RoadAction =
   | 'autoSled'
   | 'stopSled'
   | 'pause'
+  | 'walk'
+  | 'ride'
   | 'clearPass'
   | 'convoy'
   | 'cancel'
@@ -135,7 +137,7 @@ export type RoadPlot = {
 export type OutpostState = {
   kind: OutpostKind
   open: boolean
-  hauled: boolean // heavy rescue cargo brought home by sled
+  hauled: boolean // Supplies delivered to the relay
   warmth: number // 0 = cold/huddled (once open), 1..3 = warm (opens at 2/3)
   tethered: boolean // true when open && warmth === 0 (1 hand tending home stove)
 }
@@ -190,6 +192,8 @@ export type RoadGame = {
   plots: RoadPlot[]
   outposts: Record<OutpostKind, OutpostState>
   jobs: RoadJob[]
+  plan?: 'walk' | 'ride'
+  arrival?: { phase: string; relit: number; people: number; freezes: number }
   passCleared: boolean
   passBooked?: boolean
   celebrated: number
@@ -322,7 +326,9 @@ export function roadNeeds(g: RoadGame) {
   }
 }
 
-export function roadPath(at: number): RoadPoint[] {
+// Leave a lane on either side of the guides' cabin. The pass crew and
+// travelers retrace the same trail in opposite directions.
+export function roadPath(at: number, plan?: RoadGame['plan']): RoadPoint[] {
   const home = roadSites[relaySite]
   const hub = { x: 0, z: -1.6 }
   const target = roadSites[at]
@@ -331,11 +337,12 @@ export function roadPath(at: number): RoadPoint[] {
   if (at === millSite) return [home, hub, roadSites[westDrift], target]
   if (at === timberSite) return [home, hub, roadSites[centerDrift], target]
   if (at === forgeSite) return [home, hub, roadSites[eastDrift], target]
-  return [home, hub, roadSites[centerDrift], roadSites[timberSite], target]
+  const side = plan === 'walk' ? -1 : 1
+  return [home, hub, roadSites[centerDrift], { x: 3.1 * side, z: 4 }, { x: 3.1 * side, z: 6.2 }, target]
 }
 
 export function roadWalk(g: RoadGame, at: number, useSled = false) {
-  const pts = roadPath(at)
+  const pts = roadPath(at, g.plan)
   const len = pts.slice(1).reduce((sum, p, i) => sum + roadDist(pts[i], p), 0)
   const speed = useSled ? (ironRunners(g) ? 2.8 : 2.0) : 1.25
   return Math.max(2, Math.ceil(len / speed))
@@ -388,11 +395,29 @@ export function outpostRisks(g: RoadGame): OutpostRisk[] {
   return list
 }
 
+// Use one priority for the alert and the action. A family already receiving
+// help never needs another dispatch, even if its fire has gone out.
+export function heatAdvice(g: RoadGame) {
+  const risks = outpostRisks(g)
+  const waiting = risks.filter(r => r.reliefIn === undefined).sort((a, b) => a.coldIn - b.coldIn)
+  const target = waiting.find(r => !roadBusy(g, r.site))
+  const first = target ?? waiting[0]
+  const enRoute = risks.find(r => r.status === 'cold' && r.reliefIn !== undefined)
+    ?? risks.find(r => r.status === 'late') ?? risks.find(r => r.status === 'covered')
+  const parts: string[] = []
+  if (first) {
+    const when = first.status === 'cold' ? ' cold' : ' cold in ' + first.coldIn + 's'
+    parts.push(first.name + when + (target ? '' : ' · crew busy'))
+    if (waiting.length > 1) parts.push('+' + (waiting.length - 1) + ' more at risk')
+  }
+  if (enRoute) parts.push(enRoute.name + ' · relief in ' + enRoute.reliefIn + 's' + (enRoute.status === 'late' ? ' (late)' : ''))
+  return { target, warning: parts.join(' · ') }
+}
+
 // Check if dispatching the lone sled on an action (haul/reopen) leaves another
 // warmth=1 outpost unable to get relief before the next cold turn.
 export function sledCommitWarning(g: RoadGame, at: number, action: RoadAction): string | null {
-  const usesSled = action === 'haul' || ((action === 'reopen' || action === 'resupply') && hasBarn(g) && !sledInUse(g))
-  if (!usesSled) return null
+  if (!usesSled(g, at, action)) return null
   const dur = roadActionDuration(g, at, action)
   const coldIn = untilCold(g)
   if (action === 'resupply') {
@@ -404,11 +429,35 @@ export function sledCommitWarning(g: RoadGame, at: number, action: RoadAction): 
   }
   const endangered = outpostRisks(g).filter(r => r.site !== at && (r.status === 'cold' || r.status === 'atRisk' || r.status === 'late'))
   if (!endangered.length) return null
-  const first = endangered[0]
+  const first = endangered.find(r => r.status === 'cold') ?? endangered[0]
   if (first.status === 'cold') return '⚠ ' + first.name + ' is cold!'
   const reliefAfter = dur + roadActionDuration(g, first.site, 'resupply')
   if (reliefAfter > first.coldIn) return '⚠ ' + first.name + ' cold in ' + first.coldIn + 's'
   return null
+}
+
+// Both routes meet at the camp. Dispatching a pass crew locks its route until cancelled.
+export const rescuePlans = {
+  walk: { partner: 'mill', hands: 6, supplies: { food: 8, logs: 2 }, name: 'On foot' },
+  ride: { partner: 'forge', hands: 2, supplies: { logs: 8 }, name: 'By sled' },
+} as const
+
+export function passHands(g: RoadGame) {
+  return g.plan ? rescuePlans[g.plan].hands : 0
+}
+
+export function canChoose(g: RoadGame) {
+  return g.outposts.timber.open && !g.passBooked && !g.passCleared && !roadBusy(g, passSite)
+}
+
+export function requiredPosts(g: RoadGame) {
+  return g.plan ? [g.outposts.timber, g.outposts[rescuePlans[g.plan].partner]] : [g.outposts.timber]
+}
+
+function usesSled(g: RoadGame, at: number, action: RoadAction) {
+  if (action === 'clearPass') return g.plan === 'ride'
+  if (action === 'haul') return at === forgeSite
+  return (action === 'reopen' || action === 'resupply') && hasBarn(g) && !sledInUse(g)
 }
 
 export function actionWork(g: RoadGame, action: RoadAction, useSled = false): number {
@@ -416,14 +465,14 @@ export function actionWork(g: RoadGame, action: RoadAction, useSled = false): nu
   if (action === 'shed' || action === 'shanty' || action === 'barn') return 16
   if (action === 'break') return timberWarm(g) ? 8 : 16
   if (action === 'reopen' || action === 'resupply') return useSled ? (ironRunners(g) ? 4 : 6) : 8
-  if (action === 'haul') return ironRunners(g) ? 8 : 12
-  if (action === 'clearPass') return timberWarm(g) ? 14 : 22
+  if (action === 'haul') return useSled && ironRunners(g) ? 8 : 12
+  if (action === 'clearPass') return g.plan === 'ride' ? 12 : 28
   return 0
 }
 
 // Total round-trip time including travel out and back — what the player actually sees on the clock!
 export function roadActionDuration(g: RoadGame, at: number, action: RoadAction): number {
-  const useSled = action === 'haul' || ((action === 'reopen' || action === 'resupply') && hasBarn(g) && !sledInUse(g))
+  const useSled = usesSled(g, at, action)
   const w = actionWork(g, action, useSled)
   if (!w) return 0
   return 2 * roadWalk(g, at, useSled) + w
@@ -437,8 +486,8 @@ export function roadPrice(g: RoadGame, at: number, action: RoadAction): RoadGood
     return kind ? { ...outpostMeta[kind].openCost } : {}
   }
   if (action === 'resupply') return ironRunners(g) ? { food: 2, logs: 1 } : { food: 2, logs: 2 }
-  if (action === 'clearPass') return { logs: 4 }
-  if (action === 'convoy') return { food: 8, logs: 4 }
+  if (action === 'clearPass') return g.plan ? { ...rescuePlans[g.plan].supplies } : {}
+  if (action === 'convoy') return { food: 4, logs: 2 }
   return {}
 }
 
@@ -469,14 +518,16 @@ export function roadOptions(g: RoadGame, at: number): RoadAction[] {
     if (j) return j.kind === 'auto' ? [] : ['cancel']
     if (!st.open) return ['reopen']
     const acts: RoadAction[] = []
-    if (!st.hauled) acts.push('haul')
+    if (!st.hauled && site.outpost !== 'timber') acts.push('haul')
     if (st.warmth < 3) acts.push('resupply')
     return acts
   }
   if (site.terrain === 'pass') {
     if (g.celebrated) return []
     if (j || g.passBooked) return ['cancel']
-    return g.passCleared ? ['convoy'] : ['clearPass']
+    if (g.passCleared) return ['convoy']
+    if (!g.outposts.timber.open) return ['clearPass']
+    return g.plan ? ['clearPass', g.plan === 'walk' ? 'ride' : 'walk'] : ['walk', 'ride']
   }
   return []
 }
@@ -494,19 +545,19 @@ export function roadIssue(g: RoadGame, o: RoadOrder): string | null {
   }
   if (action === 'haul') {
     const st = site.outpost ? g.outposts[site.outpost] : undefined
-    if (!hasBarn(g)) return 'Build the sled barn first'
-    if (sledInUse(g)) return 'Winter sled in use'
+    if (at === forgeSite && !hasBarn(g)) return 'Build the sled barn first'
+    if (at === forgeSite && sledInUse(g)) return 'Winter sled in use'
     if (st && st.warmth === 0) return 'Relieve cold outpost first'
   }
-  if (action === 'clearPass') {
-    if (!g.outposts.timber.hauled) return 'Haul pass stakes from Timber camp first'
-  }
-  if (action === 'convoy') {
-    if (!g.passCleared) return 'Clear High pass first'
-    if (!hasBarn(g)) return 'Build the sled barn first'
-    if (openOutpostCount(g) < 3) return 'Reopen all three outposts (' + openOutpostCount(g) + '/3)'
-    if (hauledCount(g) < 3) return 'Haul all three sled cargoes (' + hauledCount(g) + '/3)'
-    if (warmOutpostCount(g) < 3) return 'Warm all three outposts (' + warmOutpostCount(g) + '/3)'
+  if (action === 'walk' || action === 'ride') return null
+  if (action === 'clearPass' || action === 'convoy') {
+    if (!g.outposts.timber.open) return 'Reach the guides at Timber camp'
+    if (!g.plan) return 'Reach Timber camp and choose a rescue'
+    const partner = rescuePlans[g.plan].partner
+    if (!g.outposts[partner].hauled) return g.plan === 'walk' ? 'Bring flour from Creek mill' : 'Bring chains from Forge bend'
+    const cold = requiredPosts(g).find(o => o.warmth === 0)
+    if (cold) return 'Warm ' + roadSites[outpostMeta[cold.kind].site].name
+    if (g.plan === 'ride' && (!hasBarn(g) || sledInUse(g))) return 'Wait for the sled to return'
     if (g.hunger || g.cold) return 'Meet Relay post needs first'
   }
   if (action === 'reopen' || action === 'resupply') {
@@ -570,24 +621,19 @@ function startJob(
 }
 
 function launchPassCrew(g: RoadGame) {
+  const riding = g.plan === 'ride'
   const duration = actionWork(g, 'clearPass')
-  for (let n = 0; n < 4; n++) {
-    startJob(
-      g,
-      passSite,
-      'pass',
-      n ? 'Clearing High pass' : 'Breaking High pass',
-      duration,
-      n ? {} : roadPrice(g, passSite, 'clearPass'),
-      {},
-      { preferred: [6, 7, 0, 1] }
-    )
+  for (let n = 0; n < passHands(g); n++) {
+    const job = startJob(g, passSite, 'pass', riding ? 'Rigging the tow chains' : 'Cutting snow steps',
+      duration, n ? {} : roadPrice(g, passSite, 'clearPass'), {}, { sled: riding && n === 0, preferred: [6, 7, 0, 1] })
+    // The whole crew travels and returns together. Only one worker owns the sled.
+    job.walk = roadWalk(g, passSite, riding)
   }
-  note(g, '4 neighbors staking and clearing High pass')
+  note(g, riding ? 'Two neighbors took the sled to High pass' : 'Six neighbors set off with flour for the climb')
 }
 
 function startBookedPass(g: RoadGame) {
-  if (!g.passBooked || roadAvailable(g) < 4) return
+  if (!g.passBooked || roadAvailable(g) < passHands(g)) return
   change(g, roadPrice(g, passSite, 'clearPass'), 1)
   delete g.passBooked
   launchPassCrew(g)
@@ -597,20 +643,17 @@ function afterConvoy(g: RoadGame): ConvoyStores {
   const result: ConvoyStores = { food: g.stock.food, logs: g.stock.logs }
   const copy = structuredClone(g)
   const until = untilCold(copy)
-  const wasCold = new Set(outpostList(copy).filter(o => o.open && o.warmth === 0).map(o => o.kind))
-  for (let t = 0; t < until; t++) {
-    roadTick(copy)
-    if (!result.shortage && (copy.hunger || copy.cold)) {
-      result.inSeconds = t + 1
-      result.shortage = copy.hunger ? (copy.cold ? 'both' : 'food') : 'logs'
-    }
-    const newlyCold = outpostList(copy)
-      .filter(o => o.open && o.warmth === 0 && !wasCold.has(o.kind))
-      .map(o => roadSites[outpostMeta[o.kind].site].name)
-    if (newlyCold.length && !result.coldOutposts) {
-      result.coldOutposts = newlyCold
-      result.coldIn = t + 1
-    }
+  roadAdvance(copy, until)
+  if (copy.hunger || copy.cold) {
+    result.inSeconds = until
+    result.shortage = copy.hunger ? (copy.cold ? 'both' : 'food') : 'logs'
+  }
+  const cold = outpostList(copy)
+    .filter(o => o.open && !o.warmth)
+    .map(o => roadSites[outpostMeta[o.kind].site].name)
+  if (cold.length) {
+    result.coldOutposts = cold
+    result.coldIn = until
   }
   return result
 }
@@ -634,7 +677,10 @@ export function roadApply(g: RoadGame, o: RoadOrder): boolean {
   const p = g.plots[at]
   const site = roadSites[at]
 
-  if (action === 'pause') {
+  if (action === 'walk' || action === 'ride') {
+    g.plan = action
+    note(g, action === 'walk' ? 'On foot · the mill can feed the climbing party' : 'By sled · the forge can make tow chains')
+  } else if (action === 'pause') {
     p.rest = !p.rest
     note(g, roadPlans[p.building!].name + (p.rest ? ' · paused' : ' · resumed'))
   } else if (action === 'autoSled' || action === 'stopSled') {
@@ -684,23 +730,24 @@ export function roadApply(g: RoadGame, o: RoadOrder): boolean {
       g,
       at,
       'haul',
-      'Sled · ' + meta.haulName,
-      actionWork(g, 'haul', true),
+      (at === millSite ? 'Carrying ' : 'Sled · ') + meta.haulName,
+      actionWork(g, 'haul', at === forgeSite),
       {},
       { ...meta.haulGain },
-      { sled: true, preferred: [...meta.pair] }
+      { sled: at === forgeSite, preferred: [...meta.pair] }
     )
-    note(g, 'Sled hauling ' + meta.haulName.toLowerCase() + ' from ' + site.name)
+    note(g, (at === millSite ? 'Carrying ' : 'Sled hauling ') + meta.haulName.toLowerCase() + ' from ' + site.name)
   } else if (action === 'clearPass') {
     change(g, roadPrice(g, passSite, 'clearPass'), -1)
     g.passBooked = true
-    if (roadAvailable(g) < 4) note(g, 'High pass timber set aside · gathering 4 hands')
+    if (roadAvailable(g) < passHands(g)) note(g, 'Supplies packed · gathering ' + passHands(g) + ' hands')
     startBookedPass(g)
   } else if (action === 'convoy') {
     change(g, roadPrice(g, passSite, 'convoy'), -1)
     g.celebrated = g.time || 1
+    g.arrival = { phase: roadPhase(g), people: totalPopulation(g), freezes: g.coldEvents, relit: g.coldRecoveries }
     g.convoyStores = afterConvoy(g)
-    note(g, 'The winter convoy rolls down the valley road!')
+    note(g, 'Four travelers have come home!')
   }
   return true
 }
@@ -711,7 +758,7 @@ function finishJob(g: RoadGame, j: RoadJob) {
   if (j.at === passSite) {
     if (Object.keys(j.cost).length) {
       g.passCleared = true
-      note(g, 'High pass cleared · ready for the winter convoy')
+      note(g, 'High pass open · check the homeward supplies')
     }
     return
   }
@@ -736,11 +783,12 @@ function finishJob(g: RoadGame, j: RoadJob) {
       const gainStr = Object.entries(j.gain)
         .map(([k, n]) => '+' + roadQty(n, k))
         .join(' ')
-      note(g, meta.haulName + ' home from ' + site.name + (gainStr ? ' (' + gainStr + ')' : '') + ' · ' + hauledCount(g) + '/3')
+      note(g, meta.haulName + ' home from ' + site.name + (gainStr ? ' (' + gainStr + ')' : ''))
       return
     }
     if (!st.open) {
       st.open = true
+      if (st.kind === 'timber') st.hauled = true // Luc and Marie bring the route markers with them.
       // Reopening on foot/first load gives 2/3 warmth (2 cold turns), making the warmth cycle felt mid-run!
       st.warmth = 2
       st.tethered = false
@@ -873,7 +921,7 @@ export function roadTick(g: RoadGame) {
       g.hard++
       note(g, 'Cold night at Relay post · neighbors gathering relief')
     } else if (cooled.length) {
-      note(g, cooled.join(' & ') + ' grew cold · 1 hand tending stove')
+      note(g, cooled.join(' & ') + ' cold · ' + roadQty(cooled.length, 'hands') + ' tending fires')
     } else {
       const aidStr = Object.entries(aid)
         .map(([k, v]) => '+' + v + ' ' + k)
@@ -908,62 +956,62 @@ export function roadReplay(t: RoadTrace, end: number) {
   return g
 }
 
+// Show how this exact order book settles, including arrivals on the cold tick.
+export function nextCold(g: RoadGame) {
+  const end = structuredClone(g)
+  roadAdvance(end, untilCold(g))
+  return { aid: end.lastAid, need: roadNeeds(end), stock: end.stock, hunger: end.hunger, cold: end.cold }
+}
+
 export function roadNextStep(g: RoadGame): { label: string; at: number } {
   const step = (label: string, at: number) => ({ label, at })
-  if (g.celebrated) return step('Convoy home · Revisit the arrival', passSite)
+  if (g.celebrated) return step('Four travelers home · Revisit the arrival', passSite)
   if (g.hunger || g.cold) {
     const owed = [g.hunger ? g.hunger + ' food' : '', g.cold ? g.cold + ' logs' : ''].filter(Boolean).join(' + ')
     return step('Relay relief · ' + owed, g.hunger ? iceSite : spruceSite)
   }
-  const coldOutpost = outpostList(g).find(o => o.open && o.warmth === 0)
-  if (coldOutpost) {
-    const at = outpostMeta[coldOutpost.kind].site
-    const j = roadBusy(g, at)
-    return step(j ? 'Relieving ' + roadSites[at].name : 'Relieve cold outpost · ' + roadSites[at].name, at)
+  const working = (at: number) => {
+    const job = roadBusy(g, at)
+    return job && step(job.what + ' · ' + (2 * job.walk + job.work - job.age) + 's', at)
   }
-  const openCount = openOutpostCount(g)
-  if (openCount === 0) {
-    const broken = [westDrift, centerDrift, eastDrift].find(d => g.plots[d].cleared)
-    if (broken !== undefined) {
-      const target = broken === westDrift ? millSite : broken === centerDrift ? timberSite : forgeSite
-      const j = roadBusy(g, target)
-      return step(j ? 'Carrying supplies to ' + roadSites[target].name : 'Carry first load to ' + roadSites[target].name, target)
-    }
-    const breaking = g.jobs.find(j => roadSites[j.at].terrain === 'drift')
-    if (breaking) return step('Breaking ' + roadSites[breaking.at].name.toLowerCase(), breaking.at)
-    return step('Pick one drift to break first', westDrift)
+  const gather = (at: number, action: RoadAction, label: string) => {
+    const price = roadPrice(g, at, action)
+    const food = (price.food ?? 0) - g.stock.food
+    const logs = (price.logs ?? 0) - g.stock.logs
+    if (food > 0) return step(label + ' · need ' + food + ' more food', iceSite)
+    if (logs > 0) return step(label + ' · need ' + roadQty(logs, 'more logs'), spruceSite)
+    return step(label, at)
   }
-  if (!hasBarn(g)) {
-    const buildingBarn = roadBusy(g, barnSite)
-    if (buildingBarn) return step('Building sled barn · ' + (2 * buildingBarn.walk + buildingBarn.work - buildingBarn.age) + 's', barnSite)
-    const cost = roadPrice(g, barnSite, 'barn').logs!
-    return step(g.stock.logs >= cost ? 'Build sled barn · ' + cost + ' logs' : 'Sled barn · ' + g.stock.logs + '/' + cost + ' logs', g.stock.logs >= cost ? barnSite : spruceSite)
-  }
-  // If any opened outpost has unhauled rescue cargo ready, surface it!
-  const readyHaul = outpostList(g).find(o => o.open && !o.hauled && o.warmth > 0)
-  if (readyHaul) {
-    const at = outpostMeta[readyHaul.kind].site
-    const j = roadBusy(g, at)
-    if (j) return step(j.what + ' · ' + (2 * j.walk + j.work - j.age) + 's', at)
-    return step(outpostMeta[readyHaul.kind].haulLabel + ' · ' + roadSites[at].name, at)
-  }
-  if (openCount < 3) {
-    const nextKind = (['mill', 'timber', 'forge'] as const).find(k => !g.outposts[k].open)!
-    const at = outpostMeta[nextKind].site
+  const reach = (kind: OutpostKind) => {
+    const at = outpostMeta[kind].site
     const drift = roadSites[at].drift!
-    if (!g.plots[drift].cleared) {
-      const j = roadBusy(g, drift)
-      return step(j ? 'Breaking ' + roadSites[drift].name.toLowerCase() : 'Break ' + roadSites[drift].name + ' for ' + roadSites[at].name, drift)
-    }
-    const j = roadBusy(g, at)
-    return step(j ? 'Opening ' + roadSites[at].name : 'Reopen ' + roadSites[at].name + ' · ' + openCount + '/3', at)
+    const name = roadSites[at].name
+    if (!g.plots[drift].cleared) return working(drift) || step('Clear the trail to ' + name, drift)
+    return working(at) || gather(at, 'reopen', 'Supply ' + name)
   }
-  if (!g.passCleared) {
-    if (g.passBooked) return step('Gathering 4 hands for High pass', passSite)
-    const j = roadBusy(g, passSite)
-    if (j) return step('Breaking High pass · ' + (2 * j.walk + j.work - j.age) + 's', passSite)
-    return step('Clear High pass · 4 logs & 4 hands', passSite)
+  if (!g.outposts.timber.open) return reach('timber')
+  if (!g.plan) return step('Choose how to bring them home', passSite)
+  if (g.passBooked) return step('Gathering ' + passHands(g) + ' hands for the pass', passSite)
+  const cold = requiredPosts(g).find(o => !o.warmth && o.open && !roadBusy(g, outpostMeta[o.kind].site))
+  if (cold) {
+    const at = outpostMeta[cold.kind].site
+    return gather(at, 'resupply', 'Warm ' + roadSites[at].name)
   }
-  if (roadConvoyReady(g)) return step('Lead the winter convoy home', passSite)
-  return step('Convoy stores · ' + g.stock.food + '/8 food · ' + g.stock.logs + '/4 logs', passSite)
+  const partner = rescuePlans[g.plan].partner
+  if (!g.outposts[partner].open) return reach(partner)
+  if (g.plan === 'ride' && !hasBarn(g)) return working(barnSite) || gather(barnSite, 'barn', 'Build the sled barn')
+  const meta = outpostMeta[partner]
+  const sled = sledStatus(g)
+  const blocked = g.plan === 'ride' && sled.at !== undefined ? working(sled.at) : undefined
+  const help = requiredPosts(g).find(o => o.warmth === 0)
+  if (help) {
+    const site = outpostMeta[help.kind].site
+    return working(site) ?? step('Warm ' + roadSites[site].name, site)
+  }
+  if (!g.outposts[partner].hauled) {
+    return working(meta.site) || blocked || step(meta.haulLabel + ' · ' + roadSites[meta.site].name, meta.site)
+  }
+  if (blocked) return blocked
+  if (!g.passCleared) return working(passSite) || gather(passSite, 'clearPass', 'Send ' + passHands(g) + ' to High pass')
+  return gather(passSite, 'convoy', 'Bring all four home')
 }

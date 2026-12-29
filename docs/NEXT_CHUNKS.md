@@ -1,4 +1,14 @@
-# Active experiment — The bell of Cap aux Pins
+# Active experiment — The winter road
+
+**Current build AE956C94B565 · Ready for play.** Open `/seasons/?level=3`. The two choices appear together when the guides arrive. A third household can help but is optional. “Ready for the night” recognizes a rescue that also covers the next meal, fuel and open hearths. The game allows an immediate rescue if those reserves look thin. See [outcome 271](CHECKPOINTS.md). The question is whether the player now forms a plan of their own. Keep further levels on hold.
+
+**December 29 · Can the player explain how they brought four travelers home?** Simon liked the distinct landscape, movement and story. He won without feeling responsible for the outcome. His recorded 442s run opened Timber camp, built both automatic gatherers and eventually hauled every load. That was compulsory. Better directions alone might remove confusion but leave the same checklist.
+
+Keep the snowy valley. Once Luc and Marie can guide the rescue, put the player in charge of how to cross the pass. Compare sending six neighbors on foot with flour against tying up a sled and chains to free four workers. Only the chosen branch needs to be supplied. Make costs, cold risk, busy people and the returning party visible in the same phone view. Keep gathering, automation and recovery. Let the player revise the plan before sending the crew.
+
+Budget one focused revision. Check both wins with one trail untouched, a switch, cancellation, shortage recovery, reload and both homecomings. Look for someone preparing differently or changing course to protect a household. If people still just tap every marker, cannot explain why they need a particular family or have no reason to consider the other method, reconsider the rescue before expanding. Mechanical verification cannot establish that it feels good.
+
+## Earlier experiment — The bell of Cap aux Pins
 
 **After Simon’s Level 2 playtest · Revise the land.** Simon liked the village but recognized the same crossing and saw little reason to preserve trees. He cleared eleven lots before the first freeze and built all three yards. Test a broad cape with a mainland quarry, an offshore hamlet and three working woods. A standing woodlot adds one log to its local yard on every run. A cleared one gives three logs once and a permanent building site. Show the link and exact loss before committing. Leave the rest of the economy and Level 1 intact. Wind in the canopy and moving current should help the place feel alive without drawing attention away from work.
 

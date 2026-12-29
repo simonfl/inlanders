@@ -236,6 +236,23 @@ dialog[data-sheet="The winter road"]{margin:auto auto max(10px,env(safe-area-ins
 dialog[data-sheet="The winter road"]::backdrop{background:#152f2833}
 dialog[data-sheet="The winter road"] h1{font-size:25px;margin:5px 0}
 dialog[data-sheet="The winter road"] p{margin:7px 0;font-size:13px;line-height:1.4}
-dialog[data-sheet="Lead the convoy home"] strong{display:block;font-size:13px;margin-top:5px}
-dialog[data-sheet="Lead the convoy home"] button.lean{background:#fff2de;border-color:#cf996c}
-dialog[data-sheet="Lead the convoy home"] button.lean strong{color:#913c18}
+dialog[data-sheet="The way is clear"] strong{display:block;font-size:13px;margin-top:5px}
+dialog[data-sheet="The way is clear"] button.lean{background:#fff2de;border-color:#cf996c}
+dialog[data-sheet="The way is clear"] button.lean strong{color:#913c18}
+
+.road .road-list{line-height:1.9}
+.road #stores b.low{color:#963614}
+.road #actions button.primary{background:#235647;color:#fffae8}
+.road #pins button.linked:not(.quiet):not(.working){background:radial-gradient(circle,#ffd37d 0 48%,#644724 50% 53%,transparent 55%);color:#332412;opacity:1}
+.road #pins button.linked:not(.working)::before{border-color:white;box-shadow:0 0 0 2px #60451c88}
+.road #sheet :is([data-action=walk],[data-action=ride]){text-align:left;padding:13px;color:var(--pine);background:#fffaf0;border:1px solid var(--rim);border-left:5px solid #a2632a}
+.road #sheet :is([data-action=walk],[data-action=ride]) small{color:#46574c;font-size:13px;font-weight:450;letter-spacing:0}
+.road #sheet :is([data-action=walk],[data-action=ride]):disabled{opacity:.62}
+.road dialog:has([data-action=walk]) h1{font-size:25px}
+.road dialog:has([data-action=walk]) p{margin:9px 0;line-height:1.35}
+.road #sheet button[data-action=ride]{border-left-color:#376583}
+.road #sheet button small{line-height:1.35}
+.road #sheet button[data-action=convoy] small{letter-spacing:0}
+.road #sheet button.lean strong{font-size:12px}
+.road #stores span b{display:block}
+.road #forecast{overflow-wrap:anywhere}

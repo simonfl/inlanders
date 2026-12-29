@@ -10,6 +10,9 @@ import {
   hauledCount,
   iceSite,
   ironRunners,
+  heatAdvice,
+  nextCold,
+  requiredPosts,
   maxBreakCrews,
   millSite,
   openOutpostCount,
@@ -52,224 +55,139 @@ import {
   const breakJob = g.jobs.find(j => j.at === westDrift)
   assert.equal(roadActionDuration(freshRoad(), westDrift, 'break'), 2 * breakJob.walk + breakJob.work)
 
-  // Aggressive parallel rush challenger (no sheds/shanties, optimal Timber-first parallel race):
-  // Proves even aggressive optimal play MUST earn the sled early, run all 3 sled hauls, and navigate cold turns!
-  const rush = freshRoad()
-  const rushOrder = (at, action) => {
-    while (roadIssue(rush, { at, action }) && rush.time < 500) {
-      if (rush.stock.food < 10 && !roadIssue(rush, { at: iceSite, action: 'fish' })) roadApply(rush, { at: iceSite, action: 'fish' })
-      if (rush.stock.logs < 10 && !roadIssue(rush, { at: spruceSite, action: 'cut' })) roadApply(rush, { at: spruceSite, action: 'cut' })
-      roadTick(rush)
-    }
-    assert(roadApply(rush, { at, action }), 'rush failed on ' + action + ' at ' + at)
-  }
-  rushOrder(centerDrift, 'break')
-  rushOrder(spruceSite, 'cut')
-  rushOrder(iceSite, 'fish')
-  rushOrder(timberSite, 'reopen')
-  while (!rush.outposts.timber.open) roadTick(rush)
-  rushOrder(westDrift, 'break')
-  rushOrder(eastDrift, 'break')
-  rushOrder(barnSite, 'barn')
-  rushOrder(millSite, 'reopen')
-  rushOrder(forgeSite, 'reopen')
-  rushOrder(timberSite, 'haul')
-  rushOrder(millSite, 'haul')
-  rushOrder(forgeSite, 'haul')
-  rushOrder(passSite, 'clearPass')
-  while (!rush.passCleared) roadTick(rush)
-  while (!roadConvoyReady(rush) && rush.time < 500) {
-    for (const s of [millSite, timberSite, forgeSite]) {
-      const k = roadSites[s].outpost
-      if (rush.outposts[k].warmth === 0 && !roadIssue(rush, { at: s, action: 'resupply' })) roadApply(rush, { at: s, action: 'resupply' })
-    }
-    if (rush.stock.food < 10 && !roadIssue(rush, { at: iceSite, action: 'fish' })) roadApply(rush, { at: iceSite, action: 'fish' })
-    if (rush.stock.logs < 6 && !roadIssue(rush, { at: spruceSite, action: 'cut' })) roadApply(rush, { at: spruceSite, action: 'cut' })
-    roadTick(rush)
-  }
-  const rushPreview = roadConvoyPreview(rush)
-  assert(rushPreview)
-  assert(roadApply(rush, { at: passSite, action: 'convoy' }))
-  assert.equal(hauledCount(rush), 3)
-  assert.equal(openOutpostCount(rush), 3)
-  assert(rush.passCleared && hasBarn(rush))
-  console.log('PASS Round 33 parallel-bypass challenger blocked; earned aggressive rush finishes at', rush.celebrated, 's across', rush.turns, 'cold turns, safe:', convoySafe(rushPreview))
+  assert(!roadApply(g,{at:passSite, action:'ride'}))
+  assert(!roadApply(g,{at:passSite, action:'convoy'}))
 }
 
-// 0b. Castor's Round 34 Exact 290s / 298s Repro: Endangered hearths & late sleds MUST be warned!
-{
+// The same guides and opening can sustain two different rescues.
+// Use only ordinary orders. Never visit the third family.
+for (const plan of ['walk', 'ride']) {
   const g = freshRoad()
-  const orders = [
-    [1, eastDrift, 'break'],
-    [1, spruceSite, 'cut'],
-    [1, iceSite, 'fish'],
-    [33, forgeSite, 'reopen'],
-    [33, centerDrift, 'break'],
-    [33, spruceSite, 'cut'],
-    [33, iceSite, 'fish'],
-    [65, barnSite, 'barn'],
-    [150, iceSite, 'fish'],
-    [150, spruceSite, 'cut'],
-    [150, westDrift, 'break'],
-    [176, iceSite, 'fish'],
-    [176, spruceSite, 'cut'],
-    [194, forgeSite, 'haul'],
-    [200, spruceSite, 'cut'],
-    [200, iceSite, 'fish'],
-    [212, millSite, 'reopen'],
-    [226, timberSite, 'reopen'],
-    [226, iceSite, 'shanty'],
-    [238, timberSite, 'haul'],
-    [254, passSite, 'clearPass'],
-    [254, millSite, 'haul'],
-  ]
-  for (const [t, at, action] of orders) {
-    if (g.time < t) roadAdvance(g, t - g.time)
-    assert(roadApply(g, { at, action }), 'Repro order failed at ' + t + ' ' + action + ' ' + roadIssue(g, { at, action }))
-  }
-  roadAdvance(g, 290 - g.time)
-  // At 290s: Forge is at warmth 1 with NO sled arriving before 300s (Timber auto-sled is busy).
-  assert.equal(g.outposts.forge.warmth, 1)
-  assert(roadConvoyReady(g))
-  const p290 = roadConvoyPreview(g)
-  assert(p290, 'Expected convoy preview at 290s')
-  assert.deepEqual(p290.coldOutposts, ['Forge bend'])
-  assert.equal(p290.coldIn, 10)
-  assert.equal(convoySafe(p290), false, 'Departure at 290s MUST NOT report green/safe when Forge freezes in 10s!')
-  // Launching at 290s is still allowed (player may accept risk), and forecast matches reality 10s later.
-  const launched = structuredClone(g)
-  assert(roadApply(launched, { at: passSite, action: 'convoy' }))
-  assert.deepEqual(launched.convoyStores.coldOutposts, ['Forge bend'])
-  roadAdvance(launched, 10)
-  assert.equal(launched.outposts.forge.warmth, 0)
-
-  // Advance to 298s: Auto-sled has departed for Forge, but arrives AFTER 300s -> flagged as LATE!
-  roadAdvance(g, 8)
-  const sled298 = sledStatus(g)
-  assert(sled298.busy && sled298.target === 'Forge bend' && sled298.isRelief)
-  assert.equal(sled298.landsBeforeCold, false)
-  const forgeRisk = outpostRisks(g).find(r => r.kind === 'forge')
-  assert.equal(forgeRisk?.status, 'late')
-  const p298 = roadConvoyPreview(g)
-  assert(p298 && p298.shortage === 'food' && p298.coldOutposts?.includes('Forge bend'))
-  assert.equal(convoySafe(p298), false)
-
-  // Verify pre-dispatch sled warning when committing the lone sled leaves another warmth=1 outpost uncovered!
-  const warnCase = freshRoad()
-  warnCase.time = 40 // 10s until cold!
-  warnCase.plots[barnSite].building = 'barn'
-  warnCase.plots[westDrift].cleared = true
-  warnCase.plots[eastDrift].cleared = true
-  warnCase.outposts.mill = { kind: 'mill', open: true, hauled: false, warmth: 2, tethered: false }
-  warnCase.outposts.forge = { kind: 'forge', open: true, hauled: true, warmth: 1, tethered: false }
-  assert.match(sledCommitWarning(warnCase, millSite, 'haul') || '', /Forge bend cold in 10s/)
-  assert.match(sledCommitWarning(warnCase, forgeSite, 'resupply') || '', /Late for cold/)
-  console.log('PASS Castor 290s/298s repro: Forge cold warning, late sled detection, and pre-dispatch commit warning')
-}
-
-// 1. Test all 3 distinct opening outpost orders (Mill first, Timber first, Forge first)
-// all the way through sled hauls, High pass, and Convoy Homecoming with exact replay!
-for (const first of ['mill', 'timber', 'forge']) {
-  const g = freshRoad()
-  const trace = { version: 1, base: freshRoad(), orders: [] }
+  const trace = {version:1, base:freshRoad(), orders:[]}
   const send = (at, action) => {
-    const end = g.time + 600
-    while (roadIssue(g, { at, action })) {
-      roadTick(g)
-      assert(g.stock.food >= 0 && g.stock.logs >= 0)
-      if (g.time >= end) {
-        throw Error('Stalled on ' + first + ' -> ' + action + ' at ' + at + ': ' + roadIssue(g, { at, action }) + ' ' + JSON.stringify(g.stock))
+    assert(roadApply(g, {at,action}), [g.time, action, roadIssue(g,{at,action}),JSON.stringify(g.stock)].join(' '))
+    trace.orders.push({time:g.time, at, action})
+  }
+  const walk = plan === 'walk'
+  const partner = walk ? millSite : forgeSite
+  const kind = walk ? 'mill' : 'forge'
+  const other = walk ? 'ride' : 'walk'
+  const drift = walk ? westDrift : eastDrift
+  let sent = false
+  for (let t=0;t<650 && !g.celebrated;t++) {
+    const attempt = (at, action) => {
+      if (!roadIssue(g,{at,action})) { send(at,action); return true }
+      return false
+    }
+    if (!g.outposts.timber.open) {
+      attempt(centerDrift,'break')
+      attempt(timberSite,'reopen')
+    } else {
+      if (!g.plan) {
+        send(passSite,other)
+        send(passSite,plan)
+        assert(!attempt(passSite,'clearPass'))
+        assert.equal(maxBreakCrews(g),2)
+      }
+      attempt(drift,'break')
+      attempt(partner,'reopen')
+      if (!walk && g.outposts.forge.open) {
+        assert.equal(roadPrice(g,barnSite,'barn').logs,4)
+        if (!hasBarn(g)) assert(!attempt(partner,'haul'))
+        attempt(barnSite,'barn')
+      }
+      for(const o of requiredPosts(g)) {
+        if (o.open && o.warmth<=1) attempt(o.kind==='timber'?timberSite:partner,'resupply')
+      }
+      attempt(partner,'haul')
+      if (!sent && attempt(passSite,'clearPass')) {
+        sent=true
+        assert(!attempt(passSite,other))
+        const crew=g.jobs.filter(j=>j.at===passSite)
+        assert.equal(crew.length,walk?6:2)
+        assert.equal(crew.filter(j=>j.sled).length,walk?0:1)
+        assert(!attempt(passSite,'convoy'))
+      }
+      if (roadConvoyReady(g)) {
+        const preview=roadConvoyPreview(g)
+        send(passSite,'convoy')
+        assert.deepEqual(preview,g.convoyStores)
+        const night=structuredClone(g)
+        roadAdvance(night,50-night.time%50)
+        assert.equal(convoySafe(preview),!night.hunger && !night.cold && !tetheredCount(night))
+        break
       }
     }
-    assert(roadApply(g, { at, action }))
-    trace.orders.push({ time: g.time, at, action })
+    if(g.stock.food<14) attempt(iceSite,'fish')
+    if(g.stock.logs<14) attempt(spruceSite,'cut')
+    if (g.time % 50 === 49) {
+      const f=nextCold(g)
+      roadTick(g)
+      assert.deepEqual(f.stock,g.stock)
+      assert.deepEqual(f.aid,g.lastAid)
+    } else roadTick(g)
+    assert(g.jobs.filter(j=>j.sled).length<=1)
   }
+  assert(g.celebrated,JSON.stringify(g))
+  assert.equal(g.plan,plan)
+  assert.equal(g.plots[walk?eastDrift:westDrift].cleared,undefined)
+  assert.equal(hasBarn(g),!walk)
+  assert(g.outposts[kind].hauled && g.passCleared && sent)
+  assert.equal(totalPopulation(g),8)
+  assert.deepEqual(roadReplay(trace,g.time),g)
+  const arrival=structuredClone(g.arrival)
+  if (!walk) send(barnSite,'stopSled')
+  roadAdvance(g,200)
+  assert(g.coldEvents>arrival.freezes)
+  assert.deepEqual(g.arrival,arrival)
+  assert.deepEqual(roadReplay(trace,g.time),g)
+  console.log('PASS',plan,'rescued at',g.celebrated,'without the other trail, replay and stable arrival')
+}
 
-  // Concurrent early gathering + chosen first drift!
-  if (first === 'mill') {
-    send(westDrift, 'break')
-    send(spruceSite, 'cut')
-    send(iceSite, 'fish')
-    send(millSite, 'reopen')
-    assert(!hasBarn(g))
-    assert.equal(roadIssue(g, { at: millSite, action: 'haul' }), 'Choose another site.') // still opening
-    while (!g.outposts.mill.open) roadTick(g)
-    // Sled barn is required to haul Mill's flour crates!
-    assert.equal(roadIssue(g, { at: millSite, action: 'haul' }), 'Build the sled barn first')
-    send(spruceSite, 'cut')
-    send(spruceSite, 'shed')
-    send(iceSite, 'shanty')
-    send(barnSite, 'barn')
-    send(millSite, 'haul')
-    send(centerDrift, 'break')
-    send(timberSite, 'reopen')
-    send(timberSite, 'haul')
-    send(eastDrift, 'break')
-    send(forgeSite, 'reopen')
-    send(forgeSite, 'haul')
-  } else if (first === 'timber') {
-    send(centerDrift, 'break')
-    send(spruceSite, 'cut')
-    send(iceSite, 'fish')
-    send(timberSite, 'reopen')
-    while (!g.outposts.timber.open) roadTick(g)
-    // Timber camp unlocks 2 concurrent trail crews!
-    assert.equal(maxBreakCrews(g), 2)
-    send(westDrift, 'break')
-    send(eastDrift, 'break')
-    send(spruceSite, 'shed')
-    send(iceSite, 'shanty')
-    send(barnSite, 'barn')
-    send(timberSite, 'haul')
-    send(millSite, 'reopen')
-    send(forgeSite, 'reopen')
-    send(millSite, 'haul')
-    send(forgeSite, 'haul')
-  } else {
-    send(eastDrift, 'break')
-    send(spruceSite, 'cut')
-    send(iceSite, 'fish')
-    send(forgeSite, 'reopen')
-    while (!g.outposts.forge.open) roadTick(g)
-    // Forge grants the 4-log Iron Runners barn discount + 2 sled logs!
-    assert.equal(roadPrice(g, barnSite, 'barn').logs, 4)
-    send(spruceSite, 'cut')
-    send(barnSite, 'barn')
-    send(spruceSite, 'cut')
-    send(spruceSite, 'shed')
-    send(iceSite, 'shanty')
-    send(forgeSite, 'haul')
-    send(westDrift, 'break')
-    send(millSite, 'reopen')
-    send(centerDrift, 'break')
-    send(timberSite, 'reopen')
-    send(millSite, 'haul')
-    send(timberSite, 'haul')
-  }
+// One legal run where a new family supplies food before the next meal.
+{
+  const g=freshRoad()
+  for (const [at,action] of [[westDrift,'break'],[spruceSite,'cut'],[iceSite,'fish']]) assert(roadApply(g,{at,action}))
+  roadAdvance(g,51)
+  assert(roadApply(g,{at:millSite,action:'reopen'}))
+  const f=nextCold(g)
+  assert.equal(f.need.turnFood,5)
+  assert.equal(f.aid.food,4)
+  roadAdvance(g,49)
+  assert.deepEqual(f.stock,g.stock)
+  assert.equal(g.stock.food,10)
+}
 
-  // Pass stakes from Timber camp are required before High pass!
-  send(passSite, 'clearPass')
-  while (!g.passCleared) roadTick(g)
-  while (!roadConvoyReady(g) && g.time < 900) {
-    if (g.stock.food < 10 && !roadIssue(g, { at: iceSite, action: 'fish' })) send(iceSite, 'fish')
-    if (g.stock.logs < 6 && !roadIssue(g, { at: spruceSite, action: 'cut' })) send(spruceSite, 'cut')
-    for (const s of [millSite, timberSite, forgeSite]) {
-      const k = roadSites[s].outpost
-      if (g.outposts[k].warmth === 0 && !roadIssue(g, { at: s, action: 'resupply' })) send(s, 'resupply')
-    }
-    roadTick(g)
-  }
-  const preview = roadConvoyPreview(g)
-  assert(preview, 'Expected valid convoy preview for ' + first)
-  send(passSite, 'convoy')
-  assert.equal(g.firstOutpost, first)
-  assert.equal(openOutpostCount(g), 3)
-  assert.equal(hauledCount(g), 3)
-  assert.equal(warmOutpostCount(g), 3)
-  assert.equal(totalPopulation(g), 10)
-  assert(g.celebrated > 0)
-  assert.deepEqual(roadReplay(trace, g.time), g)
-  console.log('PASS route', first, 'first -> convoy home at', g.celebrated, 's, cold snaps:', g.coldEvents, 'stores:', g.stock)
+// One sled is already on its way to a household when departure is considered.
+{
+  const g=freshRoad()
+  g.time=40
+  g.stock={food:12,logs:15}
+  g.plan='walk'
+  g.passCleared=true
+  g.plots[centerDrift].cleared=g.plots[westDrift].cleared=g.plots[eastDrift].cleared=true
+  g.plots[barnSite].building='barn'
+  for (const o of Object.values(g.outposts)) Object.assign(o,{open:true, warmth:o.kind==='forge'?1:3,hauled:o.kind!=='forge'})
+  assert.match(sledCommitWarning(g,forgeSite,'resupply'),/Late for cold/)
+  assert(roadApply(g,{at:forgeSite,action:'resupply'}))
+  assert.equal(sledStatus(g).landsBeforeCold,false)
+  assert.equal(outpostRisks(g)[0].status,'late')
+  const before=structuredClone(g)
+  const preview=roadConvoyPreview(g)
+  assert.deepEqual(before,g)
+  assert(!convoySafe(preview))
+  assert.deepEqual(preview.coldOutposts,['Forge bend'])
+  assert.equal(heatAdvice(g).target,undefined)
+  assert.match(heatAdvice(g).warning,/Forge bend · relief in .*late/)
+  assert(roadApply(g,{at:passSite,action:'convoy'}))
+  roadAdvance(g,10)
+  assert.equal(g.outposts.forge.warmth,0)
+  assert.equal(heatAdvice(g).target,undefined)
+  assert.match(heatAdvice(g).warning,/Forge bend · relief in/)
+  g.outposts.mill.warmth=1
+  assert.equal(heatAdvice(g).target.site,millSite)
+  assert.match(heatAdvice(g).warning,/Creek mill cold in 50s · Forge bend · relief in/)
+  console.log('PASS late sled, departure warning and optional cold household')
 }
 
 // 2. Verify First-Dispatched Credit + Cancel Reset!
@@ -311,7 +229,7 @@ for (const first of ['mill', 'timber', 'forge']) {
   assert.equal(tetheredCount(g), 1)
   assert.equal(g.coldEvents, 1)
   assert.equal(roadAvailable(g), 5)
-  assert.match(roadNextStep(g).label, /Relieve cold outpost · Creek mill/)
+  assert.equal(roadNextStep(g).at, centerDrift)
   // Cannot haul cargo while outpost is cold!
   g.plots[barnSite].building = 'barn'
   assert.equal(roadIssue(g, { at: millSite, action: 'haul' }), 'Relieve cold outpost first')
@@ -351,33 +269,28 @@ for (const first of ['mill', 'timber', 'forge']) {
   console.log('PASS Auto-sled patrol, Relay Post reserve protection, and manual toggle')
 }
 
-// 5. Verify 4-hand High Pass booking, cancellation & full refund (and pass stakes prerequisite)!
+// A reserved walking party must release the whole provision cost on cancellation.
 {
-  const g = freshRoad()
-  g.plots[centerDrift].cleared = true
-  g.stock = { food: 20, logs: 10 }
-  assert.equal(roadIssue(g, { at: passSite, action: 'clearPass' }), 'Haul pass stakes from Timber camp first')
-  g.outposts.timber.hauled = true
-  assert(roadApply(g, { at: spruceSite, action: 'cut' }))
-  assert(roadApply(g, { at: iceSite, action: 'fish' }))
-  assert.equal(roadAvailable(g), 2)
-  assert(roadApply(g, { at: passSite, action: 'clearPass' }))
-  assert.equal(g.passBooked, true)
-  assert.equal(g.stock.logs, 6)
-
-  const canceled = structuredClone(g)
-  assert(roadApply(canceled, { at: passSite, action: 'cancel' }))
-  assert(!canceled.passBooked)
-  assert.equal(canceled.stock.logs, 10)
-
-  roadAdvance(g, 40)
+  const g=freshRoad()
+  g.plots[centerDrift].cleared=true
+  g.stock={food:20,logs:10}
+  for(const o of [g.outposts.timber,g.outposts.mill]) Object.assign(o,{open:true, warmth:3, hauled:true})
+  assert(roadApply(g,{at:passSite,action:'walk'}))
+  for (const [at,action] of [[spruceSite,'cut'],[iceSite,'fish'],[barnSite,'barn']]) assert(roadApply(g,{at,action}))
+  const before=structuredClone(g.stock)
+  assert(roadApply(g,{at:passSite,action:'clearPass'}))
+  assert(g.passBooked)
+  const canceled=structuredClone(g)
+  assert(roadApply(canceled,{at:passSite,action:'cancel'}))
+  assert.deepEqual(canceled.stock,before)
+  roadAdvance(g,30)
   assert(!g.passBooked)
-  assert.equal(g.jobs.filter(j => j.at === passSite).length, 4)
-  const midway = structuredClone(g)
-  assert(roadApply(midway, { at: passSite, action: 'cancel' }))
-  assert.equal(midway.stock.logs, g.stock.logs + 4)
-  assert.equal(midway.jobs.filter(j => j.at === passSite).length, 0)
-  console.log('PASS High pass stakes gate, 4-hand booking, auto-launch, and full refund on cancel')
+  assert.equal(g.jobs.filter(j=>j.at===passSite).length,6)
+  const held=structuredClone(g.stock)
+  assert(roadApply(g,{at:passSite,action:'cancel'}))
+  assert.deepEqual(g.stock,{food:held.food+8,logs:held.logs+2})
+  assert(roadApply(g,{at:passSite,action:'ride'}))
+  console.log('PASS pass crew booking, refund and pivot')
 }
 
 // 6. Verify Forge Iron Runners relief discount!
