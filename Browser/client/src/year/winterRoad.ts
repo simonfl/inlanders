@@ -633,7 +633,7 @@ function launchPassCrew(g: RoadGame) {
 }
 
 function startBookedPass(g: RoadGame) {
-  if (!g.passBooked || roadAvailable(g) < passHands(g)) return
+  if (!g.passBooked || roadAvailable(g) < passHands(g) || (g.plan === 'ride' && sledInUse(g))) return
   change(g, roadPrice(g, passSite, 'clearPass'), 1)
   delete g.passBooked
   launchPassCrew(g)

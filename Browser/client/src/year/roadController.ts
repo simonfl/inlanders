@@ -283,7 +283,7 @@ export function startWinterRoad(root: Element) {
   function crewStatus(g: RoadGame) {
     const ready = roadAvailable(g)
     if (!g.passBooked) return ready + ' free' + (tetheredCount(g) ? ' · ' + tetheredCount(g) + ' at cold stove' : '')
-    return 'High pass crew · ' + Math.min(passHands(g), ready) + '/' + passHands(g) + ' ready'
+    return 'High pass crew · ' + Math.min(passHands(g), ready) + '/' + passHands(g) + ' ready' + (g.plan === 'ride' && sledInUse(g) ? ' · waiting for sled' : '')
   }
 
   function workerButtons() {
@@ -646,7 +646,7 @@ export function startWinterRoad(root: Element) {
         return (p.autoSled ? 'Auto-sled ON · ' : 'Manual sled · ') + sledNote + (ironRunners(game) ? ' · iron runners' : '')
       }
       const cost = roadPrice(game, barnSite, 'barn').logs!
-      return 'Build for ' + cost + ' logs (' + roadActionDuration(game, i, 'barn') + 's) · hauls rescue cargo & Auto-sled'
+      return 'Build for ' + cost + ' logs (' + roadActionDuration(game, i, 'barn') + 's) · tow chains & Auto-sled'
     }
     if (site.terrain === 'drift') {
       if (p.cleared) return 'Road packed & open'
@@ -941,7 +941,7 @@ export function startWinterRoad(root: Element) {
       const quiet = (i === relaySite || (s.terrain === 'drift' && p.cleared) || (out?.open && out.hauled && out.warmth >= 2)) && !j && selected !== i
       const isCold = !!out && out.open && out.warmth === 0
       const isLow = !!out && out.open && out.warmth === 1
-      const hasCargo = !!out && out.open && !out.hauled && out.warmth > 0 && hasBarn(g)
+      const hasCargo = !!out && out.open && !out.hauled && out.warmth > 0 && (s.outpost === 'mill' || hasBarn(g))
       pin.className =
         (isCold ? 'cold ' : '') +
         (isLow ? 'low ' : '') +
@@ -994,11 +994,14 @@ export function startWinterRoad(root: Element) {
       const jobs = game.jobs.length
       const milestones = openOutpostCount(game) + hauledCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
       const hadGuides = game.outposts.timber.open
+      const hadBarn = hasBarn(game)
+      const hadChains = game.outposts.forge.hauled
       const wasReady = roadConvoyReady(game)
       roadTick(game)
       const after = openOutpostCount(game) + hauledCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
-      if (enabled && after > milestones) sounds?.cue(hasBarn(game) && hauledCount(game) > 0 ? 'sled' : 'finish')
+      if (enabled && after > milestones) sounds?.cue((!hadBarn && hasBarn(game)) || (!hadChains && game.outposts.forge.hauled) ? 'sled' : 'finish')
       if (!hadGuides && game.outposts.timber.open && !game.plan) {
+        paused = true
         save()
         choosePlan()
         break

@@ -1,4 +1,17 @@
-# Active question — Who needs the last free hand?
+# Active experiment — Own the land, earn the village (Path B)
+
+**December 29 · Owner direction choice (Path B).** Keep *The winter road* (`/seasons/?level=3`) as a finished episode with its booked-sled, highlight, pause, and copy fixes; retire the tight crisis-triage pivot ("last free hand"). Simon's actual play across Levels 1–3 points consistently toward **growing a living New France settlement**: accumulating resources for arriving neighbors and outward goals, moving from manual work into earned automation, and shaping open land without being pushed through a turn-by-turn GPS checklist.
+
+**Hypothesis.** When a seasonal settlement gives the player ample varied land with real spatial trade-offs, earned standing automation (without tedious manual plank batching), and a calm status headline instead of a pulsing next-click guide, the player forms and revises their own village plan rather than clicking the highlighted next action.
+
+**Bounded comparison, one session.** Build on the proven seasonal village foundation (`Two shores` / `Cap aux Pins`), keeping Levels 1, 2, and 3 intact:
+- **No turn-by-turn GPS:** Replace auto-highlighted next clicks (`.linked` single-target rings and auto-focus primary buttons) with a status headline and on-demand goal details.
+- **Room to shape & real land choices:** Ample buildable terrain with distinct local traits (productive woodlots feeding nearby yards, fertile flats, shoreline/bluff opportunities) so players do not run out of space in Year 1 and *where* they build visibly matters.
+- **Manual → earned automation:** Hands-on opening that smoothly unlocks standing workshops and simple reserve policies, with visible deliveries, honest winter forecasts, recoverable shortages, and optional free tending after completion.
+
+**Falsifier.** Reject if removing the turn-by-turn pointer leaves players lost about what matters, if every run still builds the same opening in the same order, or if freedom turns into passive waiting once workshops automate. No extra building catalog bloat or forced crisis timers.
+
+## Previous question — Who needs the last free hand? (Retired in favor of Path B)
 
 **December 29 · Retire the route picker as the main design bet.** Simon still found the rescue similar. Familiarity could explain the apparent gain in clarity. He chose to walk at 1:00, having already ordered the barn, then supplied both sides. At 3:30 all ten people were busy. His last free neighbor carried provisions to Creek mill. That mundane order mattered more to the ending than several conspicuous projects.
 

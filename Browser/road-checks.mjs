@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  activeWorkerIds,
   barnSite,
   centerDrift,
   convoySafe,
@@ -291,6 +292,38 @@ for (const plan of ['walk', 'ride']) {
   assert.deepEqual(g.stock,{food:held.food+8,logs:held.logs+2})
   assert(roadApply(g,{at:passSite,action:'ride'}))
   console.log('PASS pass crew booking, refund and pivot')
+}
+
+// 5b. A booked 'ride' pass crew must wait if the lone sled was dispatched manually while booked!
+{
+  const g = freshRoad()
+  g.plots[centerDrift].cleared = true
+  g.plots[eastDrift].cleared = true
+  g.plots[barnSite].building = 'barn'
+  g.stock = { food: 20, logs: 20 }
+  g.outposts.timber = { kind: 'timber', open: true, hauled: true, warmth: 3, tethered: false }
+  g.outposts.forge = { kind: 'forge', open: true, hauled: true, warmth: 1, tethered: false }
+  assert(roadApply(g, { at: passSite, action: 'ride' }))
+  // Keep 7 of 8 active hands busy so only 1 hand is free (< 2 needed for ride pass).
+  for (const id of activeWorkerIds(g).slice(0, 7)) {
+    g.jobs.push({ id, at: spruceSite, kind: 'manual', what: 'Cutting firewood', cost: {}, gain: {}, walk: 4, work: 4, age: 0 })
+  }
+  assert.equal(roadAvailable(g), 1)
+  assert(roadApply(g, { at: passSite, action: 'clearPass' }))
+  assert.equal(g.passBooked, true)
+  // Manually send the 1 free hand with the sled to relieve Forge while pass is booked!
+  assert(roadApply(g, { at: forgeSite, action: 'resupply' }))
+  assert.equal(g.jobs.filter(j => j.sled).length, 1)
+  // Let the 7 short jobs finish while the sled is still en route: pass crew must NOT spawn a 2nd sled!
+  roadAdvance(g, 13)
+  assert.equal(g.passBooked, true)
+  assert.equal(g.jobs.filter(j => j.sled).length, 1)
+  // Once the sled returns from Forge, the booked pass crew launches cleanly with 1 sled and 2 hands!
+  roadAdvance(g, 20)
+  assert(!g.passBooked)
+  assert.equal(g.jobs.filter(j => j.at === passSite).length, 2)
+  assert.equal(g.jobs.filter(j => j.sled).length, 1)
+  console.log('PASS booked ride pass waits for lone sled (no double-sled violation)')
 }
 
 // 6. Verify Forge Iron Runners relief discount!
