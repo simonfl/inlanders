@@ -11,6 +11,8 @@
 
 **Falsifier.** Reject if removing the turn-by-turn pointer leaves players lost about what matters, if every run still builds the same opening in the same order, or if freedom turns into passive waiting once workshops automate. No extra building catalog bloat or forced crisis timers.
 
+**Round 36 candidate (`F987B98AC6B9`, `/seasons/?level=4`) — *The long lots* (*Les côtes*).** Playable candidate built and live on local/Tailscale for Castor's independent review (Outcome count held until integrated review). Nineteen ribbon lots across a curving St. Lawrence waterfront, lower *Chemin du Roy* loam terrace, upper standing woodlots, and northeast limestone bluff; local Granary delivery hubs (`6.8` radius), woodlot-fed Wood yards (`2 + adjacent standing woods`), windbreak houses, 2× Clay ovens beside wheat, shoal coves + Stone wharf river trade barges, Auto-saw ON by default with winter reserve protection, honest `lotWinterForecast` + safe sleep, calm GPS-free HUD (`Charter · 4/12 settled · 0/3 pillars ›`), and build-anywhere Parish hall hosting **La Fête des Côtes** upon reaching `10+` neighbors + any **2 of 3 Civic Pillars** (*Granary & Bakery*, *River Trade Wharf*, *Warm Parish*). Levels 1–3 remain intact with independent saves and a 4-level switcher.
+
 ## Previous question — Who needs the last free hand? (Retired in favor of Path B)
 
 **December 29 · Retire the route picker as the main design bet.** Simon still found the rescue similar. Familiarity could explain the apparent gain in clarity. He chose to walk at 1:00, having already ordered the barn, then supplied both sides. At 3:30 all ten people were busy. His last free neighbor carried provisions to Creek mill. That mundane order mattered more to the ending than several conspicuous projects.

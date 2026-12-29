@@ -1,0 +1,747 @@
+import { Engine } from '@babylonjs/core/Engines/engine'
+import { Scene } from '@babylonjs/core/scene'
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
+import { Camera } from '@babylonjs/core/Cameras/camera'
+import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import {
+  hearthLot,
+  isStandingWood,
+  lotBeds,
+  lotBuilt,
+  lotBusy,
+  lotDist,
+  lotFrozen,
+  lotHallSite,
+  lotSeason,
+  lotSites,
+  type LotGame,
+  type LotPoint,
+} from './longLots.ts'
+
+const rand = (i: number) => Math.abs(Math.sin(i * 478.13 + 16.7) * 1943.88) % 1
+const shoreZ = (x: number) => -5.3 + 0.45 * Math.sin(x * 0.28)
+const leaf = ['#7fa860', '#709040', '#cf7735', '#95b2ae']
+const grass = ['#a7bc76', '#b0b565', '#c8a35e', '#ebf2f5']
+const spruce = ['#316552', '#2a5c4c', '#3c634f', '#426e72']
+const clay = '#ae4e33'
+const timber = '#734830'
+const straw = '#edc37a'
+const amber = '#ffc455'
+
+export class LotsView {
+  engine: Engine
+  scene: Scene
+  camera: ArcRotateCamera
+  mats = new Map<string, StandardMaterial>()
+  ground?: TransformNode
+  plots: TransformNode[] = []
+  keys: string[] = []
+  actors: TransformNode[] = []
+  barge: TransformNode
+  smoke: Mesh[] = []
+  glints: Mesh[] = []
+  lights: Mesh[] = []
+  marker: Mesh
+  radiusRing: Mesh
+  private crowns = new Map<TransformNode, TransformNode>()
+  private builtAt = new Map<TransformNode, number>()
+  private previousStages: string[] = []
+  private sun: DirectionalLight
+  private sky: HemisphericLight
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  private get motion() {
+    return !this.reducedMotion.matches
+  }
+  colors = -1
+  selected = -1
+  hover = -1
+  previewRadius = 0
+  onSelect: (site: number) => void = () => {}
+  gathering = false
+  partyStart = 0
+  private state?: LotGame
+  private dirty = true
+  private overview?: { target: Vector3; zoom: number }
+  zoom = 1
+
+  constructor(public canvas: HTMLCanvasElement) {
+    this.engine = new Engine(canvas, true, { stencil: true }, true)
+    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75))
+    this.scene = new Scene(this.engine)
+    this.scene.clearColor = Color4.FromHexString('#74a5a9ff')
+    this.camera = new ArcRotateCamera('overlook', -Math.PI * 0.5, 0.76, 52, new Vector3(0, 0, 1.6), this.scene)
+    this.camera.mode = Camera.ORTHOGRAPHIC_CAMERA
+    this.sky = new HemisphericLight('day', new Vector3(0, 1, 0), this.scene)
+    this.sky.intensity = 0.75
+    this.sky.groundColor = Color3.FromHexString('#c6997a')
+    this.sun = new DirectionalLight('sun', new Vector3(-0.55, -1, 0.65), this.scene)
+    this.sun.intensity = 0.64
+    new ResizeObserver(() => {
+      this.dirty = true
+    }).observe(canvas)
+
+    this.marker = MeshBuilder.CreateTorus('Site focus', { diameter: 3.1, thickness: 0.12, tessellation: 44 }, this.scene)
+    const focus = new StandardMaterial('AmberFocus', this.scene)
+    focus.emissiveColor = Color3.FromHexString('#ffd361')
+    this.marker.material = focus
+
+    // Subtle spatial radius ring when selecting/previewing a Granary or Wood yard!
+    this.radiusRing = MeshBuilder.CreateTorus('Influence ring', { diameter: 1, thickness: 0.018, tessellation: 64 }, this.scene)
+    const ringMat = new StandardMaterial('RingMat', this.scene)
+    ringMat.diffuseColor = Color3.FromHexString('#ffe083')
+    ringMat.emissiveColor = Color3.FromHexString('#ffca52')
+    ringMat.alpha = 0.72
+    this.radiusRing.material = ringMat
+    this.radiusRing.setEnabled(false)
+
+    // River trade barge gliding along the St. Lawrence when Stone wharf is built!
+    this.barge = new TransformNode('River barge', this.scene)
+    this.box(this.barge, 0, 0.16, 0, 3.1, 0.42, 1.15, '#7e4d2e')
+    this.box(this.barge, 0, 0.46, -0.1, 1.4, 0.48, 0.85, '#d6a45b')
+    this.box(this.barge, 0.85, 0.55, 0, 0.7, 0.55, 0.75, clay)
+    this.box(this.barge, -1.05, 0.52, 0, 0.24, 0.3, 0.24, amber)
+    this.barge.setEnabled(false)
+
+    for (let i = 0; i < 12; i++) this.actors.push(this.person(i))
+
+    const air = new TransformNode('River air', this.scene)
+    for (let i = 0; i < 12 * 5; i++) this.smoke.push(this.ball(air, 0, 0, 0, 0.28, 0.26, 0.24, '#fff6e4'))
+    for (let i = 0; i < 26; i++) this.glints.push(this.box(air, 0, 0, 0, 0.72, 0.024, 0.09, '#b8ede7'))
+    for (let i = 0; i < 4; i++) this.lights.push(this.ball(air, 0, 0, 0, 1.4, 0.74, 1.4, amber))
+
+    this.resize()
+    this.inputs()
+  }
+
+  resize() {
+    const { clientWidth: width, clientHeight: height } = this.canvas
+    if (!width || !height) return
+    this.dirty = false
+    this.engine.setSize(
+      Math.max(1, Math.round(width / this.engine.getHardwareScalingLevel())),
+      Math.max(1, Math.round(height / this.engine.getHardwareScalingLevel()))
+    )
+    const a = width / height
+    const w = this.gathering ? Math.max(7.2, 6.2 * a) : Math.max(12.2, 9.6 * a) / this.zoom
+    this.camera.orthoLeft = -w
+    this.camera.orthoRight = w
+    this.camera.orthoTop = w / a
+    this.camera.orthoBottom = -w / a
+    this.camera.getProjectionMatrix(true)
+  }
+
+  watch(at: number) {
+    const site = lotSites[at]
+    this.overview = { target: this.camera.target.clone(), zoom: this.zoom }
+    this.camera.target.set(site.x * 0.75, 0, site.z * 0.85)
+    this.zoom = 1.65
+    this.resize()
+  }
+
+  leaveWatch() {
+    if (!this.overview) return
+    this.camera.target.copyFrom(this.overview.target)
+    this.zoom = this.overview.zoom
+    this.overview = undefined
+    this.resize()
+  }
+
+  scale(f: number) {
+    this.overview = undefined
+    this.zoom = Math.min(2.6, Math.max(0.85, this.zoom * f))
+    this.resize()
+  }
+
+  home() {
+    this.overview = undefined
+    this.zoom = 1
+    this.camera.target.set(0, 0, 1.6)
+    this.resize()
+  }
+
+  hit(x: number, y: number) {
+    const g = this.state
+    if (!g) return -1
+    const scale = this.canvas.clientWidth / (2 * this.camera.orthoRight!)
+    let best = 1
+    let found = -1
+    lotSites.forEach((s, i) => {
+      const b = g.plots[i].building
+      const h = b === 'hall' ? 2.6 : s.terrain === 'woods' && !g.plots[i].cleared ? 2.3 : b ? 1.7 : 0.6
+      const low = this.project(s, 0)
+      const top = this.project(s, h)
+      const dx = (x - low.x) / Math.max(22, scale * 1.65)
+      const dy = (y - Math.min(low.y, Math.max(top.y, y))) / Math.max(19, scale * 0.9)
+      const score = dx * dx + dy * dy
+      if (score < best) {
+        best = score
+        found = i
+      }
+    })
+    return found
+  }
+
+  inputs() {
+    const c = this.canvas
+    const surface = c.parentElement!
+    const pts = new Map<number, LotPoint>()
+    let pinch = 0
+    let tap: number | null = null
+    const locate = (e: PointerEvent) => {
+      const pin = (e.target as Element).closest<HTMLElement>('[data-site]')
+      if (pin) {
+        const r = pin.getBoundingClientRect()
+        if (Math.hypot(e.clientX - r.left - 22, e.clientY - r.top - 22) < 16) return Number(pin.dataset.site)
+      }
+      const rect = c.getBoundingClientRect()
+      return this.hit(e.clientX - rect.left, e.clientY - rect.top)
+    }
+    surface.onpointerdown = e => {
+      if ((e.target as Element).closest('#zoom') || e.button !== 0) return
+      tap = pts.size ? null : locate(e)
+      surface.setPointerCapture(e.pointerId)
+      pts.set(e.pointerId, { x: e.clientX, z: e.clientY })
+    }
+    surface.onpointerleave = () => {
+      this.hover = -1
+    }
+    surface.onpointermove = e => {
+      const prev = pts.get(e.pointerId)
+      if (!prev) {
+        this.hover = e.pointerType === 'mouse' ? locate(e) : -1
+        return
+      }
+      const cur = { x: e.clientX, z: e.clientY }
+      if (tap !== null && lotDist(prev, cur) < 9) return
+      this.overview = undefined
+      tap = null
+      this.hover = -1
+      pts.set(e.pointerId, cur)
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()]
+        const d = lotDist(a, b)
+        if (pinch > 0) this.scale(d / pinch)
+        pinch = d
+      } else {
+        const factor = (2 * this.camera.orthoRight!) / c.clientWidth
+        const t = this.camera.target
+        t.x = Math.min(10, Math.max(-10, t.x - (cur.x - prev.x) * factor))
+        t.z = Math.min(11, Math.max(-7, t.z + ((cur.z - prev.z) * factor) / 0.72))
+      }
+    }
+    surface.onpointerup = surface.onpointercancel = e => {
+      if (!pts.delete(e.pointerId)) return
+      const target = tap
+      tap = null
+      pinch = 0
+      if (e.type === 'pointercancel' || target === null) return
+      this.onSelect(target)
+    }
+    surface.onwheel = e => {
+      e.preventDefault()
+      this.scale(e.deltaY > 0 ? 0.91 : 1.1)
+    }
+  }
+
+  project(p: LotPoint, height = 0.25) {
+    const y = this.elevation(p.z) + height
+    return Vector3.Project(
+      new Vector3(p.x, y, p.z),
+      Matrix.Identity(),
+      this.scene.getTransformMatrix(),
+      this.camera.viewport.toGlobal(this.canvas.clientWidth, this.canvas.clientHeight)
+    )
+  }
+
+  private elevation(z: number) {
+    if (z < -2.4) return 0
+    if (z < 6.0) return 0.14
+    return 0.34
+  }
+
+  private paint(m: Mesh, parent: TransformNode, x: number, y: number, z: number, c: string) {
+    let mat = this.mats.get(c)
+    if (!mat) {
+      mat = new StandardMaterial(c, this.scene)
+      mat.diffuseColor = Color3.FromHexString(c)
+      mat.specularColor.set(0, 0, 0)
+      if (c === amber || c === '#ff8936') mat.emissiveColor.set(0.64, 0.25, 0.02)
+      this.mats.set(c, mat)
+    }
+    m.material = mat
+    m.parent = parent
+    m.position.set(x, y, z)
+    m.isPickable = false
+    return m
+  }
+
+  private box(r: TransformNode, x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
+    return this.paint(MeshBuilder.CreateBox('b', { width: w, height: h, depth: d }, this.scene), r, x, y, z, c)
+  }
+
+  private cone(r: TransformNode, x: number, y: number, z: number, w: number, h: number, c: string, top = 0) {
+    return this.paint(
+      MeshBuilder.CreateCylinder('c', { diameterBottom: w, diameterTop: top, height: h, tessellation: 8 }, this.scene),
+      r,
+      x,
+      y,
+      z,
+      c
+    )
+  }
+
+  private ball(r: TransformNode, x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
+    return this.paint(MeshBuilder.CreateSphere('s', { diameterX: w, diameterY: h, diameterZ: d, segments: 2 }, this.scene), r, x, y, z, c)
+  }
+
+  private merge(r: TransformNode) {
+    const canopy = this.crowns.get(r)
+    if (canopy) this.merge(canopy)
+    const children = r.getChildMeshes(!!canopy) as Mesh[]
+    if (children.length < 2) return
+    const mesh = Mesh.MergeMeshes(children, true, true, undefined, false, true)
+    if (mesh) {
+      mesh.parent = r
+      mesh.isPickable = false
+    }
+  }
+
+  private tree(r: TransformNode, x: number, yBase: number, z: number, s: number, n: number) {
+    const k = this.colors
+    this.ball(r, x - 0.22 * s, yBase + 0.03, z + 0.22 * s, 1.48 * s, 0.04, 1.2 * s, k === 3 ? '#b5c8d3' : '#707e48')
+    this.cone(r, x, yBase + 0.48 * s, z, 0.22 * s, 1.04 * s, timber, 0.12 * s)
+    let crown = this.crowns.get(r)
+    if (!crown) {
+      crown = new TransformNode('Canopy', this.scene)
+      crown.parent = r
+      this.crowns.set(r, crown)
+      const base = r
+      base.onDisposeObservable.add(() => this.crowns.delete(base))
+    }
+    if (n % 3) {
+      this.cone(crown, x, yBase + 1.24 * s, z, 1.38 * s, 1.78 * s, spruce[k])
+      this.cone(crown, x, yBase + 1.84 * s, z, 1.05 * s, 1.56 * s, k === 3 ? '#dcebee' : '#46775b')
+    } else {
+      this.ball(crown, x, yBase + 1.38 * s, z, 1.52 * s, 1.82 * s, 1.48 * s, leaf[k])
+      this.ball(crown, x + 0.34 * s, yBase + 1.86 * s, z - 0.08 * s, 1.14 * s, 1.2 * s, 1.1 * s, ['#a3c763', '#9aad45', '#eeaa39', '#e1eff0'][k])
+    }
+  }
+
+  private house(r: TransformNode, x: number, z: number, s: number, roof: string) {
+    this.box(r, x, 0.52 * s, z, 2.1 * s, 1.04 * s, 1.46 * s, '#efd6aa')
+    this.box(r, x, 0.12 * s, z, 2.2 * s, 0.21 * s, 1.56 * s, '#94836e')
+    for (const side of [-1, 1]) {
+      this.box(r, x, 1.31 * s, z + side * 0.44 * s, 2.45 * s, 0.13 * s, 1.24 * s, this.colors === 3 ? '#ecf1ed' : roof).rotation.x = side * 0.75
+      this.box(r, x + side * 0.66 * s, 0.62 * s, z - 0.75 * s, 0.39 * s, 0.43 * s, 0.08 * s, amber)
+      this.box(r, x + side * 1.0 * s, 0.62 * s, z - 0.74 * s, 0.11 * s, 1.08 * s, 0.09 * s, timber)
+    }
+    this.box(r, x, 0.44 * s, z - 0.77 * s, 0.48 * s, 0.82 * s, 0.1 * s, '#4d6258')
+    this.box(r, x + 0.68 * s, 1.56 * s, z + 0.24 * s, 0.34 * s, 1.12 * s, 0.37 * s, '#ac8463')
+    this.box(r, x + 0.68 * s, 2.1 * s, z + 0.24 * s, 0.43 * s, 0.13 * s, 0.46 * s, timber)
+    for (let i = 0; i < 5; i++) this.box(r, x, (1.05 + 0.13 * i) * s, z, 2.08 * s, 0.14 * s, (1.38 - i * 0.27) * s, '#c29765')
+  }
+
+  private buildTerrain(k: number) {
+    this.ground?.dispose()
+    this.colors = k
+    this.keys = []
+    const r = (this.ground = new TransformNode('River Terrace', this.scene))
+
+    // Wide St. Lawrence river along the southern edge!
+    this.box(r, 0, -0.28, -9, 90, 0.24, 34, k === 3 ? '#9ac6d7' : '#358c99')
+
+    // Continuous stepped river-terrace land mesh running east–west along the shore.
+    const v = new VertexData()
+    const pos: number[] = []
+    const idx: number[] = []
+    const cols: number[] = []
+    const steps = 90
+    for (let i = 0; i <= steps; i++) {
+      const x = -28 + (56 * i) / steps
+      const sz = shoreZ(x)
+      const row: [number, number, string][] = [
+        [sz - 0.8, -0.2, k === 3 ? '#b8dce4' : '#5aaeb2'],
+        [sz, -0.02, k === 3 ? '#d8e7eb' : '#edd595'],
+        [sz + 0.7, 0.0, grass[k]],
+        [-2.4, 0.0, grass[k]],
+        [-1.8, 0.14, grass[k]],
+        [5.8, 0.14, grass[k]],
+        [6.6, 0.34, k === 3 ? '#e2edf2' : '#96ae68'],
+        [24, 0.34, k === 3 ? '#dde9ef' : '#8aa35f'],
+      ]
+      for (const [z, y, c] of row) {
+        pos.push(x, y, z)
+        const shade = 0.965 + 0.035 * Math.cos(x * 0.35 + z * 0.2)
+        const col = Color3.FromHexString(c).scale(shade)
+        cols.push(col.r, col.g, col.b, 1)
+      }
+      if (i) {
+        for (let j = 0; j < 7; j++) {
+          const t = (i - 1) * 8 + j
+          idx.push(t, t + 1, t + 8, t + 1, t + 9, t + 8)
+        }
+      }
+    }
+    v.positions = pos
+    v.indices = idx
+    v.colors = cols
+    v.normals = pos.map((_, i) => (i % 3 === 1 ? 1 : 0))
+    const m = new Mesh('Ribbon Terrace', this.scene)
+    v.applyToMesh(m)
+    const mat = new StandardMaterial('terrace-turf', this.scene)
+    mat.specularColor.set(0, 0, 0)
+    mat.diffuseColor.set(0.93, 0.93, 0.93)
+    mat.backFaceCulling = false
+    m.material = mat
+    m.parent = r
+    m.isPickable = false
+    m.onDisposeObservable.add(() => mat.dispose())
+
+    // Classic New France long-lot visual cues: a valley coastal road (Chemin du Roy) + subtle parcel hedgerows!
+    const deco = new TransformNode('Côtes road & hedges', this.scene)
+    deco.parent = r
+    this.box(deco, 0, 0.16, -2.0, 23, 0.025, 0.72, k === 3 ? '#cad9e2' : '#d2b682')
+    // Subtle north–south ribbon-lot dividers between the five long-lot columns.
+    for (const x of [-6.6, -2.2, 2.2, 6.6]) {
+      this.box(deco, x, 0.17, 1.9, 0.1, 0.06, 7.2, k === 3 ? '#c0d2db' : '#7f9354')
+    }
+
+    // Perimeter forest framing the left, right, and far north ridge.
+    for (let i = 0; i < 180; i++) {
+      const x = rand(i) * 40 - 20
+      const z = rand(300 + i) * 24 - 4
+      if (z < shoreZ(x) + 0.9) continue
+      if (Math.abs(x) < 10.6 && z < 10.2) continue
+      if (lotSites.some(s => lotDist(s, { x, z }) < 2.2)) continue
+      this.tree(deco, x, this.elevation(z), z, 0.7 + rand(700 + i) * 0.75, i)
+    }
+    // Rocky bluff shoulder behind Limestone bluff.
+    for (let i = 0; i < 10; i++) {
+      const x = 5.4 + rand(120 + i) * 5.8
+      const z = 10.1 + rand(520 + i) * 2.2
+      this.box(deco, x, 0.55, z, 1.1 + rand(i), 1.0 + rand(i + 20) * 1.4, 1.5, k === 3 ? '#c1d2dc' : i % 2 ? '#8c9094' : '#727980').rotation.z = -0.1
+    }
+    this.merge(deco)
+  }
+
+  private pop(node: TransformNode) {
+    if (this.motion) this.builtAt.set(node, performance.now())
+  }
+
+  private renderPlot(g: LotGame, i: number) {
+    const s = lotSites[i]
+    const p = g.plots[i]
+    const j = lotBusy(g, i)
+    const b = p.building
+    const stage = j?.plan ? Math.floor((j.age * 3) / (j.work + 2 * j.walk)) : -1
+    const ripe = p.ripe && p.ripe <= g.time
+    const key = [
+      this.colors,
+      p.stock,
+      p.cleared,
+      stage,
+      b,
+      ripe,
+      i === hearthLot ? lotBeds(g) - g.population : 0,
+      i === hearthLot ? g.cold : 0,
+      b === 'hall' ? !!g.celebrated : false,
+    ].join('.')
+    if (key === this.keys[i]) return
+    this.keys[i] = key
+    this.plots[i]?.dispose()
+    const r = (this.plots[i] = new TransformNode(s.name, this.scene))
+    const y0 = this.elevation(s.z)
+
+    // Subtle fertile loam patch / cleared lot pad.
+    if (s.terrain === 'land' || p.cleared) {
+      this.ball(r, 0, 0.025, 0, 3.0, 0.05, 2.5, b ? '#ab945f' : this.colors === 3 ? '#d8e6ec' : s.fertile ? '#9a8048' : '#c0b376')
+    }
+
+    if (i === hearthLot) {
+      if (lotBeds(g) < g.population) {
+        for (const side of g.population - lotBeds(g) <= 2 ? [-1] : [-1, 1]) {
+          const x = side * 1.05
+          this.box(r, x, 0.48, 0.55, 1.12, 0.9, 1, '#cda572')
+          for (const q of [-1, 1]) this.box(r, x + q * 0.39, 0.65, 0.55, 0.075, 1.52, 1.64, '#f6e1b1').rotation.z = q * 0.55
+          this.box(r, x, 0.5, -0.04, 0.42, 0.94, 0.14, timber)
+        }
+      }
+      for (let u = 0; u < 9; u++) this.ball(r, 0.44 * Math.cos(u * 0.7), 0.11, -0.5 + 0.44 * Math.sin(u * 0.7), 0.3, 0.25, 0.3, '#8c8072')
+      if (!g.cold) this.cone(r, 0, 0.39, -0.5, 0.62, 0.8, '#ff8936', 0.05)
+      if (lotBeds(g) >= g.population) this.box(r, 0, 0.36, 0.65, 1.9, 0.19, 0.92, '#9c643b')
+    } else if (stage >= 0) {
+      for (const x of [-1, 1]) for (const z of [-0.72, 0.72]) this.box(r, x, 0.24 + stage * 0.2, z, 0.13, 0.48 + stage * 0.4, 0.13, timber)
+      for (let v = 0; v <= stage; v++) this.box(r, 0, 0.13 + 0.17 * v, 0, 2, 0.16, 0.23, straw)
+    } else if (b === 'house') {
+      this.house(r, 0, 0, 1, clay)
+    } else if (b === 'granary') {
+      // Distinctive timber barn / storehouse with wide gable & stacked crates!
+      this.box(r, 0, 0.62, 0, 2.35, 1.24, 1.72, '#c89b62')
+      this.box(r, 0, 0.14, 0, 2.45, 0.24, 1.82, '#8b7f72')
+      for (const side of [-1, 1]) {
+        this.box(r, 0, 1.52, side * 0.52, 2.68, 0.15, 1.44, this.colors === 3 ? '#ecf1ed' : '#35615e').rotation.x = side * 0.72
+      }
+      this.box(r, 0, 0.52, -0.88, 0.95, 0.98, 0.1, timber)
+      this.box(r, 0.95, 0.28, -0.96, 0.55, 0.42, 0.45, straw)
+      this.box(r, -0.98, 0.65, -0.95, 0.1, 1.25, 0.1, timber)
+      this.box(r, -0.98, 1.3, -0.95, 0.28, 0.34, 0.28, amber)
+    } else if (b === 'field') {
+      this.box(r, 0, 0.09, 0, 2.8, 0.13, 2.2, '#876040')
+      for (let n = 0; n < 8; n++) {
+        const h = p.ripe && !lotFrozen(g) ? (ripe ? 0.62 : 0.3) : 0.09
+        this.box(r, -1.14 + n * 0.325, h / 2 + 0.15, 0, 0.22, h, 2.0, lotFrozen(g) ? '#dee7e6' : ripe ? '#efb237' : '#849434')
+      }
+    } else if (b === 'oven') {
+      this.ball(r, 0, 0.47, 0, 2.0, 1.82, 1.85, '#c46b43')
+      this.box(r, 0, 0.45, -0.88, 0.7, 0.56, 0.18, timber)
+      this.box(r, 0, 0.38, -0.99, 0.48, 0.3, 0.1, '#ff8936')
+      this.box(r, 0.36, 1.22, 0.13, 0.34, 1.24, 0.36, '#94513a')
+    } else if (b === 'mill' || b === 'yard') {
+      for (const x of [-1, 1]) for (const z of [-0.62, 0.62]) this.box(r, x, 0.68, z, 0.13, 1.36, 0.13, timber)
+      this.box(r, 0, 1.42, 0, 2.45, 0.18, 1.78, b === 'mill' ? clay : '#3d6864').rotation.x = -0.14
+      for (let n = 0; n < 5; n++) this.cone(r, -0.35, 0.2 + Math.floor(n / 3) * 0.28, (n % 3) * 0.28 - 0.5, 0.32, 1.32, '#996239', 0.32).rotation.z = Math.PI / 2
+      if (b === 'mill') this.cone(r, 0.56, 0.68, -0.56, 0.9, 0.12, '#bec4be', 0.9).rotation.x = Math.PI / 2
+      if (b === 'yard') this.tree(r, -1.05, 0, 0.9, 0.9, 2)
+    } else if (b === 'pier') {
+      this.box(r, 0, 0.18, -0.55, 1.5, 0.24, 2.35, timber)
+      this.house(r, 0, 0.45, 0.62, '#295958')
+    } else if (b === 'wharf') {
+      for (let n = -2; n <= 2; n++) this.box(r, n * 0.5, 0.08, -0.45, 0.46, 0.48, 2.4, n % 2 ? '#867c72' : '#aca197')
+      this.house(r, -0.65, 0.55, 0.68, '#315861')
+      this.box(r, 0.85, 0.44, -0.7, 0.68, 0.44, 0.58, straw)
+    } else if (b === 'quarry') {
+      for (let n = 0; n < 6; n++) this.box(r, Math.sin(n * 1.4), 0.25 + n * 0.06, Math.cos(n * 1.4) * 0.7, 0.85, 0.65 + n * 0.14, 0.72, n % 2 ? '#747985' : '#afb2ae')
+      this.box(r, -0.58, 1.2, -0.5, 0.2, 2.4, 0.2, timber)
+      this.box(r, 0.16, 2.18, -0.5, 2.15, 0.17, 0.19, straw).rotation.z = 0.16
+    } else if (b === 'hall') {
+      this.house(r, 0, 0.1, 1.24, '#315861')
+      this.cone(r, 0, 2.22, 0.1, 0.64, 0.72, straw, 0.64)
+      this.cone(r, 0, 2.84, 0.1, 0.98, 0.74, '#295355')
+      if (g.celebrated) {
+        for (const q of [-1, 1]) {
+          this.box(r, q * 1.6, 1.0, -0.95, 0.09, 2.0, 0.1, timber)
+          this.ball(r, q * 1.6, 2.0, -0.95, 0.5, 0.65, 0.5, amber)
+        }
+        this.box(r, 0, 0.52, -1.85, 3.4, 0.15, 0.82, straw)
+        this.box(r, 0, 0.61, -1.85, 3.42, 0.04, 0.36, clay)
+      }
+    } else if (s.terrain === 'rock') {
+      for (let n = 0; n < 7; n++) this.box(r, Math.sin(n * 1.4), 0.26 + n * 0.06, Math.cos(n * 1.4) * 0.7, 0.88, 0.68 + n * 0.15, 0.74, n % 2 ? '#787d88' : '#b2b5b0')
+    } else if (s.terrain === 'woods' && !p.cleared) {
+      for (let n = 0; n < 5; n++) {
+        const x = Math.sin(n * 1.35) * 1.05
+        const z = Math.cos(n * 1.35) * 0.88
+        if (n < Math.ceil(p.stock / 1.6)) this.tree(r, x, 0, z, 0.76 + n * 0.07, n + i)
+        else this.cone(r, x, 0.17, z, 0.34, 0.34, timber, 0.34)
+      }
+    } else if (s.terrain === 'shore') {
+      if (lotFrozen(g)) this.ball(r, 0, -0.1, -0.85, 1.05, 0.14, 1.05, '#2b5d6d')
+      else if (s.shoal) {
+        for (const n of [-1, 0, 1]) this.ball(r, n * 0.52, -0.1, -0.95 + Math.abs(n) * 0.18, 0.42, 0.14, 0.24, '#b8e8da')
+      }
+    }
+
+    this.merge(r)
+    r.position.set(s.x, y0, s.z)
+    const completed = b || (p.cleared ? 'c' : '')
+    if (completed && this.previousStages[i] !== undefined && completed !== this.previousStages[i]) this.pop(r)
+    this.previousStages[i] = completed
+  }
+
+  private person(i: number) {
+    const root = new TransformNode('lot-neighbor-' + i, this.scene)
+    const coat = ['#bb4831', '#355477', '#a04e29', '#415744', '#653f69', '#c19337', '#396462', '#92394a', '#33475e', '#ae6825', '#4c7051', '#7d4d6b'][i]
+    this.cone(root, 0, 0.52, 0, 0.44, 0.48, coat, 0.34)
+    this.ball(root, 0, 0.91, 0, 0.34, 0.39, 0.34, '#dcaa7a')
+    this.cone(root, 0, 1.11, 0, 0.43, 0.21, i % 2 ? '#733a2c' : '#fff2d7', 0.24)
+    for (const q of [-1, 1]) {
+      this.box(root, 0.1 * q, 0.17, 0, 0.145, 0.34, 0.16, '#432f2c')
+      this.box(root, 0.23 * q, 0.58, 0, 0.125, 0.41, 0.13, coat)
+    }
+    this.box(root, 0, 0.51, 0.31, 0.55, 0.24, 0.23, '#d39249')
+    return root
+  }
+
+  private atmosphere(g: LotGame, seconds: number) {
+    const now = performance.now()
+    for (const [node, started] of this.builtAt) {
+      const t = this.motion ? Math.min(1, (now - started) / 330) : 1
+      if (node.isDisposed() || t === 1) this.builtAt.delete(node)
+      if (node.isDisposed()) continue
+      const lift = t < 0.55 ? 0.84 + 0.22 * Math.sin((t / 0.55) * (Math.PI / 2)) : 1 + 0.03 * (1 + Math.cos(((t - 0.55) / 0.45) * Math.PI))
+      node.scaling.y = lift
+      node.position.y = this.elevation(node.position.z) + (lift - 1) * 0.5
+    }
+    const evening = this.gathering || lotFrozen(g)
+    const flicker = this.motion ? 0.06 * Math.sin(seconds * 5) + 0.02 * Math.sin(seconds * 13) : 0
+    this.sun.intensity = this.gathering ? 0.28 : evening ? 0.46 : 0.64
+    this.sky.intensity = this.gathering ? 0.58 : 0.75
+    this.sky.diffuse.set(evening ? 0.78 : 1, evening ? 0.87 : 1, 1)
+    this.mats.get(amber)?.emissiveColor.set((evening ? 0.94 : 0.64) + flicker, 0.32 + flicker, 0.04)
+
+    const hallAt = lotHallSite(g)
+    this.lights.forEach((m, i) => {
+      if (i === 0) {
+        m.setEnabled(!g.cold)
+        m.position.set(lotSites[hearthLot].x, 0.4, lotSites[hearthLot].z - 0.5)
+      } else if (i <= 2 && hallAt >= 0) {
+        m.setEnabled(this.gathering)
+        const s = lotSites[hallAt]
+        m.position.set(s.x + (i === 1 ? -1.6 : 1.6), this.elevation(s.z) + 2.0, s.z - 0.95)
+      } else {
+        m.setEnabled(false)
+      }
+      m.visibility = 0.2 + flicker
+    })
+
+    for (const [stand, crown] of this.crowns) {
+      const phase = seconds * 1.45 - stand.position.x * 0.22 + stand.position.z * 0.12
+      const drift = seconds ? (0.68 * Math.sin(phase) + 0.3 * Math.sin(phase * 1.8)) * (lotFrozen(g) ? 0.45 : 1) : 0
+      const edge = stand.parent === this.ground
+      crown.position.x = (edge ? 0.08 : 0.045) * drift
+      crown.rotation.z = edge ? 0 : -0.03 * drift
+    }
+
+    this.glints.forEach((m, i) => {
+      m.setEnabled(!lotFrozen(g))
+      if (lotFrozen(g)) return
+      const t = (seconds * (0.18 + rand(i) * 0.1) + rand(i + 200) * 11) % 1
+      const x = -14 + ((i * 1.35 + t * 4.5) % 28)
+      const z = shoreZ(x) - 1.2 - rand(i + 40) * 4.5
+      m.position.set(x, -0.1, z)
+      m.scaling.x = 0.4 + 1.4 * Math.sin(t * Math.PI)
+      m.visibility = 0.72 * Math.sin(t * Math.PI)
+    })
+
+    // River barge docks at the Stone wharf when built and river is open!
+    const wharfIdx = g.plots.findIndex(p => p.building === 'wharf')
+    this.barge.setEnabled(wharfIdx >= 0 && !lotFrozen(g))
+    if (wharfIdx >= 0 && !lotFrozen(g)) {
+      const ws = lotSites[wharfIdx]
+      const bob = this.motion ? 0.04 * Math.sin(seconds * 2.4) : 0
+      this.barge.position.set(ws.x, -0.04 + bob, ws.z - 2.25)
+    }
+
+    let emitters = 0
+    const plume = (x: number, h: number, z: number) => {
+      if (emitters >= 12) return
+      const seed = emitters++
+      for (let i = 0; i < 5; i++) {
+        const m = this.smoke[seed * 5 + i]
+        const p = (seconds * 0.26 + i / 5 + rand(seed)) % 1
+        m.setEnabled(true)
+        m.position.set(x + p * p * 0.9 + Math.sin(p * 6 + seconds + seed) * p * 0.2, h + p * 2.1, z + p * 0.16)
+        m.visibility = 0.5 * (1 - p)
+        m.scaling.setAll(0.6 + p * 1.05)
+      }
+    }
+    if (!g.cold) {
+      plume(lotSites[hearthLot].x, 0.75, lotSites[hearthLot].z - 0.5)
+      g.plots.forEach((p, i) => {
+        const s = lotSites[i]
+        const y = this.elevation(s.z)
+        if (p.building === 'house') plume(s.x + 0.68, y + 2.18, s.z + 0.24)
+        if (p.building === 'oven' && lotBusy(g, i)?.what === 'Baking') plume(s.x + 0.36, y + 1.92, s.z + 0.13)
+        if (p.building === 'hall') plume(s.x + 0.82, y + 2.6, s.z + 0.34)
+      })
+    }
+    for (let i = emitters * 5; i < this.smoke.length; i++) this.smoke[i].setEnabled(false)
+  }
+
+  render(g: LotGame, fraction: number) {
+    this.state = g
+    const focus = this.gathering ? -1 : this.hover >= 0 ? this.hover : this.selected
+    this.marker.setEnabled(focus >= 0)
+    if (focus >= 0) {
+      const t = lotSites[focus]
+      this.marker.position.set(t.x, this.elevation(t.z) + 0.16, t.z)
+      this.marker.scaling.setAll(focus === this.selected ? 1.05 : 0.94)
+    }
+
+    // Show delivery/woodlot radius ring when selecting a Granary/Wood yard or previewing one!
+    const selSite = this.selected >= 0 ? lotSites[this.selected] : undefined
+    const selBld = this.selected >= 0 ? g.plots[this.selected].building : undefined
+    const ringR =
+      this.previewRadius > 0
+        ? this.previewRadius
+        : selBld === 'granary'
+          ? 6.8
+          : selBld === 'yard' || (selSite && isStandingWood(g, this.selected))
+            ? 6.2
+            : 0
+    this.radiusRing.setEnabled(!this.gathering && this.selected >= 0 && ringR > 0)
+    if (this.radiusRing.isEnabled() && selSite) {
+      this.radiusRing.position.set(selSite.x, this.elevation(selSite.z) + 0.22, selSite.z)
+      this.radiusRing.scaling.set(ringR * 2, 1, ringR * 2)
+    }
+
+    if (lotSeason(g) !== this.colors) this.buildTerrain(lotSeason(g))
+    if (this.dirty) this.resize()
+
+    lotSites.forEach((_, i) => this.renderPlot(g, i))
+
+    const now = performance.now()
+    const ambient = this.motion ? now / 1000 : 0
+    if (this.gathering && !this.motion) this.partyStart = -5000
+    const elapsed = (now - this.partyStart) / 1000
+    const hallAt = lotHallSite(g)
+    const table = hallAt >= 0 ? lotSites[hallAt] : lotSites[hearthLot]
+
+    this.actors.forEach((r, i) => {
+      r.setEnabled(i < g.population)
+      if (i >= g.population) return
+      const j = g.jobs.find(t => t.id === i)
+      const origin = { x: lotSites[hearthLot].x + ((i % 4) - 1.5) * 0.62, z: lotSites[hearthLot].z - (1.2 + Math.floor(i / 4) * 0.5) }
+      let x = origin.x
+      let z = origin.z
+      let step = 0
+      let chop = 0
+      let loaded = false
+
+      if (this.gathering) {
+        const t = Math.min(1, elapsed / (1.3 + 0.1 * i))
+        x = table.x + (i - (g.population - 1) / 2) * (0.48 + 0.1 * (1 - t))
+        z = table.z - 2.45 - 1.1 * (1 - t)
+        step = t < 1 ? Math.sin(t * 13) : 0
+        r.rotation.y = 0.12 * Math.sin(ambient + i)
+        chop = t < 1 ? 0 : -0.8 + 0.5 * Math.sin(2 * ambient + i * 1.4)
+      } else if (j) {
+        const age = j.age + fraction
+        const back = age >= j.walk + j.work
+        const pct = back ? 1 - (age - j.walk - j.work) / j.walk : Math.min(1, age / j.walk)
+        // Workers visibly travel between their local Granary hub and the workplace!
+        const a = j.hub === hearthLot ? origin : lotSites[j.hub]
+        const b = lotSites[j.at]
+        x = a.x + pct * (b.x - a.x)
+        z = a.z + pct * (b.z - a.z)
+        r.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + (back ? Math.PI : 0)
+        if (this.motion) {
+          if (pct === 1) chop = Math.sin(age * 6)
+          else step = Math.sin(pct * lotDist(a, b) * 5.5)
+        }
+        loaded = j.kind === 'trade' ? !back : back && !j.plan
+      } else {
+        r.rotation.y = Math.atan2(lotSites[hearthLot].x - x, lotSites[hearthLot].z - z)
+      }
+
+      r.position.set(x, this.elevation(z) + 0.06 + Math.abs(step) * 0.05, z)
+      const parts = r.getChildMeshes()
+      parts[3].rotation.x = step * 0.6
+      parts[5].rotation.x = -step * 0.6
+      parts[4].rotation.x = loaded ? -0.9 : -step * 0.5
+      parts[6].rotation.x = loaded ? -0.9 : chop * 0.95 + step * 0.5
+      parts[7].setEnabled(loaded)
+    })
+
+    this.atmosphere(g, ambient)
+    this.scene.render()
+  }
+}

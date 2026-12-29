@@ -1,0 +1,1389 @@
+import {
+  bluffLot,
+  freshLots,
+  hearthLot,
+  isShelteredHouse,
+  isStandingWood,
+  lotApply,
+  lotAvailable,
+  lotBeds,
+  lotBuilt,
+  lotBusy,
+  lotCharterReady,
+  lotDay,
+  lotDist,
+  lotFishYield,
+  lotFrozen,
+  lotGrainYield,
+  lotHallSite,
+  lotIssue,
+  lotNames,
+  lotNearWheat,
+  lotNearestHub,
+  lotNeeds,
+  lotNightFuel,
+  lotOptions,
+  lotPillars,
+  lotPillarsDone,
+  lotPlans,
+  lotPrice,
+  lotQty,
+  lotReplay,
+  lotSawReserve,
+  lotSeason,
+  lotSeasons,
+  lotSites,
+  lotTick,
+  lotTradeReturn,
+  lotWalk,
+  lotWinterForecast,
+  lotYardYield,
+  lotYear,
+  lotYearLength,
+  lotsTitle,
+  type LotAction,
+  type LotBuilding,
+  type LotGame,
+  type LotOrder,
+  type LotTrace,
+} from './longLots.ts'
+import { LotsView } from './lotsView.ts'
+import { openCheckpoint, preference } from './checkpoint.ts'
+import { reviewMirror } from './mirror.ts'
+import { RiverMusic } from './riverMusic.ts'
+import { VillageSound } from '../workSound.ts'
+
+type ViewEvent = { time: number; view: string; zoom: number; x: number; z: number }
+type LotRecord = {
+  id: string
+  revision: number
+  trace: LotTrace
+  time: number
+  events: ViewEvent[]
+  marks: number[]
+  sum: string
+  gathering?: boolean
+}
+
+const storage = 'inlanders-lots-1'
+
+function checksum(g: LotGame) {
+  let h = 17
+  for (const c of JSON.stringify(g)) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0
+  return h.toString(16)
+}
+
+export function startLongLots(root: Element) {
+  const el = (id: string) => document.getElementById(id)!
+  const modal = document.querySelector('dialog')!
+  root.classList.add('lots')
+  el('supper').setAttribute('aria-label', 'La Fête des Côtes')
+  document.querySelector('canvas')!.setAttribute('aria-label', 'The long lots along the St. Lawrence. Drag to explore and pinch to zoom.')
+  document.title = lotsTitle + ' · Les Habitants'
+
+  const view = new LotsView(document.querySelector('canvas')!)
+  let game = freshLots()
+  const newRun = (): LotRecord => ({
+    id: crypto.randomUUID(),
+    revision: 0,
+    trace: { version: 1, base: freshLots(), orders: [] },
+    time: 0,
+    events: [],
+    marks: [],
+    sum: '',
+  })
+  let run = newRun()
+  let restored = false
+  let resetting = false
+
+  const checkpoint = openCheckpoint(storage, raw => {
+    const saved = JSON.parse(raw) as LotRecord
+    const candidate = lotReplay(saved.trace, saved.time)
+    if (
+      !candidate.lots ||
+      checksum(candidate) !== saved.sum ||
+      !Array.isArray(saved.marks) ||
+      !Array.isArray(saved.events) ||
+      !Number.isSafeInteger(saved.revision) ||
+      typeof saved.id !== 'string'
+    ) {
+      throw Error('Invalid lots save')
+    }
+    return { saved, candidate }
+  })
+  if (checkpoint.value) {
+    run = checkpoint.value.saved
+    game = checkpoint.value.candidate
+    restored = true
+  }
+
+  let savedOk = !checkpoint.unavailable
+  let stale = false
+  let flushed = false
+  const mirror = location.search.includes('test') ? undefined : reviewMirror(run.id, updateMenuStatus)
+
+  function checkTab() {
+    if (stale || resetting || !checkpoint.changed()) return
+    stale = true
+    paused = true
+    mirror?.stop()
+    void audio?.suspend()
+    sheet('Coast changed in another tab', '<p>This tab has paused to protect the newer save.</p>', [
+      button('Load latest village', '', () => location.reload()),
+    ])
+    modal.oncancel = e => e.preventDefault()
+  }
+  window.addEventListener('storage', e => {
+    if (!e.key || e.key === storage) checkTab()
+  })
+
+  function save(leaving = false) {
+    if (resetting || stale) return
+    run.gathering = view.gathering
+    run.revision++
+    run.time = game.time
+    run.sum = checksum(game)
+    if (run.events.length > 80) run.events = run.events.slice(-80)
+    if (run.trace.orders.length > 190 || game.time - run.trace.base.time >= 2000) {
+      run.trace = { version: 1, base: structuredClone(game), orders: [] }
+      run.events = []
+    }
+    if (run.marks.length > 60) run.marks = run.marks.slice(-60)
+    const payload = JSON.stringify(run)
+    const result = checkpoint.write(payload)
+    if (result === 'stale') {
+      checkTab()
+      return
+    }
+    savedOk = result === 'ok'
+    mirror?.queue(payload, leaving)
+  }
+
+  let paused = true
+  let speed = 1
+  let selected = -1
+  let previewPlan: LotBuilding | null = null
+  let confirmRemove = false
+  let offline = false
+  let watchedJob: LotGame['jobs'][number] | undefined
+  let part = 0
+  let last = performance.now()
+  let message = ''
+  let hideAt = 0
+  let audio: AudioContext | undefined
+  let sounds: VillageSound | undefined
+  let music: RiverMusic | undefined
+  let scoreOn = preference('year-music')
+  let enabled = preference('year-audio')
+
+  function unlock() {
+    if (!enabled) return
+    audio ??= new AudioContext()
+    sounds ??= new VillageSound(audio)
+    music ??= new RiverMusic(audio)
+    if (audio.state !== 'running') void audio.resume()
+  }
+
+  function record(label: string) {
+    const { x, z } = view.camera.target
+    run.events.push({ time: game.time, view: label, zoom: view.zoom, x, z })
+    if (run.events.length > 120) run.events.shift()
+  }
+
+  function say(s: string) {
+    message = s
+    hideAt = performance.now() + 3600
+  }
+
+  const fmt = (s: number) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
+  const resources = (goods: object) =>
+    Object.entries(goods)
+      .map(([k, n]) => lotQty(n, k))
+      .join(' + ')
+  const owed = (g: LotGame) => [g.hunger ? g.hunger + ' food' : '', g.cold ? lotQty(g.cold, 'logs') : ''].filter(Boolean).join(' + ')
+
+  let tap: { x: number; y: number; time: number; button: Element } | undefined
+  root.addEventListener(
+    'click',
+    event => {
+      if (!(event instanceof MouseEvent) || !event.detail || !(event.target instanceof Element)) return
+      const btn = event.target.closest('button')
+      if (!btn) return
+      if (
+        tap &&
+        event.timeStamp - tap.time < 400 &&
+        Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 22 &&
+        (btn.id === 'play' ||
+          (btn !== tap.button &&
+            btn.matches('footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-reset]')))
+      ) {
+        event.stopPropagation()
+        return
+      }
+      tap = { x: event.clientX, y: event.clientY, time: event.timeStamp, button: btn }
+    },
+    true
+  )
+
+  function button(label: string, sub: string, handler: () => void, disabled = false) {
+    const b = document.createElement('button')
+    b.textContent = label
+    if (sub) {
+      const detail = document.createElement('small')
+      detail.textContent = sub
+      b.append(detail)
+    }
+    b.disabled = disabled
+    b.onclick = handler
+    return b
+  }
+
+  function sheet(title: string, text: string, buttons: HTMLButtonElement[]) {
+    record('sheet ' + title)
+    modal.dataset.sheet = title
+    modal.scrollTop = 0
+    el('sheet').innerHTML = '<small>LES HABITANTS   /   ' + lotSeasons[lotSeason(game)].toUpperCase() + '</small><h1>' + title + '</h1>' + text
+    el('sheet').append(...buttons)
+    if (!modal.open) modal.showModal()
+  }
+
+  const back = () => button('Back to the coast', '', () => modal.close())
+
+  function leaveVillage(link: URL | string) {
+    if (run.revision || restored) {
+      save()
+      if (stale) return
+      if (!savedOk) {
+        sheet('Leave without saving?', '<p>This browser could not save your latest progress. Stay here to keep playing.</p>', [
+          button('Stay here', '', () => modal.close()),
+          button('Leave anyway', 'Unsaved work will be lost', () => location.assign(link)),
+        ])
+        return
+      }
+    }
+    location.assign(link)
+  }
+
+  function goToLevel(level: 1 | 2 | 3) {
+    const link = new URL(location.href)
+    if (level === 1) link.searchParams.delete('level')
+    else link.searchParams.set('level', String(level))
+    leaveVillage(link)
+  }
+
+  const level1Btn = () =>
+    button('Level 1 · Two shores', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(1))
+  const level2Btn = () =>
+    button('Level 2 · Cap aux Pins', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(2))
+  const level3Btn = () =>
+    button('Level 3 · Winter road', savedOk ? 'Separate road · saves stay here' : 'Local save unavailable', () => goToLevel(3))
+
+  function workerButtons() {
+    return lotNames.slice(0, game.population).map((name, i) => {
+      const j = game.jobs.find(job => job.id === i)
+      const at = j?.at ?? hearthLot
+      const hubNote = j && j.hub !== hearthLot ? ' via ' + lotSites[j.hub].name.split(' ')[0] : ''
+      const detail = j
+        ? (j.kind === 'rescue' ? 'Relief · ' : '') + j.what + hubNote + ' · ' + (j.work + 2 * j.walk - j.age) + 's'
+        : 'Free · Hearth landing'
+      const b = button(name, detail, () => {
+        if (modal.open) modal.close()
+        select(at, j)
+        if (j && el('hands').offsetWidth && view.canvas.clientHeight >= view.canvas.clientWidth * 0.65) {
+          view.watch(at)
+          record('watch ' + name)
+          return
+        }
+        const p = view.project(lotSites[at])
+        const { clientWidth: w, clientHeight: h } = view.canvas
+        if (p.x < 24 || p.y < 50 || p.x > w - 24 || p.y > h - 24) view.camera.target.set(lotSites[at].x, 0, lotSites[at].z)
+      })
+      b.dataset.worker = String(i)
+      return b
+    })
+  }
+
+  function neighbors() {
+    const free = lotAvailable(game)
+    sheet(
+      'Neighbors',
+      '<p>' +
+        game.population +
+        ' neighbors · ' +
+        free +
+        ' free · ' +
+        lotBeds(game) +
+        ' beds' +
+        ' · Select a neighbor to watch their work.</p>',
+      [back(), ...workerButtons()]
+    )
+  }
+
+  function menuStatus() {
+    return (
+      (savedOk ? 'Saved here' : 'Local save unavailable') +
+      ' · ' +
+      (offline ? 'Ready offline' : 'Offline copy pending') +
+      (mirror?.status ? ' · ' + mirror.status : '')
+    )
+  }
+
+  function updateMenuStatus() {
+    const status = el('save-status')
+    if (!status) return
+    status.textContent = menuStatus()
+    const earlier = el('sheet').querySelector<HTMLButtonElement>('button:last-child')
+    if (earlier) earlier.disabled = !navigator.onLine
+  }
+
+  const menu = () =>
+    sheet(
+      'Your village',
+      '<p>' +
+        game.population +
+        ' neighbors · ' +
+        lotBeds(game) +
+        ' beds · ' +
+        lotPillarsDone(game) +
+        '/3 pillars · ' +
+        lotQty(game.winters, 'winters') +
+        '</p>' +
+        '<p class="fine"><span id="save-status">' +
+        menuStatus() +
+        '</span><br>Orders, view and marks sync to your playtest laptop.<br>Build ' +
+        document.documentElement.dataset.build +
+        '</p>',
+      [
+        back(),
+        level1Btn(),
+        level2Btn(),
+        level3Btn(),
+        button('Neighbors', lotAvailable(game) + ' free', neighbors),
+        button('Parish Charter', lotPillarsDone(game) + '/3 pillars', charterSheet),
+        button('Find a lot', 'All 19 sites', directory),
+        button(enabled ? 'Mute sounds' : 'Enable sounds', '', () => {
+          enabled = !enabled
+          preference('year-audio', enabled)
+          if (enabled) unlock()
+          else void audio?.suspend()
+          menu()
+        }),
+        button(scoreOn ? 'Music off' : 'Music on', scoreOn ? 'Plucked strings and flute' : 'Keep effects only', () => {
+          scoreOn = !scoreOn
+          preference('year-music', scoreOn)
+          if (scoreOn) unlock()
+          menu()
+        }),
+        button(game.celebrated ? 'New settlement' : 'Start over', '', () => confirmReset(false)),
+        button('Earlier villages', 'Leave for older prototypes', () => leaveVillage('/?scenario=camp-home'), !navigator.onLine),
+      ]
+    )
+
+  function confirmReset(fromStory: boolean) {
+    const cancel = fromStory ? button('Back to our story', '', story) : back()
+    const start = button('Begin a fresh coast', '', () => {
+      checkTab()
+      if (stale) return
+      const result = checkpoint.write(null)
+      if (result === 'stale') {
+        checkTab()
+        return
+      }
+      if (result === 'unavailable' && (game.celebrated || restored || savedOk)) {
+        sheet('Cannot start over', '<p>Storage is unavailable. Your current settlement is still open.</p>', [cancel])
+        return
+      }
+      resetting = true
+      mirror?.stop()
+      location.reload()
+    })
+    start.dataset.reset = 'confirm'
+    sheet(game.celebrated ? 'Begin a new settlement?' : 'Start over?', '<p>Replace this river settlement on this device.</p>', [cancel, start])
+  }
+
+  function directory() {
+    sheet('Along the long lots', '', [
+      back(),
+      ...lotSites.map((s, i) =>
+        button(s.name, caption(i), () => {
+          modal.close()
+          select(i)
+        })
+      ),
+    ])
+  }
+
+  function granaryImpact(at: number) {
+    let helped = 0
+    let bestSaved = 0
+    let bestName = ''
+    for (let i = 1; i < lotSites.length; i++) {
+      if (i === at) continue
+      const before = lotWalk(game, i)
+      const after = lotWalk(game, i, at)
+      if (after < before) {
+        helped++
+        const saved = 2 * (before - after)
+        if (saved > bestSaved) {
+          bestSaved = saved
+          bestName = lotSites[i].name
+        }
+      }
+    }
+    return { helped, bestSaved, bestName }
+  }
+
+  function charterSheet() {
+    if (game.celebrated) return revisit()
+    const pillars = lotPillars(game)
+    const done = pillars.filter(p => p.done).length
+    const hallAt = lotHallSite(game)
+    const ready = lotCharterReady(game)
+    const lines = [
+      (game.population >= 10 ? '✓ ' : '○ ') + 'Settle 10+ neighbors (' + game.population + '/10 · ' + lotBeds(game) + ' beds)',
+      (done >= 2 ? '✓ ' : '○ ') + 'Complete any 2 of 3 Civic Pillars (' + done + '/2)',
+      ...pillars.map(p => (p.done ? '  ✓ ' : '  ○ ') + '<b>' + p.name + '</b> · ' + p.detail),
+      (hallAt >= 0 ? '✓ ' : '○ ') + (hallAt >= 0 ? 'Parish hall built at ' + lotSites[hallAt].name : 'Build the Parish hall on any open lot'),
+    ]
+    const btns: HTMLButtonElement[] = []
+    if (ready) {
+      const host = button('Host La Fête des Côtes · 10 food + 4 logs', 'Parish hall at ' + lotSites[hallAt].name, () => {
+        modal.close()
+        execute({ at: hallAt, action: 'charter' })
+      })
+      host.className = 'primary'
+      host.dataset.action = 'charter'
+      btns.push(host)
+    }
+    btns.push(back())
+    if (!ready && hallAt >= 0) {
+      btns.push(
+        button('Visit Parish hall', lotSites[hallAt].name, () => {
+          modal.close()
+          select(hallAt)
+        })
+      )
+    }
+    if (!lotIssue(game, { at: hearthLot, action: 'invite' }) || !lotIssue(game, { at: hearthLot, action: 'inviteBread' })) {
+      btns.push(
+        button('Welcome two neighbors', 'Hearth landing · ' + game.population + '/12', () => {
+          modal.close()
+          select(hearthLot)
+        })
+      )
+    }
+    btns.push(button('Winter plan', 'Check reserves & forecast', report))
+    sheet('Parish Charter', '<p class="lot-list">' + lines.join('<br>') + '</p><p class="fine">Shape the coast your way: farmstead, river trade, timber, or all three.</p>', btns)
+  }
+
+  function restUntilThaw() {
+    const forecast = lotWinterForecast(game)
+    if (stale || !forecast.canSleep) return
+    modal.close()
+    hideAt = 0
+    view.leaveWatch()
+    watchedJob = undefined
+    selected = view.selected = -1
+    previewPlan = null
+    record('sleep until thaw')
+    progress(lotYearLength - lotDay(game), false)
+  }
+
+  function report() {
+    const n = lotNeeds(game)
+    const forecast = lotWinterForecast(game)
+    const windbreaks = Math.min(2, game.plots.filter((p, i) => p.building === 'house' && isShelteredHouse(game, i)).length)
+    const sleepBtn = forecast.canSleep
+      ? [button('Sleep until thaw', lotQty(forecast.nights, 'safe nights') + ' · Workshops stay active', restUntilThaw)]
+      : []
+    const proj =
+      'At thaw · ' +
+      forecast.stock.food +
+      ' food · ' +
+      lotQty(forecast.stock.logs, 'logs') +
+      ' · ' +
+      forecast.stock.planks +
+      ' planks · ' +
+      forecast.stock.stone +
+      ' stone'
+    sheet(
+      'Winter plan',
+      '<p><b>Food ' +
+        game.stock.food +
+        ' / ' +
+        n.winterFood +
+        ' · Logs ' +
+        game.stock.logs +
+        ' / ' +
+        n.winterLogs +
+        '</b><br>' +
+        lotQty(n.nights, 'nights') +
+        ' · ' +
+        game.population +
+        ' food and ' +
+        lotQty(n.fuel, 'logs') +
+        ' each' +
+        (windbreaks ? ' (' + lotQty(windbreaks, 'windbreaks') + ' saving heat)' : '') +
+        (owed(game) ? '<br>Includes ' + owed(game) + ' owed now' : '') +
+        '</p>' +
+        (lotFrozen(game)
+          ? ''
+          : '<p>' + (n.preMeals ? 'Allow ~' + n.preMeals + ' food for meals before freeze. ' : '') + 'Piers, yards, fields, and river barges pause at freeze.</p>') +
+        '<p><b>' +
+        proj +
+        '</b>' +
+        (forecast.hardNights ? '<br>Forecast · ' + lotQty(forecast.hardNights, 'hard nights') + ' if nothing changes' : '<br>Forecast · Fed and warm through thaw') +
+        '</p>' +
+        '<details><summary>Coastal notes & recent news</summary><p>Granaries become local drop-off hubs for every workplace within reach. Standing woods feed adjacent Wood yards (+1 log/run) and shelter adjacent Stone-hearth houses (saving up to 2 logs/night). Clay ovens bake twice as fast beside a Wheat field. Stone wharfs add +1 fish to nearby piers and welcome River Trade Barges.</p><p>' +
+        (game.log.slice(0, 4).join('<br>') || 'Calm water along the shore.') +
+        '</p></details>',
+      [...sleepBtn, back(), button('Parish Charter', lotPillarsDone(game) + '/3 pillars', charterSheet)]
+    )
+  }
+
+  function milestone() {
+    paused = true
+    const d = lotDay(game)
+    const n = lotNeeds(game)
+    const debt = owed(game)
+    const title = !d
+      ? game.lastHard
+        ? 'The river thaws'
+        : 'Four warm nights'
+      : d === 280
+        ? 'The river freezes'
+        : d === 200
+          ? 'Autumn on the coast'
+          : 'Summer along the lots'
+    const detail = !d
+      ? debt
+        ? 'A hard winter. Still owed · ' + debt + '. Fresh fish and timber are open again.'
+        : (game.lastHard ? lotQty(game.lastHard, 'hard nights') + '. Everyone is fed and warm again.' : 'Everyone ate and slept warm all four nights.') +
+          ' Wheat fields are sprouting and the river is open for fishing, trade barges, and new neighbors.'
+      : d === 280
+        ? 'Fishing piers, wood yards, and barges pause until spring. Four winter nights need ' +
+          (n.winterFood - game.hunger) +
+          ' food and ' +
+          lotQty(n.winterLogs - game.cold, 'logs') +
+          '. Ovens, sawmills, and the quarry keep running.'
+        : d === 200
+          ? 'Autumn leaves along the bluffs. Bring in ripe wheat and final river cargoes before freeze in ' + fmt(280 - d) + '.'
+          : 'Summer shoals have arrived (' + game.catchLeft + ' fish in the river). You have until autumn to plant new wheat fields.'
+    sheet(title, '<p>' + detail + '</p>', [
+      button('Continue', '', () => {
+        modal.close()
+        paused = false
+        render()
+      }),
+      button('Look around', 'Stay paused', () => modal.close()),
+    ])
+  }
+
+  function revisit() {
+    if (stale || !game.celebrated) return
+    modal.close()
+    unlock()
+    if (enabled) sounds?.cue('bell')
+    ending(true)
+    record('revisit charter')
+    save()
+  }
+
+  function ending(animate = false) {
+    view.partyStart = animate ? performance.now() : -5000
+    paused = true
+    view.gathering = true
+    root.classList.add('gathering')
+    view.canvas.parentElement!.inert = true
+    view.home()
+    const hallAt = lotHallSite(game)
+    if (hallAt >= 0) view.camera.target.set(lotSites[hallAt].x, 0, lotSites[hallAt].z - 0.5)
+    const a = game.arrival!
+    el('supper').querySelector('h1')!.textContent = 'La Fête des Côtes'
+    el('supper').querySelector('p')!.textContent =
+      a.population + ' neighbors gathered at ' + lotSites[a.hallAt].name + ' · ' + a.pillars.length + '/3 Charter pillars'
+    el('supperYear').textContent = 'Parish Chartered · Year ' + a.year + ' ' + a.season
+    el('supper').querySelector('h1')!.focus({ preventScroll: true })
+    render()
+  }
+
+  function story() {
+    const a = game.arrival!
+    const pillarNames: Record<string, string> = {
+      harvest: 'Granary & Bakery',
+      wharf: 'River Trade Wharf',
+      parish: 'Warm Parish',
+    }
+    const chosen = a.pillars.map(k => pillarNames[k]).join(' · ')
+    sheet(
+      'La Fête des Côtes',
+      '<p>Year ' +
+        a.year +
+        ' (' +
+        a.season +
+        ') · <b>' +
+        a.population +
+        ' neighbors</b> chartered the parish at <b>' +
+        lotSites[a.hallAt].name +
+        '</b>.</p>' +
+        '<p><b>Pillars earned ·</b> ' +
+        chosen +
+        '<br>Granaries · ' +
+        a.granaries +
+        ' · Standing woodlots kept · ' +
+        a.woodsKept +
+        '<br>Bread baked · ' +
+        a.breadBaked +
+        ' · Barge shipments · ' +
+        a.trades +
+        ' · Warm winters · ' +
+        a.warmWinters +
+        '</p><p class="fine">Stores at charter · ' +
+        resources(a.stores) +
+        '</p>',
+      [
+        button('Back to the festival', '', () => modal.close()),
+        level1Btn(),
+        level2Btn(),
+        level3Btn(),
+        button('Begin a new settlement', 'Try a different pillar route', () => confirmReset(true)),
+      ]
+    )
+    el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   YEAR ' + a.year
+  }
+
+  el('recap').onclick = story
+  el('tend').onclick = () => {
+    leaveParty()
+    unlock()
+    paused = false
+    record('keep tending')
+    render()
+    save()
+  }
+
+  function leaveParty() {
+    if (!view.gathering) return
+    root.classList.remove('gathering')
+    view.canvas.parentElement!.inert = false
+    view.gathering = false
+    view.home()
+  }
+
+  function hubTag(i: number) {
+    const hub = lotNearestHub(game, i)
+    const w = lotWalk(game, i)
+    return hub === hearthLot ? w + 's to Hearth' : w + 's via ' + lotSites[hub].name.split(' ')[0] + ' Granary'
+  }
+
+  function caption(i: number) {
+    const s = lotSites[i]
+    const p = game.plots[i]
+    const j = lotBusy(game, i)
+    if (j) {
+      const rem = 2 * j.walk + j.work - j.age
+      const via = j.hub !== hearthLot ? ' → ' + lotSites[j.hub].name.split(' ')[0] : ''
+      return j.what + via + ' · ' + rem + 's'
+    }
+    if (i === hearthLot) {
+      return game.population + '/12 settled · ' + lotBeds(game) + ' beds · ' + lotNightFuel(game) + ' logs/winter night'
+    }
+    if (p.building) {
+      if (p.building === 'house') {
+        return 'Sleeps 2 · ' + (isShelteredHouse(game, i) ? 'Windbreak active (beside woods)' : 'Open terrace')
+      }
+      if (p.building === 'granary') {
+        const served = lotSites.filter((_, idx) => idx !== i && idx !== hearthLot && lotNearestHub(game, idx) === i).length
+        return 'Local delivery hub · serving ' + lotQty(served, 'lots')
+      }
+      if (p.building === 'yard') {
+        return (lotFrozen(game) ? 'Closed for winter' : p.rest ? 'Paused' : 'Auto · ' + lotYardYield(game, i) + ' logs/run (to 24)') + ' · ' + hubTag(i)
+      }
+      if (p.building === 'pier') {
+        return lotFrozen(game)
+          ? 'Frozen · ice fish +3 food'
+          : (p.rest ? 'Paused · ' : 'Auto · +' + lotFishYield(game, i) + ' food/run · ') + game.catchLeft + ' fish left'
+      }
+      if (p.building === 'wharf') {
+        return lotFrozen(game)
+          ? 'River frozen until spring · ' + game.tradesDone + ' shipments'
+          : 'Barge docked · ' + game.tradesDone + ' shipments · +1 fish to nearby piers'
+      }
+      if (p.building === 'field') {
+        return p.ripe && !lotFrozen(game)
+          ? 'Wheat (' + lotGrainYield(i) + ' grain) · ' + Math.max(0, p.ripe - game.time) + 's'
+          : 'Replants in spring · ' + lotGrainYield(i) + ' grain'
+      }
+      if (p.building === 'oven') {
+        const speedNote = lotNearWheat(game, i) ? '2× speed beside wheat' : '18s/batch'
+        const heldNote = p.hold ? ' · holding 4 grain' : ''
+        return (p.rest ? 'Paused · ' : 'Auto · 2 grain + 1 log → 6 food · ') + speedNote + heldNote
+      }
+      if (p.building === 'mill') {
+        return (p.autoSaw ? 'Auto-saw ON (to 12, keep ' + lotSawReserve(game) + ' logs)' : 'Manual batches only') + ' · ' + hubTag(i)
+      }
+      if (p.building === 'quarry') {
+        return (p.rest ? 'Paused · ' : p.brace ? 'Shored · 6 stone (4 planks at 8+)' : 'Auto · 3 stone/run') + ' · ' + hubTag(i)
+      }
+      if (p.building === 'hall') {
+        if (game.celebrated) return 'La Fête des Côtes celebrated!'
+        return lotIssue(game, { at: i, action: 'charter' }) || 'Ready to host La Fête des Côtes!'
+      }
+    }
+    if (s.terrain === 'shore') {
+      if (lotFrozen(game)) return 'Frozen shore · ice fish +3 food'
+      return (s.shoal ? 'Rich shoal cove (+6 fish/pier) · ' : 'Riverfront · ') + game.catchLeft + ' fish left'
+    }
+    if (s.terrain === 'rock') return 'Limestone bluff · ' + hubTag(i)
+    if (s.terrain === 'woods' && !p.cleared) {
+      return (lotFrozen(game) ? 'Snowbound · ' : p.stock + ' logs standing · ') + 'Yard here yields ' + lotYardYield(game, i) + ' logs/run'
+    }
+    const notes: string[] = []
+    if (s.fertile) notes.push('Rich loam (14 grain)')
+    if (isShelteredHouse(game, i)) notes.push('Windbreak beside woods')
+    if (lotNearWheat(game, i)) notes.push('Beside wheat (2× oven)')
+    notes.push(hubTag(i))
+    return notes.join(' · ')
+  }
+
+  function select(i: number, watch?: LotGame['jobs'][number]) {
+    if (i >= 0 && enabled) {
+      unlock()
+      sounds?.cue('select')
+    }
+    leaveParty()
+    view.leaveWatch()
+    watchedJob = watch
+    selected = i
+    view.selected = i
+    previewPlan = null
+    confirmRemove = false
+    record('site ' + i)
+    render()
+    if (i >= 0 && !watch) {
+      const p = view.project(lotSites[i])
+      if (p.x < 22 || p.y < 44 || p.x > view.canvas.clientWidth - 22 || p.y > view.canvas.clientHeight - 22) {
+        view.camera.target.set(lotSites[i].x * 0.85, 0, lotSites[i].z * 0.85)
+      }
+    }
+  }
+
+  function execute(o: LotOrder) {
+    if (stale || modal.open) return false
+    leaveParty()
+    if (!lotApply(game, o)) {
+      say(lotIssue(game, o) || 'Unavailable')
+      render()
+      return false
+    }
+    view.leaveWatch()
+    watchedJob = undefined
+    run.trace.orders.push({ ...o, time: game.time })
+    if (enabled) {
+      unlock()
+      sounds?.cue(o.action === 'charter' ? 'bell' : 'place')
+    }
+    say(
+      o.action === 'cancel'
+        ? 'Order canceled · supplies returned'
+        : game.log[0] || 'Work ordered · ' + lotSites[o.at].name
+    )
+    selected = -1
+    view.selected = -1
+    previewPlan = null
+    confirmRemove = false
+    if (o.action === 'charter') {
+      hideAt = 0
+      ending(true)
+    }
+    save()
+    render()
+    return true
+  }
+
+  function previewInfo(i: number, b: LotBuilding) {
+    const base = lotPlans[b].name + ' · ' + lotPlans[b].info
+    if (b === 'granary') {
+      const imp = granaryImpact(i)
+      return imp.helped
+        ? 'Granary · Cuts walk for ' + lotQty(imp.helped, 'lots') + ' (saves up to ' + imp.bestSaved + 's at ' + imp.bestName + ')'
+        : 'Granary · No nearby lots faster than existing hubs here'
+    }
+    if (b === 'yard') {
+      const y = lotYardYield(game, i, true)
+      return 'Wood yard · Yields ' + y + ' logs/run (2 + ' + (y - 2) + ' adjacent standing woods)'
+    }
+    if (b === 'house') {
+      return isShelteredHouse(game, i)
+        ? 'Stone-hearth house · Windbreak! Beside standing woods · saves extra winter log/night'
+        : 'Stone-hearth house · Shelters 2 neighbors · build beside woods for extra windbreak'
+    }
+    if (b === 'oven') {
+      return lotNearWheat(game, i)
+        ? 'Clay oven · Beside wheat! Bakes in 8s instead of 18s (2 grain + 1 log → 6 food)'
+        : 'Clay oven · Auto-bakes 2 grain + 1 log → 6 food (place beside wheat for 2× speed)'
+    }
+    if (b === 'field') {
+      return lotSites[i].fertile ? 'Wheat field · Rich loam! Yields 14 grain per harvest' : 'Wheat field · Yields 10 grain per harvest'
+    }
+    if (b === 'pier') {
+      return 'Fishing pier · Auto-catches +' + lotFishYield(game, i) + ' food/run' + (lotSites[i].shoal ? ' (rich shoal cove!)' : '')
+    }
+    return base
+  }
+
+  function actionBtn(i: number, a: LotAction) {
+    const p = game.plots[i]
+    const o: LotOrder = { at: i, action: a }
+    const why = lotIssue(game, o)
+    const isPlan = a in lotPlans
+    const multiPlanSite = lotOptions(game, i).filter(opt => opt in lotPlans).length > 1
+
+    if (isPlan) {
+      const b = a as LotBuilding
+      const costStr = resources(lotPrice(b))
+      const confirming = previewPlan === b
+      const title = confirming ? 'Build ' + lotPlans[b].name : lotPlans[b].name
+      let extra = ''
+      if (b === 'granary') {
+        const imp = granaryImpact(i)
+        extra = imp.helped ? ' · helps ' + imp.helped : ''
+      } else if (b === 'yard') {
+        extra = ' · ' + lotYardYield(game, i, true) + ' logs/run'
+      } else if (b === 'house' && isShelteredHouse(game, i)) {
+        extra = ' · windbreak'
+      } else if (b === 'oven' && lotNearWheat(game, i)) {
+        extra = ' · 2× speed'
+      } else if (b === 'field' && lotSites[i].fertile) {
+        extra = ' · 14 grain'
+      } else if (b === 'pier' && lotSites[i].shoal) {
+        extra = ' · +6 fish'
+      }
+      const btn = button(
+        title,
+        why || costStr + extra,
+        () => {
+          if (multiPlanSite && !confirming) {
+            previewPlan = b
+            render()
+          } else {
+            execute(o)
+          }
+        },
+        !!why
+      )
+      btn.dataset.action = a
+      if (confirming) {
+        btn.dataset.confirmPlan = 'true'
+        btn.className = 'primary'
+      }
+      return btn
+    }
+
+    let title = ''
+    let sub = why || ''
+    if (a === 'cut') {
+      title = 'Cut once'
+      sub = why || '+4 logs · ' + (10 + 2 * lotWalk(game, i)) + 's'
+    } else if (a === 'clear') {
+      title = 'Clear land'
+      const yardAffected = game.plots.some((pl, idx) => pl.building === 'yard' && lotDist(lotSites[i], lotSites[idx]) <= 6.2)
+      sub = why || '+4 logs · opens lot' + (yardAffected ? ' (−1 yard log)' : '')
+    } else if (a === 'fish') {
+      title = 'Fish once'
+      sub = why || '+4 food · ' + (10 + 2 * lotWalk(game, i)) + 's'
+    } else if (a === 'ice') {
+      title = 'Ice fish'
+      sub = why || '+3 food'
+    } else if (a === 'saw') {
+      title = 'Saw 4 planks'
+      sub = why || '2 logs · ' + (14 + 2 * lotWalk(game, i)) + 's'
+    } else if (a === 'autoSaw' || a === 'stopSaw') {
+      title = a === 'autoSaw' ? 'Auto-saw ON' : 'Stop auto-saw'
+      sub = a === 'autoSaw' ? 'Keep 12 planks, protect fuel' : 'Manual batches only'
+    } else if (a === 'hold' || a === 'release') {
+      title = a === 'hold' ? 'Hold 4 grain' : 'Bake all grain'
+      sub = a === 'hold' ? 'Keep 4 grain reserve' : 'End grain hold'
+    } else if (a === 'brace' || a === 'conserve') {
+      title = a === 'brace' ? 'Shore up' : 'Save planks'
+      sub = a === 'brace' ? '4 planks → 6 stone (at 8+)' : '3 stone/run (no planks)'
+    } else if (a === 'pause') {
+      title = p.rest ? 'Resume' : 'Pause'
+      sub = p.rest ? 'Restart auto work' : 'Rest after trip'
+    } else if (a === 'remove') {
+      title = confirmRemove ? 'Confirm dismantle' : 'Dismantle'
+      sub = confirmRemove ? 'Refunds half materials' : 'Free this lot'
+    } else if (a === 'cancel') {
+      title = 'Cancel order'
+      sub = 'Refund supplies'
+    } else if (a === 'invite') {
+      title = 'Welcome two'
+      sub = why || '6 food · +2 neighbors'
+    } else if (a === 'inviteBread') {
+      title = 'Warm bread welcome'
+      sub = why || '2 grain + 1 log · +2 neighbors'
+    } else if (a === 'tradePlanks' || a === 'tradeStone' || a === 'tradeFood') {
+      const labelMap = { tradePlanks: 'Export 12 planks', tradeStone: 'Export 10 stone', tradeFood: 'Export 14 food' }
+      title = labelMap[a]
+      sub = why || '→ ' + resources(lotTradeReturn(a))
+    } else if (a === 'charter') {
+      title = 'Host La Fête des Côtes'
+      sub = why || '10 food + 4 logs · Charter parish!'
+    }
+
+    const btn = button(
+      title,
+      sub,
+      () => {
+        if (a === 'remove' && !confirmRemove) {
+          confirmRemove = true
+          render()
+          return
+        }
+        execute(o)
+      },
+      !!why
+    )
+    btn.dataset.action = a
+    if (a === 'charter' && !why) btn.className = 'primary'
+    return btn
+  }
+
+  let key = ''
+  function orders(canSleep: boolean) {
+    const i = selected
+    const relief = watchedJob?.kind === 'rescue' && watchedJob.at === i ? watchedJob : undefined
+    el('title').textContent = relief
+      ? lotNames[relief.id] + ' · ' + (game.jobs.includes(relief) ? 'Relief · ' + relief.what : 'Relief delivered')
+      : i < 0
+        ? game.celebrated
+          ? 'La Fête des Côtes · Keep tending the coast'
+          : 'Tap any lot to build or gather · ' + lotAvailable(game) + ' free'
+        : previewPlan
+          ? previewInfo(i, previewPlan)
+          : (game.plots[i].building ? lotPlans[game.plots[i].building!].name + ' · ' : '') + lotSites[i].name + ' · ' + caption(i)
+
+    const actions: HTMLButtonElement[] = relief
+      ? [button(lotSites[i].name, 'Site orders', () => select(i)), button('Back', '', () => select(-1))]
+      : i < 0
+        ? [
+            button('Shore', lotBuilt(game, 'wharf') ? 'Stone wharf' : lotBuilt(game, 'pier') ? 'Fishing pier' : 'Waterfront', () => {
+              const target =
+                game.plots.findIndex(p => p.building === 'wharf') >= 0
+                  ? game.plots.findIndex(p => p.building === 'wharf')
+                  : game.plots.findIndex(p => p.building === 'pier') >= 0
+                    ? game.plots.findIndex(p => p.building === 'pier')
+                    : 1
+              select(target)
+            }),
+            button('Terrace', 'Open lots', () => {
+              const open = lotSites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building)
+              select(open >= 0 ? open : 6)
+            }),
+            button('Woods', lotBuilt(game, 'yard') ? 'Wood yard' : 'Timber & bluff', () => {
+              const target = game.plots.findIndex(p => p.building === 'yard')
+              const wood = lotSites.findIndex((_, idx) => isStandingWood(game, idx))
+              select(target >= 0 ? target : wood >= 0 ? wood : bluffLot)
+            }),
+            canSleep
+              ? button('To thaw', 'Safe winter sleep', report)
+              : button('Charter', lotPillarsDone(game) + '/3 pillars', charterSheet),
+          ]
+        : [
+            ...(game.plots[i].building === 'hall' && game.celebrated
+              ? [button('Revisit festival', 'La Fête des Côtes', revisit)]
+              : (previewPlan ? [previewPlan] : lotOptions(game, i)).map(a => actionBtn(i, a))),
+            button('Back', '', () => {
+              if (previewPlan) {
+                previewPlan = null
+                render()
+              } else {
+                select(-1)
+              }
+            }),
+          ]
+
+    const stamp = [i, previewPlan, confirmRemove, canSleep, actions.map(a => a.outerHTML)].join()
+    if (stamp !== key) {
+      el('actions').replaceChildren(...actions)
+      key = stamp
+    }
+  }
+
+  const pins = lotSites.map((s, i) => {
+    const pin = button('', '', () => select(i))
+    pin.dataset.site = String(i)
+    pin.onclick = e => {
+      if (e.detail === 0) select(i)
+    }
+    el('pins').append(pin)
+    return pin
+  })
+
+  function isLinkedPin(i: number) {
+    if (selected < 0 || selected === i) return false
+    const selPlot = game.plots[selected]
+    const selSite = lotSites[selected]
+    const d = lotDist(selSite, lotSites[i])
+    // Previewing or inspecting a Granary highlights every workplace whose walk it shortens!
+    if (previewPlan === 'granary' || selPlot.building === 'granary') {
+      if (i === hearthLot) return false
+      return previewPlan === 'granary' ? lotWalk(game, i, selected) < lotWalk(game, i) : lotNearestHub(game, i) === selected
+    }
+    // Wood yard or standing woods highlights adjacent standing woodlots feeding the yard!
+    if (previewPlan === 'yard' || selPlot.building === 'yard') {
+      return isStandingWood(game, i) && d <= 6.2
+    }
+    if (isStandingWood(game, selected)) {
+      return (game.plots[i].building === 'yard' || game.plots[i].building === 'house') && d <= 6.2
+    }
+    // Clay oven highlights nearby wheat fields; wheat field highlights nearby ovens!
+    if (previewPlan === 'oven' || selPlot.building === 'oven') {
+      return game.plots[i].building === 'field' && d <= 6.0
+    }
+    if (previewPlan === 'field' || selPlot.building === 'field') {
+      return game.plots[i].building === 'oven' && d <= 6.0
+    }
+    // Stone-hearth house highlights nearby standing woods providing a windbreak!
+    if (previewPlan === 'house' || selPlot.building === 'house') {
+      return isStandingWood(game, i) && d <= 6.2
+    }
+    return false
+  }
+
+  function render() {
+    const g = game
+    const n = lotNeeds(g)
+    const k = lotSeason(g)
+    root.setAttribute('data-time', String(g.time))
+    root.setAttribute('data-season', lotSeasons[k])
+
+    const done = lotPillarsDone(g)
+    const charterReady = lotCharterReady(g)
+    el('goal').textContent = g.celebrated
+      ? 'La Fête des Côtes · Revisit ›'
+      : charterReady
+        ? 'Parish ready · Host La Fête des Côtes ›'
+        : 'Charter · ' + g.population + '/12 settled · ' + done + '/3 pillars ›'
+    el('goal').classList.toggle('ready', !g.celebrated && charterReady)
+    el('date').textContent = 'Year ' + lotYear(g) + '   ·   ' + lotSeasons[k]
+
+    const holding = g.plots.some(p => p.building === 'oven' && p.hold)
+    el('stores').innerHTML = Object.entries(g.stock)
+      .map(([res, val]) => {
+        const target = res === 'food' ? n.winterFood : res === 'logs' ? n.winterLogs : 0
+        const reserve = target ? '<span class="target">/' + target + '</span>' : ''
+        const held = holding && res === 'grain' ? '<span class="held" aria-label="Hold four grain"> · hold 4</span>' : ''
+        return '<span>' + res + ' <b class="' + (val < target ? 'low' : '') + '">' + val + reserve + held + '</b></span>'
+      })
+      .join('')
+
+    el('aim').textContent = lotFrozen(g) ? 'Night in ' + fmt(n.until) : 'Freeze in ' + fmt(n.until)
+    const winterOutlook = lotFrozen(g) ? lotWinterForecast(g) : undefined
+    const debt = owed(g)
+    el('forecast').classList.toggle('warning', !!debt || (!!winterOutlook && winterOutlook.hardNights > 0))
+    el('forecast').innerHTML = debt
+      ? '<b>Owed now · ' + debt + '</b>'
+      : 'Reserve &nbsp; · &nbsp; <b class="' +
+        (g.stock.food >= n.winterFood ? 'ready' : '') +
+        '">Food ' +
+        g.stock.food +
+        '/' +
+        n.winterFood +
+        '</b> &nbsp; · &nbsp; <b class="' +
+        (g.stock.logs >= n.winterLogs ? 'ready' : '') +
+        '">Logs ' +
+        g.stock.logs +
+        '/' +
+        n.winterLogs +
+        '</b> &nbsp; · &nbsp; ' +
+        lotBeds(g) +
+        ' beds'
+
+    el('track').firstElementChild!.setAttribute('style', 'width:' + (lotDay(g) / lotYearLength) * 100 + '%')
+    el('play').textContent = paused ? '▶ Play' : 'Ⅱ Pause'
+    el('speed').textContent = speed + '×'
+
+    const watching = watchedJob && g.jobs.includes(watchedJob) ? watchedJob : undefined
+    const job = watching || (selected >= 0 ? lotBusy(g, selected) : g.jobs.find(j => j.kind === 'rescue') || g.jobs[0])
+    const free = lotAvailable(g)
+    const hands = el('hands')
+    const summary = g.population + ' hands · ' + free + ' free'
+    const detail = job ? lotNames[job.id] + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
+    hands.firstElementChild!.innerHTML = summary + (detail ? '<small>' + detail + '</small>' : '')
+    hands.setAttribute('aria-label', summary + (job ? ' · ' + job.what + ' · ' + detail : ''))
+
+    const workers = workerButtons()
+    const activity = el('activity')
+    if (activity.children.length !== workers.length) activity.replaceChildren(...workers)
+    else {
+      workers.forEach((b, idx) => {
+        const old = activity.children[idx] as HTMLButtonElement
+        old.onclick = b.onclick
+        old.lastElementChild!.textContent = b.lastElementChild!.textContent
+      })
+    }
+
+    // Update 3D spatial preview ring for Granary / Wood yard preview.
+    view.previewRadius = previewPlan === 'granary' ? 6.8 : previewPlan === 'yard' ? 6.2 : 0
+
+    pins.forEach((pin, i) => {
+      const s = lotSites[i]
+      const p = g.plots[i]
+      const b = p.building
+      const j = lotBusy(g, i)
+      const linked = isLinkedPin(i)
+      const quiet = (!!b || i === hearthLot) && !j && selected !== i && !linked
+      pin.className =
+        (linked ? 'linked ' : '') +
+        ((s.fertile || s.shoal) && !b && !j ? 'fertile ' : '') +
+        (quiet ? 'quiet ' : '') +
+        (selected === i ? 'active ' : '') +
+        (j ? 'working ' : '')
+      const symbol = j
+        ? '•'
+        : b
+          ? {
+              pier: '≈',
+              wharf: '⚓',
+              yard: '♠',
+              field: 'W',
+              oven: '♨',
+              mill: '▤',
+              granary: '⌂',
+              house: '⌂',
+              quarry: '◆',
+              hall: '★',
+            }[b]
+          : s.terrain === 'camp'
+            ? '⌂'
+            : s.terrain === 'shore'
+              ? s.shoal
+                ? '≈'
+                : '⚓'
+              : s.terrain === 'rock'
+                ? '◆'
+                : s.terrain === 'woods' && !p.cleared
+                  ? '♠'
+                  : '+'
+      if (pin.textContent !== symbol) pin.textContent = symbol
+      pin.setAttribute('aria-label', s.name + ' · ' + (b ? lotPlans[b].name + ' · ' : '') + caption(i))
+      pin.title = pin.ariaLabel || s.name
+    })
+
+    orders(!!winterOutlook?.canSleep)
+  }
+
+  function progress(n: number, stop: boolean) {
+    if (modal.open || stale) return
+    leaveParty()
+    for (let i = 0; i < n; i++) {
+      const before = game.log[0]
+      const jobs = game.jobs.length
+      const builtBefore = game.plots.filter(p => p.building).length + game.tradesDone
+      lotTick(game)
+      const builtAfter = game.plots.filter(p => p.building).length + game.tradesDone
+      if (enabled && builtAfter > builtBefore) sounds?.cue('finish')
+      if ([0, 100, 200, 280].includes(lotDay(game))) {
+        save()
+        milestone()
+        break
+      }
+      if (before !== game.log[0]) say(game.log[0])
+      if (stop && (before !== game.log[0] || jobs !== game.jobs.length || (lotFrozen(game) && lotDay(game) % 30 === 0))) break
+    }
+    render()
+  }
+
+  el('hands').onclick = neighbors
+  el('menu').onclick = menu
+  el('ledger').onclick = report
+  el('goal').onclick = charterSheet
+  view.onSelect = select
+  el('mark').onclick = () => {
+    run.marks.push(game.time)
+    record('mark')
+    save()
+    say('Marked for review · ' + fmt(game.time))
+  }
+  el('play').onclick = () => {
+    leaveParty()
+    unlock()
+    paused = !paused
+    record(paused ? 'pause' : 'play')
+    render()
+    save()
+  }
+  el('speed').onclick = () => {
+    leaveParty()
+    unlock()
+    speed = speed === 1 ? 3 : speed === 3 ? 6 : 1
+    paused = false
+    record('speed ' + speed)
+    render()
+  }
+  el('next').onclick = () => {
+    hideAt = 0
+    paused = true
+    progress(120, true)
+    save()
+  }
+  Array.from(el('zoom').children).forEach((b, idx) => {
+    ;(b as HTMLElement).onclick = () => {
+      if (idx === 2) view.home()
+      else view.scale(idx === 0 ? 1.22 : 1 / 1.22)
+      record('camera')
+    }
+  })
+  view.canvas.parentElement!.addEventListener('pointerup', () => record('camera'))
+
+  function flush() {
+    if (flushed || resetting || stale || !run.revision) return
+    flushed = true
+    paused = true
+    save(true)
+    void audio?.suspend()
+    render()
+  }
+  function resumeUploads() {
+    if (document.hidden) return
+    flushed = false
+    checkTab()
+    mirror?.resume()
+  }
+  document.addEventListener('visibilitychange', () => (document.hidden ? flush() : resumeUploads()))
+  window.addEventListener('pagehide', flush)
+  window.addEventListener('pageshow', resumeUploads)
+  window.addEventListener('online', resumeUploads)
+  window.addEventListener('online', updateMenuStatus)
+  window.addEventListener('offline', updateMenuStatus)
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.ready
+      .then(() => {
+        offline = true
+        updateMenuStatus()
+      })
+      .catch(() => {})
+    navigator.serviceWorker.register('/seasons/sw.js', { scope: '/seasons/', updateViaCache: 'none' }).catch(() => {})
+  }
+
+  render()
+  view.render(game, 0)
+  view.scene.executeWhenReady(() => {
+    view.render(game, 0)
+    if (!restored) {
+      const still = document.createElement('canvas')
+      still.id = 'arrival'
+      still.setAttribute('aria-hidden', 'true')
+      still.width = view.canvas.width
+      still.height = view.canvas.height
+      const ctx = still.getContext('2d')
+      if (ctx) {
+        ctx.drawImage(view.canvas, 0, 0)
+        view.canvas.after(still)
+        modal.addEventListener('close', () => still.remove(), { once: true })
+      }
+    }
+    root.removeAttribute('inert')
+    el('loading').remove()
+    openLots()
+  })
+
+  function openLots() {
+    Object.assign(window, {
+      inlandersYear: {
+        observe: () => structuredClone(game),
+        trace: () => structuredClone(run),
+        preview: (o: LotOrder) => lotIssue(game, o),
+        order: execute,
+        advance: (seconds: number) => {
+          if (!Number.isInteger(seconds) || seconds < 0 || seconds > 540) return
+          paused = true
+          progress(seconds, false)
+          save()
+        },
+      },
+    })
+    checkTab()
+    if (stale) return
+    if (restored && run.gathering && game.celebrated) ending()
+    if (checkpoint.recovered) save()
+    else if (restored) mirror?.queue(JSON.stringify(run))
+    if (!restored) {
+      sheet(
+        lotsTitle,
+        '<p>Nineteen long lots rise from the St. Lawrence to the limestone bluff. Shape the coast your way.</p>' +
+          '<p><b>Charter the parish:</b> settle 10+ neighbors, complete any 2 of 3 Civic Pillars (Granary &amp; Bakery, River Trade Wharf, or Warm Parish), and raise a Parish hall on any open lot.</p>' +
+          (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
+        [
+          button('Claim the coast', 'Start in Spring · 4 neighbors', () => {
+            unlock()
+            modal.close()
+            paused = false
+            save()
+            render()
+          }),
+          level1Btn(),
+          level2Btn(),
+          level3Btn(),
+        ]
+      )
+    } else {
+      say(checkpoint.recovered ? 'Recovered last good save · paused' : 'Settlement restored · paused')
+    }
+  }
+
+  let lastSave = 0
+  let lastCue = 0
+  view.engine.runRenderLoop(() => {
+    const now = performance.now()
+    const dt = Math.min(0.25, (now - last) / 1000)
+    last = now
+    if (!paused && !modal.open && !document.hidden) {
+      part += dt * speed
+      if (part >= 1) {
+        const n = Math.floor(part)
+        part -= n
+        progress(n, false)
+        if (now - lastSave > 5000) {
+          save()
+          lastSave = now
+        }
+        if (enabled && game.jobs.length && now - lastCue > 1150) {
+          const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
+          const j = working.find(w => w.at === selected) || working[0]
+          if (j) {
+            sounds?.cue(
+              j.kind === 'build'
+                ? 'hammer'
+                : j.what.includes('Sawing') || j.what.includes('sawing')
+                  ? 'saw'
+                  : j.what.includes('Quarrying') || j.what.includes('quarrying')
+                    ? 'chisel'
+                    : j.what.includes('Cutting') || j.what.includes('Logging') || j.what.includes('Clearing')
+                      ? 'wood'
+                      : j.what.includes('Fishing') || j.what.includes('barge')
+                        ? 'paddle'
+                        : 'soil'
+            )
+            lastCue = now
+          }
+        }
+      }
+    }
+    const audible = scoreOn && enabled && !document.hidden
+    music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, true)
+    view.render(game, part)
+    if (!view.gathering) {
+      const points = lotSites.map((s, i) =>
+        view.project(s, pins[i].classList.contains('quiet') ? 0.5 : s.terrain === 'woods' && !game.plots[i].cleared ? 1.55 : 0.9)
+      )
+      pins.forEach((pin, i) => {
+        const p = points[i]
+        pin.style.transform = 'translate(' + Math.round(p.x - 22) + 'px,' + Math.round(p.y - 22) + 'px)'
+      })
+    }
+    const news = view.gathering || now >= hideAt ? '' : message
+    if (el('news').textContent !== news) el('news').textContent = news
+  })
+}

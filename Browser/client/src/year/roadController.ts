@@ -268,10 +268,10 @@ export function startWinterRoad(root: Element) {
     location.assign(link)
   }
 
-  function goToLevel(level: 1 | 2) {
+  function goToLevel(level: 1 | 2 | 4) {
     const link = new URL(location.href)
     if (level === 1) link.searchParams.delete('level')
-    else link.searchParams.set('level', '2')
+    else link.searchParams.set('level', String(level))
     leaveVillage(link)
   }
 
@@ -279,6 +279,8 @@ export function startWinterRoad(root: Element) {
     button('Level 1 · Two shores', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(1))
   const level2Btn = () =>
     button('Level 2 · Cap aux Pins', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(2))
+  const level4Btn = () =>
+    button('Level 4 · The long lots', savedOk ? 'Separate coast · saves stay here' : 'Local save unavailable', () => goToLevel(4))
 
   function crewStatus(g: RoadGame) {
     const ready = roadAvailable(g)
@@ -379,6 +381,7 @@ export function startWinterRoad(root: Element) {
         back(),
         level1Btn(),
         level2Btn(),
+        level4Btn(),
         button('Neighbors', crewStatus(game), neighbors),
         button('Road goal', roadTitle, goal),
         button('Find a place', 'All sites', directory),
@@ -587,6 +590,7 @@ export function startWinterRoad(root: Element) {
         button('Back to the convoy', '', () => modal.close()),
         level1Btn(),
         level2Btn(),
+        level4Btn(),
         button('Begin a new winter road', 'Try the other way down', () => confirmReset(true)),
       ]
     )
@@ -1149,6 +1153,7 @@ export function startWinterRoad(root: Element) {
           }),
           level1Btn(),
           level2Btn(),
+          level4Btn(),
         ]
       )
     } else {
