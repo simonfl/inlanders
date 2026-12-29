@@ -224,3 +224,15 @@ dialog button:first-of-type.secondary{color:var(--pine);background:transparent;b
 .upriver #stores b{font-size:14px}
 .upriver #stores .held{font-size:0}
 .upriver #stores .held::after{content:'·4';font-size:10px}
+
+.road main{background:#c3d8e3}
+.road #track{background:#d4e5ee}
+.road #track i{background:#2d637c}
+#pins button.cold:not(.active){background:radial-gradient(circle,#1d5c84 0 42%,#9fe0ff 44% 50%,transparent 53%);color:#fff;z-index:2}
+dialog[data-sheet="The winter road"]{margin:auto auto max(10px,env(safe-area-inset-bottom));padding:16px 18px}
+dialog[data-sheet="The winter road"]::backdrop{background:#152f2833}
+dialog[data-sheet="The winter road"] h1{font-size:25px;margin:5px 0}
+dialog[data-sheet="The winter road"] p{margin:7px 0;font-size:13px;line-height:1.4}
+dialog[data-sheet="Lead the convoy home"] strong{display:block;font-size:13px;margin-top:5px}
+dialog[data-sheet="Lead the convoy home"] button.lean{background:#fff2de;border-color:#cf996c}
+dialog[data-sheet="Lead the convoy home"] button.lean strong{color:#913c18}

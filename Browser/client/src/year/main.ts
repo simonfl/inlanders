@@ -1,5 +1,6 @@
 import './style.css'
 import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
+import {startWinterRoad} from './roadController.ts'
 import {crewSize,isQuarryTrip,stoneTarget,plankTarget,canShoreUp,yardLogs,clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {reviewMirror} from './mirror.ts'
@@ -32,7 +33,10 @@ root.innerHTML=`
 <dialog><div id="sheet"></div></dialog>`
 const el=(id:string)=>document.getElementById(id)!
 const modal=document.querySelector('dialog')!
-const upriver=new URLSearchParams(location.search).get('level')==='2'
+const levelParam=new URLSearchParams(location.search).get('level')
+if(levelParam==='3'){startWinterRoad(root)}
+else{
+const upriver=levelParam==='2'
 const view=new Bend(document.querySelector('canvas')!,upriver)
 const storage=upriver?'inlanders-cap-3':'inlanders-year-11'
 root.classList.toggle('upriver',upriver)
@@ -203,11 +207,17 @@ function sail(){
   else link.searchParams.set('level','2')
   leaveVillage(link)
 }
+function winterRoad(){
+  const link=new URL(location.href)
+  link.searchParams.set('level','3')
+  leaveVillage(link)
+}
 const otherLevel=()=>button(upriver?'Level 1 · Two shores':'Level 2 · Sail upriver',savedOk?'Separate village · saves stay here':'Local save unavailable',sail)
+const level3=()=>button('Level 3 · Winter road',savedOk?'Separate road · saves stay here':'Local save unavailable',winterRoad)
 const menu=()=>sheet('Your village',
   '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
   '<p class="fine"><span id="save-status">'+menuStatus()+'</span><br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
-  [back(),otherLevel(),button('Neighbors',game.roofBooked?upriver?'Gathering bell crew':'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
+  [back(),otherLevel(),level3(),button('Neighbors',game.roofBooked?upriver?'Gathering bell crew':'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
     enabled=!enabled;preference('year-audio',enabled)
     if(enabled)unlock();else void audio?.suspend()
     menu()
@@ -418,7 +428,7 @@ function story(){
   const site=hallSite(g)
   if(upriver){
     sheet('The first peal','<p>Margot pulled the rope. Across the river four doors opened. The quarry crew heard it all the way up the bluff.</p><p>Year '+year(g)+' · Ten neighbors · '+menuName(g)+'</p>',
-      [button('Back to the tower','',()=>modal.close()),otherLevel(),button('Begin a new village','Cap aux Pins',()=>confirmNewVillage(true))])
+      [button('Back to the tower','',()=>modal.close()),otherLevel(),level3(),button('Begin a new village','Cap aux Pins',()=>confirmNewVillage(true))])
     return
   }
   const past=previousGatherings(g)
@@ -444,7 +454,7 @@ function story(){
     '<p>'+tableStory+' '+memory+'</p>'+
     '<p>'+winter+'<br>'+sites[site].name+' · Year '+(Math.floor(g.celebrated/540)+1)+
     '<br>'+menuName(g)+' · Six neighbors and four guests</p>'+earlier,
-    [button('Back to the table','',()=>modal.close()),otherLevel(),
+    [button('Back to the table','',()=>modal.close()),otherLevel(),level3(),
       button('Begin a new village',invitation,()=>confirmNewVillage(true))])
 }
 el('tend').onclick=()=>{
@@ -995,7 +1005,7 @@ if(!restored){
     '<p>Raise a bell tower for ten on the cape. Clear woods for land or keep them to feed a wood yard. Gold marks rich soil.</p>':memory+
     '<p>Cut wood and fish to keep four neighbors warm and fed. After winter, welcome two more and host a veillée for both shores.</p>')+
     '<p class="fine">'+(savedOk?'Orders, view and marks save here and sync to your laptop.':'Local storage unavailable. Keep this tab open to play.')+'</p>',
-    [button('Make camp','',()=>{unlock();modal.close();paused=false;save();render()}),otherLevel()])
+    [button('Make camp','',()=>{unlock();modal.close();paused=false;save();render()}),otherLevel(),level3()])
 }
 else say(checkpoint.recovered?'Recovered last good save · paused':'Village restored · paused')
 }
@@ -1040,3 +1050,4 @@ view.engine.runRenderLoop(()=>{
   const news=view.gathering||now>=hideAt?'':message
   if(el('news').textContent!==news)el('news').textContent=news
 })
+}

@@ -1,9 +1,9 @@
 import type { State, View } from './types';
 
-export type WorkSound = 'bell' | 'chisel' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'select' | 'finish' | 'saw' | 'place';
+export type WorkSound = 'bell' | 'chisel' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'select' | 'finish' | 'saw' | 'place' | 'snow' | 'sled';
 // Shared PCM generator: the browser and the developer audition use the same samples.
 export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Array {
-  const seconds = kind === 'bell' ? 4.5 : kind === 'water' ? 4 : kind==='finish'?.48: kind === 'wood' ? .24 : .17;
+  const seconds = kind === 'bell' ? 4.5 : kind === 'sled' ? 1.85 : kind === 'water' ? 4 : kind==='finish'?.48: kind === 'wood' || kind === 'snow' ? .24 : .17;
   const samples = new Float32Array(Math.ceil(rate * seconds));
   let low = 0, smooth = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -26,6 +26,19 @@ export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Ar
           .12*Math.sin(a)*Math.exp(-1.45*u)+.075*Math.sin(2.018*a)*Math.exp(-2*u)+
           .06*Math.sin(2.71*a)*Math.exp(-3.4*u)+.035*noise*Math.exp(-90*u))
       }
+    } else if(kind==='sled'){
+      // Bright winter sleigh-bell cluster for sled runs and convoy arrival.
+      for(const [off,hz] of [[0,1180],[.09,1480],[.21,1320],[.34,1760],[.52,1480]]){
+        const u=t-off
+        if(u>=0){
+          const a=u*2*Math.PI*hz
+          samples[i]+=Math.min(1,u/.002,(seconds-t)*6)*(
+            .055*Math.sin(a)*Math.exp(-4.6*u)+.032*Math.sin(2.37*a)*Math.exp(-6.2*u)+.014*noise*Math.exp(-75*u))
+        }
+      }
+    } else if(kind==='snow'){
+      const u=t/seconds
+      samples[i]=(noise-low*.6)*.22*Math.sin(Math.PI*u)*Math.exp(-t*9)
     } else if(kind==='select'){
       samples[i]=(.07*Math.sin(2*Math.PI*390*t)+low*.09)*Math.min(t/.003,1)*Math.exp(-t*58)
     } else if(kind==='finish'){
