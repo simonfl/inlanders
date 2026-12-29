@@ -229,6 +229,9 @@ dialog button:first-of-type.secondary{color:var(--pine);background:transparent;b
 .road #track{background:#d4e5ee}
 .road #track i{background:#2d637c}
 #pins button.cold:not(.active){background:radial-gradient(circle,#1d5c84 0 42%,#9fe0ff 44% 50%,transparent 53%);color:#fff;z-index:2}
+#pins button.low::before{content:"";position:absolute;inset:3px;border:2.5px solid #ff6a2b;border-radius:50%;box-shadow:0 0 0 2px #4a1c0a99}
+#pins button.low.working:not(:focus-visible)::before{inset:4px}
+#pins button.low:not(.active):not(.working){z-index:2}
 dialog[data-sheet="The winter road"]{margin:auto auto max(10px,env(safe-area-inset-bottom));padding:16px 18px}
 dialog[data-sheet="The winter road"]::backdrop{background:#152f2833}
 dialog[data-sheet="The winter road"] h1{font-size:25px;margin:5px 0}

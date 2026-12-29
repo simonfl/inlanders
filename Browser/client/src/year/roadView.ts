@@ -272,7 +272,7 @@ export class RoadView {
       mat = new StandardMaterial(c, this.scene)
       mat.diffuseColor = Color3.FromHexString(c)
       mat.specularColor.set(0, 0, 0)
-      if (c === amber || c === '#ff8936') mat.emissiveColor.set(0.68, 0.28, 0.03)
+      if (c === amber || c === '#ff8936' || c === '#ff6a2b') mat.emissiveColor.set(0.68, 0.28, 0.03)
       if (c === '#66c0eb') mat.emissiveColor.set(0.08, 0.24, 0.38)
       this.mats.set(c, mat)
     }
@@ -562,6 +562,7 @@ export class RoadView {
       }
     } else if (site.terrain === 'outpost' && out) {
       const warm = out.open && out.warmth > 0
+      const low = out.open && out.warmth === 1
       const roofColor = site.outpost === 'mill' ? '#365f65' : site.outpost === 'timber' ? '#8c4c30' : '#4a5562'
       this.cabin(r, 0, 0.1, 0.96, roofColor, warm)
       if (site.outpost === 'mill') {
@@ -579,16 +580,16 @@ export class RoadView {
       }
       if (!warm) this.ball(r, 0, 0.24, -0.95, 1.45, 0.54, 0.85, snow)
       this.box(r, -1.3, 0.65, -0.95, 0.1, 1.3, 0.1, timber)
-      this.box(r, -1.3, 1.32, -0.95, 0.3, 0.36, 0.3, warm ? amber : out.open ? '#66c0eb' : '#6b7e8c')
+      this.box(r, -1.3, 1.32, -0.95, 0.3, 0.36, 0.3, low ? '#ff6a2b' : warm ? amber : out.open ? '#66c0eb' : '#6b7e8c')
       if (out.open) {
         for (let w = 0; w < 3; w++) {
-          this.ball(r, -0.45 + w * 0.45, 0.22, -1.35, 0.28, 0.24, 0.28, w < out.warmth ? amber : '#6a7d8a')
+          this.ball(r, -0.45 + w * 0.45, 0.22, -1.35, 0.28, 0.24, 0.28, w < out.warmth ? (low ? '#ff6a2b' : amber) : '#6a7d8a')
         }
       }
     } else if (site.terrain === 'pass') {
       if (!g.passCleared) {
         for (let n = -2; n <= 2; n++) {
-          this.box(r, n * 0.72, 0.62 + (2 - Math.abs(n)) * 0.22, -0.55, 0.85, 1.3 + (2 - Math.abs(n)) * 0.4, 0.9, n % 2 ? '#b7d7e6' : '#dff0f7').rotation.z = n * 0.08
+          this.box(r, n * 0.72, 0.44 + (2 - Math.abs(n)) * 0.11, -0.78, 0.82, 0.88 + (2 - Math.abs(n)) * 0.2, 0.74, n % 2 ? '#b7d7e6' : '#dff0f7').rotation.z = n * 0.08
         }
       } else {
         for (const q of [-1, 1]) {
@@ -598,12 +599,12 @@ export class RoadView {
       }
       // Stranded winter convoy sleds & bright signal fire clearly visible above the pass from Frame 1!
       if (!g.celebrated) {
-        for (const q of [-1.25, 1.25]) {
-          this.box(r, q, 0.36, 1.05, 0.92, 0.48, 1.55, '#a66d3c')
-          this.box(r, q, 0.64, 1.05, 0.95, 0.1, 1.55, snow)
-          this.box(r, q, 0.6, 0.35, 0.24, 0.28, 0.24, amber)
+        for (const q of [-1.5, 1.5]) {
+          this.box(r, q, 0.36, 0.95, 0.92, 0.48, 1.55, '#a66d3c')
+          this.box(r, q, 0.64, 0.95, 0.95, 0.1, 1.55, snow)
+          this.box(r, q, 0.6, 0.25, 0.24, 0.28, 0.24, amber)
         }
-        this.cone(r, 0, 0.42, 0.85, 0.58, 0.82, '#ff8936', 0.06)
+        this.cone(r, 0, 0.44, 0.75, 0.62, 0.88, '#ff8936', 0.06)
       }
     }
 
@@ -771,8 +772,8 @@ export class RoadView {
       const parts = t.getChildMeshes()
       parts[7].setEnabled(false)
       if (!g.celebrated && !this.gathering) {
-        const angle = (i - 1.5) * 0.55
-        t.position.set(roadSites[passSite].x + Math.sin(angle) * 1.35, 0.06, roadSites[passSite].z + 1.4 + Math.cos(angle) * 0.35)
+        const angle = (i - 1.5) * 0.7
+        t.position.set(roadSites[passSite].x + Math.sin(angle) * 1.8, 0.06, roadSites[passSite].z + 1.5 + Math.cos(angle) * 0.3)
         t.rotation.y = Math.PI
         this.travelerLanterns[i].setEnabled(true)
         parts[3].rotation.x = parts[5].rotation.x = 0

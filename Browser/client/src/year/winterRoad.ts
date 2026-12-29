@@ -41,7 +41,7 @@ export const roadSites: RoadSite[] = [
   { name: 'Creek mill', x: -8.0, z: 3.6, terrain: 'outpost', drift: westDrift, outpost: 'mill' },
   { name: 'Timber camp', x: 0, z: 5.0, terrain: 'outpost', drift: centerDrift, outpost: 'timber' },
   { name: 'Forge bend', x: 8.0, z: 3.6, terrain: 'outpost', drift: eastDrift, outpost: 'forge' },
-  { name: 'High pass', x: 0, z: 8.2, terrain: 'pass', drift: centerDrift },
+  { name: 'High pass', x: 0, z: 8.7, terrain: 'pass', drift: centerDrift },
 ]
 
 export const outpostMeta: Record<OutpostKind, {
@@ -159,6 +159,27 @@ export type ConvoyStores = {
   logs: number
   shortage?: 'food' | 'logs' | 'both'
   inSeconds?: number
+  coldOutposts?: string[]
+  coldIn?: number
+}
+
+export type SledStatus = {
+  busy: boolean
+  at?: number
+  target?: string
+  what?: string
+  remaining?: number
+  isRelief?: boolean
+  landsBeforeCold?: boolean
+}
+
+export type OutpostRisk = {
+  kind: OutpostKind
+  site: number
+  name: string
+  status: 'cold' | 'late' | 'atRisk' | 'covered'
+  coldIn: number
+  reliefIn?: number
 }
 
 export type RoadGame = {
@@ -326,6 +347,68 @@ export function roadBusy(g: RoadGame, at: number) {
 
 export function sledInUse(g: RoadGame) {
   return g.jobs.some(j => j.sled)
+}
+
+export function sledStatus(g: RoadGame): SledStatus {
+  const j = g.jobs.find(job => job.sled)
+  if (!j) return { busy: false }
+  const remaining = 2 * j.walk + j.work - j.age
+  const isRelief = roadSites[j.at].terrain === 'outpost' && (j.kind === 'auto' || j.what.includes('Relieving'))
+  return {
+    busy: true,
+    at: j.at,
+    target: roadSites[j.at].name,
+    what: j.what,
+    remaining,
+    isRelief,
+    landsBeforeCold: remaining <= untilCold(g),
+  }
+}
+
+// Report every reopened outpost that is cold (0/3) or on its last warmth (1/3),
+// including whether an active relief trip will land before the next cold turn.
+export function outpostRisks(g: RoadGame): OutpostRisk[] {
+  const coldIn = untilCold(g)
+  const list: OutpostRisk[] = []
+  for (const kind of ['mill', 'timber', 'forge'] as const) {
+    const st = g.outposts[kind]
+    if (!st.open || st.warmth >= 2) continue
+    const site = outpostMeta[kind].site
+    const name = roadSites[site].name
+    const job = g.jobs.find(j => j.at === site && (j.kind === 'auto' || j.what.includes('Relieving')))
+    const reliefIn = job ? 2 * job.walk + job.work - job.age : undefined
+    if (st.warmth === 0) {
+      list.push({ kind, site, name, status: 'cold', coldIn: 0, reliefIn })
+    } else if (reliefIn !== undefined) {
+      list.push({ kind, site, name, status: reliefIn <= coldIn ? 'covered' : 'late', coldIn, reliefIn })
+    } else {
+      list.push({ kind, site, name, status: 'atRisk', coldIn })
+    }
+  }
+  return list
+}
+
+// Check if dispatching the lone sled on an action (haul/reopen) leaves another
+// warmth=1 outpost unable to get relief before the next cold turn.
+export function sledCommitWarning(g: RoadGame, at: number, action: RoadAction): string | null {
+  const usesSled = action === 'haul' || ((action === 'reopen' || action === 'resupply') && hasBarn(g) && !sledInUse(g))
+  if (!usesSled) return null
+  const dur = roadActionDuration(g, at, action)
+  const coldIn = untilCold(g)
+  if (action === 'resupply') {
+    const k = roadSites[at].outpost
+    if (k && g.outposts[k].warmth === 1 && dur > coldIn) {
+      return 'Late for cold (' + dur + 's > ' + coldIn + 's)'
+    }
+    return null
+  }
+  const endangered = outpostRisks(g).filter(r => r.site !== at && (r.status === 'cold' || r.status === 'atRisk' || r.status === 'late'))
+  if (!endangered.length) return null
+  const first = endangered[0]
+  if (first.status === 'cold') return '⚠ ' + first.name + ' is cold!'
+  const reliefAfter = dur + roadActionDuration(g, first.site, 'resupply')
+  if (reliefAfter > first.coldIn) return '⚠ ' + first.name + ' cold in ' + first.coldIn + 's'
+  return null
 }
 
 export function actionWork(g: RoadGame, action: RoadAction, useSled = false): number {
@@ -514,15 +597,26 @@ function afterConvoy(g: RoadGame): ConvoyStores {
   const result: ConvoyStores = { food: g.stock.food, logs: g.stock.logs }
   const copy = structuredClone(g)
   const until = untilCold(copy)
+  const wasCold = new Set(outpostList(copy).filter(o => o.open && o.warmth === 0).map(o => o.kind))
   for (let t = 0; t < until; t++) {
     roadTick(copy)
-    if (copy.hunger || copy.cold) {
+    if (!result.shortage && (copy.hunger || copy.cold)) {
       result.inSeconds = t + 1
       result.shortage = copy.hunger ? (copy.cold ? 'both' : 'food') : 'logs'
-      break
+    }
+    const newlyCold = outpostList(copy)
+      .filter(o => o.open && o.warmth === 0 && !wasCold.has(o.kind))
+      .map(o => roadSites[outpostMeta[o.kind].site].name)
+    if (newlyCold.length && !result.coldOutposts) {
+      result.coldOutposts = newlyCold
+      result.coldIn = t + 1
     }
   }
   return result
+}
+
+export function convoySafe(preview?: ConvoyStores) {
+  return !!preview && !preview.shortage && !preview.coldOutposts?.length
 }
 
 export function roadConvoyPreview(g: RoadGame): ConvoyStores | undefined {

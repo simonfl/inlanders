@@ -1,6 +1,7 @@
 import {
   activeWorkerIds,
   barnSite,
+  convoySafe,
   freshRoad,
   hasBarn,
   hauledCount,
@@ -10,6 +11,7 @@ import {
   openOutpostCount,
   outpostList,
   outpostMeta,
+  outpostRisks,
   passSite,
   relaySite,
   roadActionDuration,
@@ -32,12 +34,15 @@ import {
   roadSites,
   roadTick,
   roadTitle,
+  sledCommitWarning,
   sledInUse,
+  sledStatus,
   spruceSite,
   tetheredCount,
   timberWarm,
   totalPopulation,
   turnLength,
+  untilCold,
   warmOutpostCount,
   type OutpostKind,
   type RoadAction,
@@ -160,6 +165,7 @@ export function startWinterRoad(root: Element) {
   let speed = 1
   let selected = -1
   let offline = false
+  let announcedReady = false
   let watchedJob: RoadGame['jobs'][number] | undefined
   let part = 0
   let last = performance.now()
@@ -454,10 +460,12 @@ export function startWinterRoad(root: Element) {
     if (preview) {
       const tag = document.createElement('strong')
       const risk = preview.shortage
-      tag.textContent = risk
-        ? (risk === 'both' ? 'Food & fuel short' : risk === 'food' ? 'Food short' : 'Fuel short') + ' in ' + fmt(preview.inSeconds!)
-        : 'Relay post stays warm through the next cold turn'
-      launch.className = risk ? 'lean' : 'primary'
+      const coldNames = preview.coldOutposts
+      const parts: string[] = []
+      if (risk) parts.push((risk === 'both' ? 'Food & fuel short' : risk === 'food' ? 'Food short' : 'Fuel short') + ' in ' + fmt(preview.inSeconds!))
+      if (coldNames?.length) parts.push(coldNames.join(' & ') + ' goes cold in ' + fmt(preview.coldIn!))
+      tag.textContent = parts.length ? parts.join(' · ') : 'Relay post & all three outposts stay warm'
+      launch.className = parts.length ? 'lean' : 'primary'
       launch.append(tag)
     }
     const wait = button('Keep preparing', '', () => modal.close())
@@ -600,9 +608,16 @@ export function startWinterRoad(root: Element) {
           ? 'When the cold snapped, the crew rallied and relit ' + roadQty(game.coldRecoveries, 'hearths') + '.'
           : 'You fought through ' + roadQty(game.coldEvents, 'cold snaps') + ' to keep the valley open.'
     const stores = game.convoyStores
-    const margin = stores?.shortage
-      ? 'You brought the convoy in lean, leaving ' + stores.food + ' food and ' + roadQty(stores.logs, 'logs') + ' at the post.'
-      : 'With ' + (stores?.food ?? game.stock.food) + ' food and ' + roadQty(stores?.logs ?? game.stock.logs, 'logs') + ' left in store, the Relay post stayed warm.'
+    const margin = stores?.shortage || stores?.coldOutposts?.length
+      ? 'You brought the convoy in under pressure (' +
+        [
+          stores.food + ' food & ' + roadQty(stores.logs, 'logs') + ' left',
+          stores.coldOutposts?.length ? stores.coldOutposts.join(' & ') + ' went cold after departure' : '',
+        ]
+          .filter(Boolean)
+          .join('; ') +
+        ').'
+      : 'With ' + (stores?.food ?? game.stock.food) + ' food and ' + roadQty(stores?.logs ?? game.stock.logs, 'logs') + ' left, the post and all three outposts stayed warm.'
     sheet(
       'The winter convoy came home',
       '<p>You chose <b>' +
@@ -647,7 +662,16 @@ export function startWinterRoad(root: Element) {
     const site = roadSites[i]
     const p = game.plots[i]
     const j = roadBusy(game, i)
-    if (j) return j.what + ' · ' + (j.work + 2 * j.walk - j.age) + 's left'
+    if (j) {
+      const rem = j.work + 2 * j.walk - j.age
+      const coldNote =
+        j.sled && site.outpost && game.outposts[site.outpost].warmth === 1 && (j.kind === 'auto' || j.what.includes('Relieving'))
+          ? rem <= untilCold(game)
+            ? ' · arrives in time'
+            : ' · LATE (cold in ' + untilCold(game) + 's)'
+          : ''
+      return j.what + ' · ' + rem + 's left' + coldNote
+    }
     if (site.terrain === 'relay') {
       const n = roadNeeds(game)
       return totalPopulation(game) + ' neighbors · next cold: ' + n.turnFood + ' food, ' + roadQty(n.turnLogs, 'logs')
@@ -662,11 +686,11 @@ export function startWinterRoad(root: Element) {
     }
     if (site.terrain === 'barn') {
       if (p.building === 'barn') {
-        return (
-          (p.autoSled ? 'Auto-sled ON' : 'Manual sled only') +
-          (sledInUse(game) ? ' · sled out on road' : ' · sled ready') +
-          (ironRunners(game) ? ' · iron runners' : '')
-        )
+        const sled = sledStatus(game)
+        const sledNote = sled.busy
+          ? 'Sled → ' + sled.target + ' (' + sled.remaining + 's' + (sled.isRelief ? (sled.landsBeforeCold ? ', in time' : ', LATE') : '') + ')'
+          : 'Sled ready at barn'
+        return (p.autoSled ? 'Auto-sled ON · ' : 'Manual sled · ') + sledNote + (ironRunners(game) ? ' · iron runners' : '')
       }
       const cost = roadPrice(game, barnSite, 'barn').logs!
       return 'Build for ' + cost + ' logs (' + roadActionDuration(game, i, 'barn') + 's) · hauls rescue cargo & Auto-sled'
@@ -689,7 +713,8 @@ export function startWinterRoad(root: Element) {
       }
       if (st.warmth === 0) return 'COLD (0/3) · 1 hand at stove · Relieve for ' + resources(roadPrice(game, i, 'resupply'))
       const cargoNote = st.hauled ? meta.haulName + ' home' : meta.haulName + ' ready for sled'
-      return 'Warm ' + st.warmth + '/3 · ' + cargoNote + ' · ' + meta.shortPerk
+      const lowNote = st.warmth === 1 ? ' · LOW (cold in ' + untilCold(game) + 's!)' : ''
+      return 'Warm ' + st.warmth + '/3' + lowNote + ' · ' + cargoNote + ' · ' + meta.shortPerk
     }
     if (site.terrain === 'pass') {
       if (game.celebrated) return 'Winter convoy brought home!'
@@ -762,6 +787,8 @@ export function startWinterRoad(root: Element) {
     const costStr = resources(cost)
     const dur = roadActionDuration(game, i, a)
     const durTag = dur ? ' · ' + dur + 's' : ''
+    const commitWarn = why ? null : sledCommitWarning(game, i, a)
+    const warnTag = commitWarn ? ' · ' + commitWarn : ''
 
     let title = ''
     let sub = why || ''
@@ -780,16 +807,16 @@ export function startWinterRoad(root: Element) {
     } else if (a === 'reopen') {
       const useSled = hasBarn(game) && !sledInUse(game)
       title = useSled ? 'Sled · Reopen' : 'Carry · Reopen'
-      sub = why || costStr + durTag
+      sub = why || costStr + durTag + warnTag
     } else if (a === 'haul') {
       const kind = roadSites[i].outpost!
       const meta = outpostMeta[kind]
       title = meta.haulLabel
-      sub = why || '+' + resources(meta.haulGain) + durTag
+      sub = why || '+' + resources(meta.haulGain) + durTag + warnTag
     } else if (a === 'resupply') {
       const st = roadSites[i].outpost ? game.outposts[roadSites[i].outpost!] : undefined
       title = st?.warmth === 0 ? 'Relieve cold' : 'Top up (3/3)'
-      sub = why || costStr + durTag
+      sub = why || costStr + durTag + warnTag
     } else if (a === 'autoSled' || a === 'stopSled') {
       title = a === 'autoSled' ? 'Auto-sled ON' : 'Auto-sled OFF'
       sub = a === 'autoSled' ? 'Auto-relieve low outposts' : 'Switch to manual runs'
@@ -820,7 +847,8 @@ export function startWinterRoad(root: Element) {
       !!why
     )
     b.dataset.action = a
-    if ((a === 'barn' || a === 'haul' || a === 'convoy') && !why) b.className = 'primary'
+    if ((a === 'barn' || a === 'haul' || a === 'convoy') && !why && !commitWarn) b.className = 'primary'
+    if (commitWarn) b.className = 'lean'
     return b
   }
 
@@ -889,11 +917,18 @@ export function startWinterRoad(root: Element) {
     root.setAttribute('data-time', String(g.time))
     root.setAttribute('data-season', 'Winter')
     const step = roadNextStep(g)
-    el('goal').textContent = step.label + '\u00a0›'
-    el('goal').classList.toggle('ready', !g.celebrated && roadConvoyReady(g))
+    const convoyPreview = roadConvoyReady(g) ? roadConvoyPreview(g) : undefined
+    const safeLaunch = convoySafe(convoyPreview)
+    el('goal').textContent =
+      (convoyPreview && !safeLaunch
+        ? 'Convoy · ' + (convoyPreview.coldOutposts?.length ? convoyPreview.coldOutposts[0] + ' cold in ' + fmt(convoyPreview.coldIn!) : 'risk of shortage')
+        : step.label) + '\u00a0›'
+    el('goal').classList.toggle('ready', !g.celebrated && safeLaunch)
     el('date').textContent = 'Turn ' + roadDay(g) + '   ·   ' + roadPhase(g)
 
-    const coldCount = outpostList(g).filter(o => o.open && o.warmth === 0).length
+    const risks = outpostRisks(g)
+    const urgentRisk = risks.find(r => r.status === 'cold' || r.status === 'late' || r.status === 'atRisk')
+    const sled = sledStatus(g)
     el('stores').innerHTML =
       '<span>food <b class="' +
       (g.stock.food < n.food ? 'low' : '') +
@@ -910,7 +945,7 @@ export function startWinterRoad(root: Element) {
       n.logs +
       '</span></b></span>' +
       '<span>posts <b class="' +
-      (coldCount ? 'low' : '') +
+      (urgentRisk ? 'low' : '') +
       '">' +
       warmOutpostCount(g) +
       '/3</b></span>' +
@@ -919,24 +954,37 @@ export function startWinterRoad(root: Element) {
       '/3</b></span>'
 
     el('aim').textContent = 'Cold in ' + fmt(n.until)
-    el('forecast').classList.toggle('warning', coldCount > 0 || g.hunger > 0 || g.cold > 0)
-    el('forecast').innerHTML =
-      coldCount > 0
-        ? '<b>' + coldCount + ' cold outpost · 1 hand tending stove</b>'
-        : 'Next cold &nbsp; · &nbsp; <b class="' +
-          (g.stock.food >= n.food ? 'ready' : '') +
-          '">Food ' +
-          g.stock.food +
-          '/' +
-          n.turnFood +
-          '</b> &nbsp; · &nbsp; <b class="' +
-          (g.stock.logs >= n.logs ? 'ready' : '') +
-          '">Logs ' +
-          g.stock.logs +
-          '/' +
-          n.turnLogs +
-          '</b> &nbsp; · &nbsp; ' +
-          (hasBarn(g) ? (g.plots[barnSite].autoSled ? 'Auto-sled' : 'Sled') : 'On foot')
+    const sledBrief = !hasBarn(g)
+      ? 'On foot'
+      : sled.busy
+        ? 'Sled → ' + sled.target + ' (' + sled.remaining + 's' + (sled.isRelief ? (sled.landsBeforeCold ? ' ✓' : ' late') : '') + ')'
+        : g.plots[barnSite].autoSled
+          ? 'Auto-sled ready'
+          : 'Sled ready'
+    el('forecast').classList.toggle('warning', !!urgentRisk || g.hunger > 0 || g.cold > 0)
+    el('forecast').innerHTML = urgentRisk
+      ? '<b>' +
+        (urgentRisk.status === 'cold'
+          ? urgentRisk.name + ' cold · 1 hand at stove'
+          : urgentRisk.status === 'late'
+            ? urgentRisk.name + ' relief late (' + urgentRisk.reliefIn + 's > ' + urgentRisk.coldIn + 's)'
+            : urgentRisk.name + ' low · cold in ' + fmt(urgentRisk.coldIn)) +
+        (hasBarn(g) ? ' · ' + sledBrief : '') +
+        '</b>'
+      : 'Next cold &nbsp; · &nbsp; <b class="' +
+        (g.stock.food >= n.food ? 'ready' : '') +
+        '">Food ' +
+        g.stock.food +
+        '/' +
+        n.turnFood +
+        '</b> &nbsp; · &nbsp; <b class="' +
+        (g.stock.logs >= n.logs ? 'ready' : '') +
+        '">Logs ' +
+        g.stock.logs +
+        '/' +
+        n.turnLogs +
+        '</b> &nbsp; · &nbsp; ' +
+        sledBrief
 
     el('track').firstElementChild!.setAttribute('style', 'width:' + (((g.time % turnLength) / turnLength) * 100) + '%')
     el('play').textContent = paused ? '▶ Play' : 'Ⅱ Pause'
@@ -946,9 +994,12 @@ export function startWinterRoad(root: Element) {
     const job = watching || (selected >= 0 ? roadBusy(g, selected) : g.jobs.find(j => j.sled) || g.jobs[0])
     const free = roadAvailable(g)
     const hands = el('hands')
+    const teth = tetheredCount(g)
     const summary = g.passBooked
-      ? 'Pass crew · ' + free + '/4'
-      : totalPopulation(g) + ' hands · ' + free + ' free' + (tetheredCount(g) ? ' (' + tetheredCount(g) + '❄)' : '')
+      ? 'Pass · ' + free + '/4'
+      : teth
+        ? totalPopulation(g) + ' · ' + free + ' free · ' + teth + '❄'
+        : totalPopulation(g) + ' hands · ' + free + ' free'
     const detail = g.passBooked ? 'Gathering' : job ? roadNames[job.id] + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
     hands.firstElementChild!.innerHTML = summary + (detail ? '<small>' + detail + '</small>' : '')
     hands.setAttribute('aria-label', crewStatus(g))
@@ -972,9 +1023,11 @@ export function startWinterRoad(root: Element) {
       const blocked = s.drift !== undefined && !g.plots[s.drift].cleared
       const quiet = (i === relaySite || (s.terrain === 'drift' && p.cleared) || (out?.open && out.hauled && out.warmth >= 2)) && !j && selected !== i
       const isCold = !!out && out.open && out.warmth === 0
+      const isLow = !!out && out.open && out.warmth === 1
       const hasCargo = !!out && out.open && !out.hauled && out.warmth > 0 && hasBarn(g)
       pin.className =
         (isCold ? 'cold ' : '') +
+        (isLow ? 'low ' : '') +
         (hasCargo ? 'fertile ' : '') +
         (quiet ? 'quiet ' : '') +
         (selected === i ? 'active ' : '') +
@@ -1022,9 +1075,17 @@ export function startWinterRoad(root: Element) {
       const before = game.log[0]
       const jobs = game.jobs.length
       const milestones = openOutpostCount(game) + hauledCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
+      const wasReady = roadConvoyReady(game)
       roadTick(game)
       const after = openOutpostCount(game) + hauledCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
       if (enabled && after > milestones) sounds?.cue(hasBarn(game) && hauledCount(game) > 0 ? 'sled' : 'finish')
+      if (!wasReady && roadConvoyReady(game) && !announcedReady) {
+        announcedReady = true
+        paused = true
+        say('Convoy ready at High pass · paused to review departure')
+        save()
+        break
+      }
       if (before !== game.log[0]) say(game.log[0])
       if (stop && (before !== game.log[0] || jobs !== game.jobs.length || game.time % turnLength === 0)) break
     }
@@ -1216,7 +1277,7 @@ export function startWinterRoad(root: Element) {
     view.render(game, part)
     if (!view.gathering) {
       const points = roadSites.map((s, i) =>
-        view.project(s, pins[i].classList.contains('quiet') ? 0.5 : s.terrain === 'outpost' || s.terrain === 'pass' ? 1.5 : 0.9)
+        view.project(s, pins[i].classList.contains('quiet') ? 0.5 : s.terrain === 'pass' ? 0.45 : s.terrain === 'outpost' ? 1.5 : 0.9)
       )
       pins.forEach((pin, i) => {
         const p = points[i]
