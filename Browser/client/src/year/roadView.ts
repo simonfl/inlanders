@@ -30,12 +30,11 @@ import {
 } from './winterRoad.ts'
 
 const rand = (i: number) => Math.abs(Math.sin(i * 478.13 + 16.7) * 1943.88) % 1
-const creekX = (z: number) => 10.6 + 1.35 * Math.sin((z + 2) * 0.34) - (z < -2 ? 2.1 * Math.exp(-((z + 4.5) ** 2) / 5.5) : 0)
+const creekX = (z: number) => 10.9 + 1.3 * Math.sin((z + 2) * 0.34) - (z < -2 ? 2.1 * Math.exp(-((z + 4.5) ** 2) / 5.5) : 0)
 const timber = '#6d452e'
 const clay = '#a84d35'
 const straw = '#e8c179'
 const snow = '#eef5f8'
-const frost = '#84b7ce'
 const amber = '#ffc455'
 
 export class RoadView {
@@ -47,6 +46,8 @@ export class RoadView {
   plots: TransformNode[] = []
   keys: string[] = []
   actors: TransformNode[] = []
+  travelers: TransformNode[] = []
+  travelerLanterns: TransformNode[] = []
   sled: TransformNode
   convoySleds: TransformNode[] = []
   smoke: Mesh[] = []
@@ -76,7 +77,7 @@ export class RoadView {
     this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75))
     this.scene = new Scene(this.engine)
     this.scene.clearColor = Color4.FromHexString('#c3d8e3ff')
-    this.camera = new ArcRotateCamera('overlook', -Math.PI * 0.48, 0.76, 48, new Vector3(0, 0, 2.0), this.scene)
+    this.camera = new ArcRotateCamera('overlook', -Math.PI * 0.48, 0.76, 48, new Vector3(0, 0, 1.9), this.scene)
     this.camera.mode = Camera.ORTHOGRAPHIC_CAMERA
     this.sky = new HemisphericLight('winter-sky', new Vector3(0, 1, 0), this.scene)
     this.sky.intensity = 0.78
@@ -101,11 +102,22 @@ export class RoadView {
       this.convoySleds.push(s)
     }
 
-    for (let i = 0; i < 10; i++) this.actors.push(this.person(i))
+    for (let i = 0; i < 10; i++) this.actors.push(this.person(i, false))
+    // 4 recognizable stranded convoy travelers in warm cream/scarlet/gold winter cloaks!
+    for (let i = 0; i < 4; i++) {
+      const t = this.person(i, true)
+      const lantern = new TransformNode('Traveler lantern ' + i, this.scene)
+      this.box(lantern, 0, 0, 0, 0.2, 0.26, 0.2, amber)
+      this.ball(lantern, 0, 0, 0, 0.56, 0.54, 0.56, amber).visibility = 0.28
+      lantern.parent = t
+      lantern.position.set(0.32, 0.68, 0.28)
+      this.travelers.push(t)
+      this.travelerLanterns.push(lantern)
+    }
 
     const air = new TransformNode('Winter air', this.scene)
     for (let i = 0; i < 10 * 5; i++) this.smoke.push(this.ball(air, 0, 0, 0, 0.28, 0.26, 0.24, '#fff8eb'))
-    for (let i = 0; i < 5; i++) this.lights.push(this.ball(air, 0, 0, 0, 1.45, 0.72, 1.45, amber))
+    for (let i = 0; i < 6; i++) this.lights.push(this.ball(air, 0, 0, 0, 1.5, 0.75, 1.5, amber))
 
     this.buildValley()
     this.resize()
@@ -121,7 +133,8 @@ export class RoadView {
       Math.max(1, Math.round(height / this.engine.getHardwareScalingLevel()))
     )
     const a = width / height
-    const w = this.gathering ? Math.max(5.8, 5.2 * a) : Math.max(11.4, 8.8 * a) / this.zoom
+    // Keep all 3 lit outposts + Relay post arrival square visible in the homecoming finale!
+    const w = this.gathering ? Math.max(9.8, 7.6 * a) : Math.max(12.2, 9.5 * a) / this.zoom
     this.camera.orthoLeft = -w
     this.camera.orthoRight = w
     this.camera.orthoTop = w / a
@@ -133,10 +146,10 @@ export class RoadView {
     const site = roadSites[at]
     const home = roadSites[relaySite]
     const aspect = this.canvas.clientWidth / this.canvas.clientHeight
-    const reach = Math.max(5.2, Math.abs(site.x - home.x) / 2 + 2.8, (Math.abs(site.z - home.z) * 0.4 + 3.2) * aspect)
+    const reach = Math.max(5.4, Math.abs(site.x - home.x) / 2 + 2.8, (Math.abs(site.z - home.z) * 0.4 + 3.2) * aspect)
     this.overview = { target: this.camera.target.clone(), zoom: this.zoom }
     this.camera.target.set((site.x + home.x) / 2, 0, (site.z + home.z) / 2 + 0.3)
-    this.zoom = Math.max(1, 11.4 / reach)
+    this.zoom = Math.max(1, 12.2 / reach)
     this.resize()
   }
 
@@ -157,7 +170,7 @@ export class RoadView {
   home() {
     this.overview = undefined
     this.zoom = 1
-    this.camera.target.set(0, 0, 2.0)
+    this.camera.target.set(0, 0, 1.9)
     this.resize()
   }
 
@@ -227,7 +240,7 @@ export class RoadView {
         const factor = (2 * this.camera.orthoRight!) / c.clientWidth
         const t = this.camera.target
         t.x = Math.min(9, Math.max(-9, t.x - (cur.x - prev.x) * factor))
-        t.z = Math.min(11, Math.max(-6, t.z + ((cur.z - prev.z) * factor) / 0.72))
+        t.z = Math.min(11, Math.max(-7, t.z + ((cur.z - prev.z) * factor) / 0.72))
       }
     }
     surface.onpointerup = surface.onpointercancel = e => {
@@ -334,28 +347,26 @@ export class RoadView {
 
   private makeSled(name: string, heavy: boolean) {
     const r = new TransformNode(name, this.scene)
-    const len = heavy ? 2.1 : 1.55
-    const w = heavy ? 1.02 : 0.82
+    const len = heavy ? 2.15 : 1.55
+    const w = heavy ? 1.04 : 0.82
     for (const q of [-1, 1]) {
       this.box(r, q * (w * 0.42), 0.08, 0, 0.09, 0.12, len, '#5f402c')
       this.box(r, q * (w * 0.42), 0.2, len * 0.54, 0.09, 0.11, 0.36, '#5f402c').rotation.x = -0.65
       this.box(r, q * (w * 0.42), 0.34, 0, 0.08, 0.24, len * 0.72, '#8b5734')
     }
     this.box(r, 0, 0.22, -0.04, w, 0.1, len * 0.82, '#a77447')
-    this.box(r, 0, 0.52, -0.18, w * 0.74, 0.48, len * 0.46, heavy ? '#c5924d' : '#b77f45')
-    this.box(r, 0, 0.76, -0.18, w * 0.78, 0.08, len * 0.48, snow)
-    this.box(r, 0, 0.62, len * 0.36, 0.24, 0.3, 0.24, amber)
-    this.ball(r, 0, 0.62, len * 0.36, 0.7, 0.65, 0.7, amber).visibility = 0.26
+    this.box(r, 0, 0.54, -0.18, w * 0.76, 0.5, len * 0.48, heavy ? '#c58a42' : '#b77f45')
+    this.box(r, 0, 0.8, -0.18, w * 0.8, 0.08, len * 0.5, snow)
+    this.box(r, 0, 0.66, len * 0.36, 0.26, 0.32, 0.26, amber)
+    this.ball(r, 0, 0.66, len * 0.36, 0.75, 0.7, 0.75, amber).visibility = 0.28
     return r
   }
 
   private buildValley() {
     this.ground?.dispose()
     const r = (this.ground = new TransformNode('Winter valley', this.scene))
-    // Frozen creek bed underneath, snow blanket over the valley.
-    this.box(r, 0, -0.26, 2, 74, 0.22, 68, '#97c7d9')
+    this.box(r, 0, -0.26, 2, 76, 0.22, 68, '#97c7d9')
 
-    // Continuous snowy terrain mesh with an eastern frozen creek carving along the right edge.
     const v = new VertexData()
     const pos: number[] = []
     const idx: number[] = []
@@ -399,59 +410,57 @@ export class RoadView {
     m.isPickable = false
     m.onDisposeObservable.add(() => mat.dispose())
 
-    // Far eastern bank across the frozen creek.
     this.box(r, 22, -0.01, 2, 19, 0.04, 42, '#dce9f0')
 
-    // Snow-dusted winter road network connecting all valley nodes.
-    const segments: [number, number][] = [
-      [relaySite, barnSite],
-      [relaySite, 1],
-      [relaySite, 2],
-      [barnSite, westDrift],
-      [westDrift, 7],
-      [barnSite, centerDrift],
-      [centerDrift, 8],
-      [8, passSite],
-      [barnSite, eastDrift],
-      [eastDrift, 9],
+    // Snow-dusted winter road network with open central convoy road!
+    const hub = { x: 0, z: -1.6 }
+    const segments: [RoadPoint, RoadPoint][] = [
+      [roadSites[relaySite], hub],
+      [hub, roadSites[barnSite]],
+      [roadSites[relaySite], roadSites[1]],
+      [roadSites[relaySite], roadSites[2]],
+      [hub, roadSites[westDrift]],
+      [roadSites[westDrift], roadSites[7]],
+      [hub, roadSites[centerDrift]],
+      [roadSites[centerDrift], roadSites[8]],
+      [roadSites[8], roadSites[passSite]],
+      [hub, roadSites[eastDrift]],
+      [roadSites[eastDrift], roadSites[9]],
     ]
     const roads = new TransformNode('Winter roads', this.scene)
     roads.parent = r
-    for (const [aIdx, bIdx] of segments) {
-      const a = roadSites[aIdx]
-      const b = roadSites[bIdx]
+    for (const [a, b] of segments) {
       const len = roadDist(a, b)
-      const track = this.box(roads, (a.x + b.x) / 2, 0.025, (a.z + b.z) / 2, 0.62, 0.02, len, '#c5d6e1')
+      const track = this.box(roads, (a.x + b.x) / 2, 0.025, (a.z + b.z) / 2, 0.64, 0.02, len, '#c5d6e1')
       track.rotation.y = Math.atan2(b.x - a.x, b.z - a.z)
     }
 
-    // Perimeter spruce woods and rocky northern pass shoulders.
+    // Perimeter spruce woods — KEEP THE FOREGROUND ARRIVAL SQUARE (|x|<5.5, z in [-9.5..-3.5]) COMPLETELY OPEN!
     const edge = new TransformNode('Valley pines', this.scene)
     edge.parent = r
     for (let i = 0; i < 210; i++) {
       const x = rand(i) * 34 - 17
       const z = rand(400 + i) * 30 - 11
       if (x > creekX(z) - 1.2 && x < creekX(z) + 2.4) continue
-      if (roadSites.some(s => roadDist(s, { x, z }) < 2.2)) continue
-      if (Math.abs(x) < 9.6 && z > -6.4 && z < 10.6) continue
+      if (roadSites.some(s => roadDist(s, { x, z }) < 2.3)) continue
+      if (Math.abs(x) < 10.0 && z > -8.6 && z < 11.2) continue
       this.pine(edge, x, z, 0.72 + rand(800 + i) * 0.72)
     }
-    // High Pass valley cliffs flanking north.
+    // Flanking cliffs on either side of High Pass (leaving the pass & waiting convoy wide open in center!).
     for (const side of [-1, 1]) {
       for (let n = 0; n < 5; n++) {
         this.box(
           edge,
-          side * (2.6 + n * 1.15),
+          side * (3.5 + n * 1.15),
           0.65 + n * 0.25,
-          9.8 + rand(n + 50) * 1.4,
-          1.6,
-          1.4 + n * 0.55,
-          1.8,
+          8.6 + rand(n + 50) * 1.3,
+          1.55,
+          1.35 + n * 0.5,
+          1.7,
           n % 2 ? '#8b99a6' : '#adc1cf'
         ).rotation.z = side * -0.14
       }
     }
-    // Frozen creek ice streaks.
     for (let i = 0; i < 36; i++) {
       const z = rand(910 + i) * 26 - 9
       const x = creekX(z) + 0.5 + rand(i) * 1.6
@@ -474,9 +483,9 @@ export class RoadView {
       p.building,
       p.cleared,
       !!j,
-      out ? [out.open, out.warmth, out.tethered].join(':') : '',
+      out ? [out.open, out.hauled, out.warmth, out.tethered].join(':') : '',
       i === passSite ? [g.passCleared, !!g.passBooked, !!g.celebrated].join(':') : '',
-      i === relaySite ? [g.cold, !!g.celebrated].join(':') : '',
+      i === relaySite ? [g.cold, !!g.celebrated, g.outposts.mill.hauled, g.outposts.timber.hauled, g.outposts.forge.hauled].join(':') : '',
       i === barnSite ? [p.autoSled, ironRunners(g)].join(':') : '',
     ].join('.')
     if (key === this.keys[i]) return
@@ -485,15 +494,29 @@ export class RoadView {
     const r = (this.plots[i] = new TransformNode(site.name, this.scene))
 
     if (i === relaySite) {
-      // Established warm Relay Post: 2 stone-hearth cottages + central snow square + campfire + lantern post.
-      this.ball(r, 0, 0.03, 0, 5.2, 0.07, 3.6, '#d6e4ec')
-      this.cabin(r, -1.55, 0.65, 0.88, clay, !g.cold)
-      this.cabin(r, 1.55, 0.65, 0.88, '#365f65', !g.cold)
-      for (let u = 0; u < 8; u++) this.ball(r, 0.45 * Math.cos(u * 0.78), 0.11, -0.85 + 0.45 * Math.sin(u * 0.78), 0.3, 0.24, 0.3, '#837b72')
-      if (!g.cold) this.cone(r, 0, 0.4, -0.85, 0.62, 0.82, '#ff8936', 0.05)
+      // Wide, open lantern-lit Arrival Square between two warm Relay Post cottages!
+      this.ball(r, 0, 0.03, -0.7, 6.8, 0.07, 4.6, '#d6e4ec')
+      this.cabin(r, -2.4, 0.72, 0.88, clay, !g.cold)
+      this.cabin(r, 2.4, 0.72, 0.88, '#365f65', !g.cold)
+      for (let u = 0; u < 8; u++) this.ball(r, 0.45 * Math.cos(u * 0.78), 0.11, -1.55 + 0.45 * Math.sin(u * 0.78), 0.3, 0.24, 0.3, '#837b72')
+      if (!g.cold) this.cone(r, 0, 0.42, -1.55, 0.64, 0.86, '#ff8936', 0.05)
       for (const q of [-1, 1]) {
-        this.box(r, q * 2.1, 0.68, -0.95, 0.1, 1.36, 0.1, timber)
-        this.box(r, q * 2.1, 1.38, -0.95, 0.28, 0.34, 0.28, amber)
+        this.box(r, q * 2.95, 0.68, -1.15, 0.1, 1.36, 0.1, timber)
+        this.box(r, q * 2.95, 1.38, -1.15, 0.28, 0.34, 0.28, amber)
+      }
+      // Tangible 3D rescue cargoes stacked visibly in the Relay Post yard as each sled haul arrives!
+      if (g.outposts.mill.hauled) {
+        // Flour sacks on west side of square.
+        for (let n = 0; n < 3; n++) this.ball(r, -1.65 + n * 0.36, 0.26, -0.55, 0.4, 0.46, 0.36, '#f6e7c5')
+      }
+      if (g.outposts.timber.hauled) {
+        // Bound corduroy pass stakes on north-west yard.
+        for (let n = 0; n < 4; n++) this.cone(r, -1.1, 0.18 + Math.floor(n / 2) * 0.22, 0.8 + (n % 2) * 0.26, 0.22, 1.1, '#986137', 0.22).rotation.z = Math.PI / 2
+      }
+      if (g.outposts.forge.hauled) {
+        // Heavy iron tow chain rack on east side of square.
+        this.box(r, 1.7, 0.25, -0.55, 0.75, 0.36, 0.52, '#4e5864')
+        this.box(r, 1.7, 0.48, -0.55, 0.62, 0.16, 0.38, '#7c8996')
       }
     } else if (site.terrain === 'trees') {
       for (let n = 0; n < 5; n++) {
@@ -519,23 +542,19 @@ export class RoadView {
         for (const x of [-1.05, 1.05]) for (const z of [-0.72, 0.72]) this.box(r, x, 0.75, z, 0.16, 1.5, 0.16, timber)
         this.box(r, 0, 1.56, 0, 2.65, 0.2, 1.95, clay).rotation.x = -0.12
         this.box(r, 0, 1.68, 0, 2.62, 0.1, 1.9, snow).rotation.x = -0.12
-        // Hitching lantern glows warm when Auto-sled is on.
         this.box(r, 1.35, 0.66, -0.72, 0.1, 1.32, 0.1, timber)
         this.box(r, 1.35, 1.34, -0.72, 0.28, 0.34, 0.28, p.autoSled ? amber : '#6a7c87')
       } else {
-        // Marked timber foundation stakes waiting for the Sled barn.
         for (const x of [-1.0, 1.0]) for (const z of [-0.65, 0.65]) this.box(r, x, 0.26, z, 0.14, 0.52, 0.14, timber)
         if (j) for (let n = 0; n < 3; n++) this.box(r, 0, 0.18 + n * 0.18, 0, 2.0, 0.15, 0.24, straw)
       }
     } else if (site.terrain === 'drift') {
       if (!p.cleared) {
-        // Sculpted deep snowdrift physically blocking the track!
         this.ball(r, 0, 0.42, 0, 2.7, 1.15, 1.75, snow)
         this.ball(r, -0.75, 0.32, 0.2, 1.65, 0.9, 1.3, '#dce9f2')
         this.ball(r, 0.8, 0.28, -0.18, 1.5, 0.78, 1.25, '#e5f0f6')
         this.box(r, 0, 0.62, -0.75, 0.1, 1.24, 0.1, timber).rotation.z = 0.18
       } else {
-        // Cleared road marked with spruce trail stakes on either side.
         for (const q of [-1, 1]) {
           this.box(r, q * 0.95, 0.45, 0, 0.1, 0.9, 0.1, timber)
           this.cone(r, q * 0.95, 0.92, 0, 0.44, 0.52, '#346458')
@@ -546,21 +565,19 @@ export class RoadView {
       const roofColor = site.outpost === 'mill' ? '#365f65' : site.outpost === 'timber' ? '#8c4c30' : '#4a5562'
       this.cabin(r, 0, 0.1, 0.96, roofColor, warm)
       if (site.outpost === 'mill') {
-        // Mill wheel on side wall.
         this.cone(r, -1.16, 0.65, 0.1, 1.1, 0.22, '#7d4f32', 1.1).rotation.z = Math.PI / 2
       } else if (site.outpost === 'timber') {
-        // Stacked timber logs beside bunkhouse.
         for (let n = 0; n < 5; n++) this.cone(r, 1.35, 0.18 + Math.floor(n / 3) * 0.26, (n % 3) * 0.3 - 0.3, 0.26, 1.15, '#925b34', 0.26).rotation.z = Math.PI / 2
       } else {
-        // Forge stone chimney & glowing hearth anvil.
         this.box(r, -1.25, 0.45, 0.0, 0.72, 0.9, 0.72, '#707782')
         if (warm) this.box(r, -1.25, 0.52, -0.38, 0.42, 0.34, 0.1, '#ff8936')
       }
-      // Doorstep snow mound when stranded or cold!
-      if (!warm) {
-        this.ball(r, 0, 0.24, -0.95, 1.45, 0.54, 0.85, snow)
+      // Waiting rescue cargo crate by the road until hauled by sled!
+      if (out.open && !out.hauled) {
+        this.box(r, 1.15, 0.28, -0.9, 0.72, 0.46, 0.56, site.outpost === 'mill' ? '#f6e7c5' : site.outpost === 'timber' ? '#9c6236' : '#586472')
+        this.box(r, 1.15, 0.56, -0.9, 0.32, 0.12, 0.32, amber)
       }
-      // Road signpost with lantern + 3 warmth pips right in 3D!
+      if (!warm) this.ball(r, 0, 0.24, -0.95, 1.45, 0.54, 0.85, snow)
       this.box(r, -1.3, 0.65, -0.95, 0.1, 1.3, 0.1, timber)
       this.box(r, -1.3, 1.32, -0.95, 0.3, 0.36, 0.3, warm ? amber : out.open ? '#66c0eb' : '#6b7e8c')
       if (out.open) {
@@ -570,45 +587,46 @@ export class RoadView {
       }
     } else if (site.terrain === 'pass') {
       if (!g.passCleared) {
-        // Towering ice-and-snow barrier blocking the High Pass.
         for (let n = -2; n <= 2; n++) {
-          this.box(r, n * 0.72, 0.68 + (2 - Math.abs(n)) * 0.24, -0.75, 0.85, 1.45 + (2 - Math.abs(n)) * 0.45, 0.95, n % 2 ? '#b7d7e6' : '#dff0f7').rotation.z = n * 0.08
+          this.box(r, n * 0.72, 0.62 + (2 - Math.abs(n)) * 0.22, -0.55, 0.85, 1.3 + (2 - Math.abs(n)) * 0.4, 0.9, n % 2 ? '#b7d7e6' : '#dff0f7').rotation.z = n * 0.08
         }
       } else {
-        // Cleared corduroy stakes along the open pass!
         for (const q of [-1, 1]) {
-          this.box(r, q * 1.25, 0.52, -0.6, 0.12, 1.04, 0.12, timber)
-          this.box(r, q * 1.25, 1.06, -0.6, 0.28, 0.34, 0.28, amber)
+          this.box(r, q * 1.25, 0.52, -0.5, 0.12, 1.04, 0.12, timber)
+          this.box(r, q * 1.25, 1.06, -0.5, 0.28, 0.34, 0.28, amber)
         }
       }
-      // Stranded winter convoy sleds waiting north of the drift (until homecoming!).
+      // Stranded winter convoy sleds & bright signal fire clearly visible above the pass from Frame 1!
       if (!g.celebrated) {
-        for (const q of [-0.9, 0.9]) {
-          this.box(r, q, 0.35, 0.85, 0.85, 0.46, 1.45, '#9d6a3e')
-          this.box(r, q, 0.62, 0.85, 0.88, 0.1, 1.45, snow)
+        for (const q of [-1.25, 1.25]) {
+          this.box(r, q, 0.36, 1.05, 0.92, 0.48, 1.55, '#a66d3c')
+          this.box(r, q, 0.64, 1.05, 0.95, 0.1, 1.55, snow)
+          this.box(r, q, 0.6, 0.35, 0.24, 0.28, 0.24, amber)
         }
-        this.cone(r, 0, 0.36, 0.3, 0.5, 0.68, '#ff8936', 0.06)
+        this.cone(r, 0, 0.42, 0.85, 0.58, 0.82, '#ff8936', 0.06)
       }
     }
 
     this.merge(r)
     r.position.set(site.x, 0, site.z)
-    const stage = p.building || (p.cleared ? 'c' : '') || (out?.open ? 'o' + out.warmth : '') || (i === passSite && g.passCleared ? 'p' : '')
+    const stage = p.building || (p.cleared ? 'c' : '') || (out?.open ? 'o' + out.warmth + (out.hauled ? 'h' : '') : '') || (i === passSite && g.passCleared ? 'p' : '')
     if (stage && this.previousStages[i] !== undefined && stage !== this.previousStages[i]) this.pop(r)
     this.previousStages[i] = stage
   }
 
-  private person(i: number) {
-    const root = new TransformNode('road-worker-' + i, this.scene)
-    const coat = ['#b84631', '#355477', '#9c4e29', '#3f5a46', '#653f69', '#bf9137', '#356664', '#92394a', '#33475e', '#ae6825'][i]
-    this.cone(root, 0, 0.52, 0, 0.44, 0.48, coat, 0.34)
-    this.ball(root, 0, 0.91, 0, 0.34, 0.39, 0.34, '#dcaa7a')
-    this.cone(root, 0, 1.11, 0, 0.43, 0.22, i % 2 ? '#733a2c' : '#fff2d7', 0.24)
+  private person(i: number, traveler: boolean) {
+    const root = new TransformNode((traveler ? 'traveler-' : 'road-worker-') + i, this.scene)
+    const coat = traveler
+      ? ['#c93b2b', '#e3a52c', '#f2e4c4', '#b84b36'][i % 4]
+      : ['#b84631', '#355477', '#9c4e29', '#3f5a46', '#653f69', '#bf9137', '#356664', '#92394a', '#33475e', '#ae6825'][i]
+    this.cone(root, 0, 0.54, 0, traveler ? 0.5 : 0.44, 0.5, coat, 0.36)
+    this.ball(root, 0, 0.94, 0, 0.35, 0.4, 0.35, '#dcaa7a')
+    this.cone(root, 0, 1.14, 0, 0.45, 0.23, traveler ? '#fff6de' : i % 2 ? '#733a2c' : '#fff2d7', 0.25)
     for (const q of [-1, 1]) {
-      this.box(root, 0.1 * q, 0.17, 0, 0.145, 0.34, 0.16, '#432f2c')
-      this.box(root, 0.23 * q, 0.58, 0, 0.125, 0.41, 0.13, coat)
+      this.box(root, 0.1 * q, 0.18, 0, 0.145, 0.35, 0.16, '#432f2c')
+      this.box(root, 0.24 * q, 0.6, 0, 0.13, 0.42, 0.13, coat)
     }
-    this.box(root, 0, 0.51, 0.31, 0.52, 0.24, 0.24, '#d39249')
+    this.box(root, 0, 0.52, 0.32, 0.52, 0.24, 0.24, '#d39249')
     return root
   }
 
@@ -623,17 +641,17 @@ export class RoadView {
       node.position.y = (lift - 1) * 0.5
     }
     const flicker = this.motion ? 0.06 * Math.sin(seconds * 5) + 0.02 * Math.sin(seconds * 13) : 0
-    this.sun.intensity = this.gathering ? 0.34 : 0.54
-    this.sky.intensity = this.gathering ? 0.62 : 0.78
+    this.sun.intensity = this.gathering ? 0.36 : 0.54
+    this.sky.intensity = this.gathering ? 0.64 : 0.78
     this.mats.get(amber)?.emissiveColor.set((this.gathering ? 0.96 : 0.7) + flicker, 0.34 + flicker, 0.05)
 
-    // Warm glow orbs at Relay Post + warm outposts.
     const lightSpots: [boolean, number, number, number][] = [
-      [!g.cold, roadSites[relaySite].x, 0.42, roadSites[relaySite].z - 0.85],
+      [!g.cold, roadSites[relaySite].x, 0.44, roadSites[relaySite].z - 1.55],
       [g.outposts.mill.open && g.outposts.mill.warmth > 0, roadSites[7].x - 1.3, 1.3, roadSites[7].z - 0.95],
       [g.outposts.timber.open && g.outposts.timber.warmth > 0, roadSites[8].x - 1.3, 1.3, roadSites[8].z - 0.95],
       [g.outposts.forge.open && g.outposts.forge.warmth > 0, roadSites[9].x - 1.3, 1.3, roadSites[9].z - 0.95],
-      [this.gathering, roadSites[relaySite].x, 0.9, roadSites[relaySite].z - 1.9],
+      [!g.celebrated, roadSites[passSite].x, 0.5, roadSites[passSite].z + 0.85],
+      [this.gathering, roadSites[relaySite].x, 0.9, roadSites[relaySite].z - 2.3],
     ]
     this.lights.forEach((m, i) => {
       const [on, x, y, z] = lightSpots[i]
@@ -663,8 +681,8 @@ export class RoadView {
       }
     }
     if (!g.cold) {
-      plume(roadSites[relaySite].x - 1.0, 2.0, roadSites[relaySite].z + 0.8)
-      plume(roadSites[relaySite].x + 2.1, 2.0, roadSites[relaySite].z + 0.8)
+      plume(roadSites[relaySite].x - 1.85, 2.0, roadSites[relaySite].z + 0.85)
+      plume(roadSites[relaySite].x + 2.95, 2.0, roadSites[relaySite].z + 0.85)
     }
     for (const kind of ['mill', 'timber', 'forge'] as const) {
       const st = g.outposts[kind]
@@ -694,8 +712,14 @@ export class RoadView {
     if (this.gathering && !this.motion) this.partyStart = -9000
     const elapsed = (now - this.partyStart) / 1000
 
-    // Convoy Homecoming animation: 2 loaded sleds roll from High Pass down the road into Relay Post!
-    const convoyRoute = [...roadPath(passSite)].reverse()
+    // Straight unobstructed convoy route from High pass right into the open foreground Arrival Square!
+    const convoyRoute: RoadPoint[] = [
+      { x: 0, z: roadSites[passSite].z + 0.9 },
+      roadSites[8],
+      roadSites[5],
+      { x: 0, z: -1.6 },
+      { x: 0, z: roadSites[relaySite].z - 0.5 },
+    ]
     const totalLen = convoyRoute.slice(1).reduce((s, p, k) => s + roadDist(convoyRoute[k], p), 0)
     const sampleRoute = (progress: number) => {
       let d = Math.max(0, Math.min(1, progress)) * totalLen
@@ -714,29 +738,70 @@ export class RoadView {
     }
 
     if (this.gathering) {
-      const leadT = Math.min(1, Math.max(0, elapsed / 5.4))
-      const trailT = Math.min(1, Math.max(0, (elapsed - 0.85) / 5.4))
-      const poses = [sampleRoute(leadT * 0.94), sampleRoute(trailT * 0.84)]
+      const leadT = Math.min(1, Math.max(0, elapsed / 4.8))
+      const trailT = Math.min(1, Math.max(0, (elapsed - 0.75) / 4.8))
+      const arrived = leadT >= 1
+      const poses = [sampleRoute(leadT), sampleRoute(trailT * 0.9)]
       this.convoySleds.forEach((s, i) => {
         s.setEnabled(true)
         const p = poses[i]
-        s.position.set(p.x + (i ? 0.55 : -0.55) * (leadT > 0.85 ? 1 : 0.25), 0.06, p.z)
-        s.rotation.y = p.rot
+        // Park side-by-side cleanly in the wide open square between the cottages!
+        const spread = arrived ? (i ? 1.15 : -1.15) : (i ? 0.45 : -0.45) * Math.max(0, (leadT - 0.7) / 0.3)
+        s.position.set(p.x + spread, 0.06, p.z + (arrived ? 0.35 : 0))
+        s.rotation.y = arrived ? Math.PI : p.rot
       })
-      // Smoothly follow the lead sled down the valley into the Relay Post.
-      this.camera.target.set(poses[0].x * 0.55, 0, poses[0].z * 0.72 - 0.9)
+      // Keep ALL THREE LIT OUTPOSTS and the open Arrival Square cleanly visible!
+      this.camera.target.set(0, 0, 1.4 - 1.5 * leadT)
       this.sled.setEnabled(false)
     } else {
       this.convoySleds.forEach(s => s.setEnabled(false))
       const sledJob = g.jobs.find(j => j.sled)
       this.sled.setEnabled(hasBarn(g))
       if (hasBarn(g) && !sledJob) {
-        this.sled.position.set(roadSites[barnSite].x - 1.35, 0.06, roadSites[barnSite].z - 0.25)
-        this.sled.rotation.y = 0.28
+        this.sled.position.set(roadSites[barnSite].x + 1.35, 0.06, roadSites[barnSite].z - 0.15)
+        this.sled.rotation.y = -0.3
       }
     }
 
-    // Position all workers (and attach the 3D sled to any active sled run!).
+    // Position the 4 recognizable rescued convoy travelers!
+    // Before celebration: visibly waiting around the signal fire above High pass!
+    // During celebration: escorting the sleds down, then stepping into the clear foreground!
+    this.travelers.forEach((t, i) => {
+      t.setEnabled(true)
+      const parts = t.getChildMeshes()
+      parts[7].setEnabled(false)
+      if (!g.celebrated && !this.gathering) {
+        const angle = (i - 1.5) * 0.55
+        t.position.set(roadSites[passSite].x + Math.sin(angle) * 1.35, 0.06, roadSites[passSite].z + 1.4 + Math.cos(angle) * 0.35)
+        t.rotation.y = Math.PI
+        this.travelerLanterns[i].setEnabled(true)
+        parts[3].rotation.x = parts[5].rotation.x = 0
+        parts[4].rotation.x = this.motion ? -0.9 + 0.35 * Math.sin(ambient * 2.5 + i) : -0.8
+        parts[6].rotation.x = -0.9
+      } else if (this.gathering) {
+        const leadT = Math.min(1, Math.max(0, elapsed / 4.8))
+        const stepOut = Math.min(1, Math.max(0, (elapsed - 4.6) / 1.2))
+        const p = sampleRoute(Math.max(0, leadT - 0.04 * i))
+        const targetX = (i - 1.5) * 0.95
+        const targetZ = roadSites[relaySite].z - 2.45
+        const x = leadT < 1 ? p.x + (i % 2 ? 0.95 : -0.95) : p.x + (targetX - p.x) * stepOut
+        const z = leadT < 1 ? p.z - (i >= 2 ? 0.9 : 0) : p.z + (targetZ - p.z) * stepOut
+        const walkStep = stepOut < 1 && this.motion ? Math.sin(elapsed * 9 + i) : 0
+        t.position.set(x, 0.06 + Math.abs(walkStep) * 0.05, z)
+        t.rotation.y = stepOut >= 1 ? Math.PI : p.rot
+        this.travelerLanterns[i].setEnabled(true)
+        parts[3].rotation.x = walkStep * 0.6
+        parts[5].rotation.x = -walkStep * 0.6
+        parts[4].rotation.x = stepOut >= 1 && this.motion ? -0.85 + 0.5 * Math.sin(ambient * 3 + i) : -0.8
+        parts[6].rotation.x = -0.9
+      } else {
+        // After Keep tending: travelers resting warmly by the Relay Post hearth!
+        t.position.set(roadSites[relaySite].x + (i - 1.5) * 0.85, 0.06, roadSites[relaySite].z - 2.35)
+        t.rotation.y = Math.PI
+        this.travelerLanterns[i].setEnabled(false)
+      }
+    })
+
     const openByWorker = (id: number) => {
       if (id < 4) return { active: true, tetheredAt: -1 }
       for (const kind of ['mill', 'timber', 'forge'] as const) {
@@ -753,7 +818,7 @@ export class RoadView {
       r.setEnabled(status.active)
       if (!status.active) return
       const j = g.jobs.find(t => t.id === i)
-      const origin = { x: roadSites[relaySite].x + ((i % 4) - 1.5) * 0.65, z: roadSites[relaySite].z - (1.65 + Math.floor(i / 4) * 0.55) }
+      const origin = { x: roadSites[relaySite].x + ((i % 5) - 2) * 0.62, z: roadSites[relaySite].z - (2.1 + Math.floor(i / 5) * 0.52) }
       let x = origin.x
       let z = origin.z
       let step = 0
@@ -761,22 +826,14 @@ export class RoadView {
       let loaded = false
 
       if (this.gathering) {
-        const leadT = Math.min(1, Math.max(0, elapsed / 5.4))
-        const p = sampleRoute(Math.max(0, leadT - 0.04 * (i % 3)))
-        if (i < 4) {
-          x = p.x + (i % 2 ? 0.9 : -0.9)
-          z = p.z - (i >= 2 ? 1.0 : -0.2)
-          step = leadT < 1 ? Math.sin(elapsed * 9 + i) : 0
-          r.rotation.y = leadT < 1 ? p.rot : Math.PI
-        } else {
-          // Village welcoming crew at Relay post square.
-          x = roadSites[relaySite].x + (i - 6.5) * 0.68
-          z = roadSites[relaySite].z - 2.25
-          r.rotation.y = 0
-          chop = this.motion ? -0.7 + 0.5 * Math.sin(ambient * 3 + i) : 0
-        }
+        // Welcoming semicircle in the wide open foreground facing the arriving sleds & travelers!
+        const side = i < 5 ? -1 : 1
+        const slot = i % 5
+        x = roadSites[relaySite].x + side * (2.25 + slot * 0.42)
+        z = roadSites[relaySite].z - 1.25 - slot * 0.42
+        r.rotation.y = side * -1.1
+        chop = this.motion ? -0.75 + 0.5 * Math.sin(ambient * 3 + i) : 0
       } else if (status.tetheredAt >= 0) {
-        // Tethered neighbor visibly huddled by their cold outpost doorway!
         const s = roadSites[status.tetheredAt]
         x = s.x + 0.72
         z = s.z - 1.05

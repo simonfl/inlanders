@@ -1,18 +1,18 @@
 import {
   activeWorkerIds,
   barnSite,
-  centerDrift,
-  eastDrift,
   freshRoad,
   hasBarn,
+  hauledCount,
   iceSite,
   ironRunners,
-  millSite,
+  maxBreakCrews,
   openOutpostCount,
   outpostList,
   outpostMeta,
   passSite,
   relaySite,
+  roadActionDuration,
   roadApply,
   roadAvailable,
   roadBusy,
@@ -30,19 +30,17 @@ import {
   roadQty,
   roadReplay,
   roadSites,
+  roadTick,
   roadTitle,
+  sledInUse,
   spruceSite,
   tetheredCount,
   timberWarm,
   totalPopulation,
   turnLength,
-  untilCold,
   warmOutpostCount,
-  westDrift,
-  roadTick,
   type OutpostKind,
   type RoadAction,
-  type RoadBuilding,
   type RoadGame,
   type RoadOrder,
   type RoadTrace,
@@ -65,7 +63,7 @@ type RoadRecord = {
   gathering?: boolean
 }
 
-const storage = 'inlanders-road-1'
+const storage = 'inlanders-road-2'
 
 function checksum(g: RoadGame) {
   let h = 17
@@ -161,7 +159,6 @@ export function startWinterRoad(root: Element) {
   let paused = true
   let speed = 1
   let selected = -1
-  let building: RoadBuilding | null = null
   let offline = false
   let watchedJob: RoadGame['jobs'][number] | undefined
   let part = 0
@@ -212,7 +209,7 @@ export function startWinterRoad(root: Element) {
         Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 22 &&
         (btn.id === 'play' ||
           (btn !== tap.button &&
-            btn.matches('footer button,[data-action=pause],[data-action=cancel],[data-confirm-plan],#sheet [data-reset]')))
+            btn.matches('footer button,[data-action=pause],[data-action=cancel],#sheet [data-reset]')))
       ) {
         event.stopPropagation()
         return
@@ -362,9 +359,9 @@ export function startWinterRoad(root: Element) {
         totalPopulation(game) +
         ' neighbors · ' +
         openOutpostCount(game) +
-        '/3 outposts · Cold turn ' +
-        roadDay(game) +
-        '</p>' +
+        '/3 outposts · ' +
+        hauledCount(game) +
+        '/3 sled cargoes</p>' +
         '<p class="fine"><span id="save-status">' +
         menuStatus() +
         '</span><br>Orders, view and marks sync to your playtest laptop.<br>Build ' +
@@ -433,9 +430,10 @@ export function startWinterRoad(root: Element) {
     const st = game.outposts[kind]
     const meta = outpostMeta[kind]
     const name = roadSites[meta.site].name
-    if (!st.open) return '○ ' + name + ' · Snowed in · Reopen: ' + resources(meta.openCost) + ' (' + meta.shortPerk + ')'
-    if (st.warmth === 0) return '❄ ' + name + ' · COLD (0/3) · 1 hand tending stove · Needs relief!'
-    return '✓ ' + name + ' · Warm (' + st.warmth + '/3) · ' + meta.shortPerk
+    if (!st.open) return '○ ' + name + ' · Snowed in · ' + resources(meta.openCost) + ' (' + meta.shortPerk + ')'
+    const cargo = st.hauled ? '✓ ' + meta.haulName : '◆ ' + meta.haulName + ' waiting'
+    if (st.warmth === 0) return '❄ ' + name + ' · COLD (0/3) · 1 hand at stove · ' + cargo
+    return '✓ ' + name + ' · Warm ' + st.warmth + '/3 · ' + cargo
   }
 
   function convoyMenu() {
@@ -444,7 +442,7 @@ export function startWinterRoad(root: Element) {
     const o: RoadOrder = { at: passSite, action: 'convoy' }
     const why = roadIssue(game, o)
     const launch = button(
-      'Lead the convoy home · 10 food + 6 logs',
+      'Lead the convoy home · 8 food + 4 logs',
       preview ? preview.food + ' food and ' + roadQty(preview.logs, 'logs') + ' left at Relay post' : why || '',
       () => {
         modal.close()
@@ -472,21 +470,18 @@ export function startWinterRoad(root: Element) {
         n.turnFood +
         ' food and ' +
         roadQty(n.turnLogs, 'logs') +
-        '.<br>All three valley lanterns are lit to guide the sleds down the High pass.</p>',
+        '.<br>Flour crates, pass stakes, and tow chains are staged at the post, and all three valley lanterns are lit.</p>',
       [wait, launch]
     )
   }
 
+  // Compact goal sheet with zero duplicated rows or buttons.
   function goal() {
     if (game.celebrated) {
       revisit()
       return
     }
     const step = roadNextStep(game)
-    const go = (i: number) => () => {
-      modal.close()
-      select(i)
-    }
     const buttons: HTMLButtonElement[] = [
       button(step.label, roadSites[step.at]?.name || 'Road', () => {
         modal.close()
@@ -495,12 +490,15 @@ export function startWinterRoad(root: Element) {
       }),
       back(),
     ]
-    if (!hasBarn(game) && step.at !== barnSite) buttons.push(button('Sled barn', caption(barnSite), go(barnSite)))
-    for (const kind of ['mill', 'timber', 'forge'] as const) {
-      const at = outpostMeta[kind].site
-      if (step.at !== at) buttons.push(button(roadSites[at].name, caption(at), go(at)))
+    if (!hasBarn(game) && step.at !== barnSite) {
+      buttons.push(
+        button('Sled barn', roadPrice(game, barnSite, 'barn').logs + ' logs · hauls & Auto-sled', () => {
+          modal.close()
+          select(barnSite)
+        })
+      )
     }
-    buttons.push(button('Road plan', 'Cold turn & outposts', report))
+    buttons.push(button('Road plan', 'Cold turn & outpost details', report))
     sheet(
       roadTitle,
       '<p>' +
@@ -510,9 +508,9 @@ export function startWinterRoad(root: Element) {
         '<br>' +
         outpostLine('forge') +
         '</p><p>' +
-        (hasBarn(game) ? '✓ Sled barn built' : '○ Build Sled barn for fast sled runs & Auto-sled') +
-        '<br>' +
-        (game.passCleared ? '✓ High pass cleared' : '○ Clear High pass (Center drift + 6 logs + 4 hands)') +
+        (hasBarn(game) ? '✓ Sled barn built' : '○ Sled barn (' + roadPrice(game, barnSite, 'barn').logs + ' logs)') +
+        ' · ' +
+        (game.passCleared ? '✓ High pass open' : '○ High pass (pass stakes + 4 logs + 4 hands)') +
         '</p>',
       buttons
     )
@@ -551,7 +549,7 @@ export function startWinterRoad(root: Element) {
         outpostLine('timber') +
         '<br>' +
         outpostLine('forge') +
-        '</p><details><summary>Winter road tips & recent news</summary><p>Every 60s a cold turn settles Relay post upkeep and drops each reopened outpost by 1 warmth. At 0/3 an outpost goes cold and 1 neighbor stays home tending the stove until relieved. Build the Sled barn for fast sled runs and Auto-sled patrol.</p><p>' +
+        '</p><details><summary>Winter road rules & recent news</summary><p>One trail-breaking crew works at a time until Timber camp opens (2 crews at 2× speed). Reopened outposts start at 2/3 warmth and drop 1 every 50s cold turn. At 0/3 an outpost goes cold and 1 neighbor tends the stove until relieved. Build the Sled barn to haul all three rescue cargoes and run Auto-sled patrol.</p><p>' +
         game.log.slice(0, 4).join('<br>') +
         '</p></details>',
       [
@@ -587,8 +585,8 @@ export function startWinterRoad(root: Element) {
     view.home()
     el('supper').querySelector('h1')!.textContent = 'The winter road is open'
     const first = game.firstOutpost ? roadSites[outpostMeta[game.firstOutpost].site].name : 'the valley'
-    el('supper').querySelector('p')!.textContent = 'The convoy rolled home past three lit outposts · first reopened: ' + first
-    el('supperYear').textContent = 'Winter road open · Cold turn ' + (Math.floor(game.celebrated / turnLength) + 1)
+    el('supper').querySelector('p')!.textContent = 'Four travelers rolled home past three lit outposts · first opened: ' + first
+    el('supperYear').textContent = 'Convoy home · Cold turn ' + (Math.floor(game.celebrated / turnLength) + 1)
     el('supper').querySelector('h1')!.focus({ preventScroll: true })
     render()
   }
@@ -597,9 +595,9 @@ export function startWinterRoad(root: Element) {
     const first = game.firstOutpost ? roadSites[outpostMeta[game.firstOutpost].site].name : 'the first outpost'
     const coldNote =
       game.coldEvents === 0
-        ? 'Not a single reopened hearth went dark along the valley.'
+        ? 'Every reopened hearth stayed lit through the cold turns.'
         : game.coldRecoveries >= game.coldEvents
-          ? 'When the cold snapped, the road crew rallied and relit ' + roadQty(game.coldRecoveries, 'hearths') + '.'
+          ? 'When the cold snapped, the crew rallied and relit ' + roadQty(game.coldRecoveries, 'hearths') + '.'
           : 'You fought through ' + roadQty(game.coldEvents, 'cold snaps') + ' to keep the valley open.'
     const stores = game.convoyStores
     const margin = stores?.shortage
@@ -607,9 +605,9 @@ export function startWinterRoad(root: Element) {
       : 'With ' + (stores?.food ?? game.stock.food) + ' food and ' + roadQty(stores?.logs ?? game.stock.logs, 'logs') + ' left in store, the Relay post stayed warm.'
     sheet(
       'The winter convoy came home',
-      '<p>You broke trail first to <b>' +
+      '<p>You chose <b>' +
         first +
-        '</b>, earned the winter sled, and lit all three outposts before bringing the stranded sleds down from High pass.</p><p>' +
+        '</b> first, earned the sled, hauled flour crates, pass stakes, and tow chains back to the post, and led the four stranded travelers home from High pass.</p><p>' +
         coldNote +
         ' ' +
         margin +
@@ -617,7 +615,7 @@ export function startWinterRoad(root: Element) {
         fmt(game.celebrated) +
         ' · ' +
         totalPopulation(game) +
-        ' neighbors on the road</p>',
+        ' neighbors & 4 travelers at the hearth</p>',
       [
         button('Back to the convoy', '', () => modal.close()),
         level1Btn(),
@@ -649,29 +647,38 @@ export function startWinterRoad(root: Element) {
     const site = roadSites[i]
     const p = game.plots[i]
     const j = roadBusy(game, i)
-    if (j) return j.what + ' · ' + (j.work + 2 * j.walk - j.age) + 's'
+    if (j) return j.what + ' · ' + (j.work + 2 * j.walk - j.age) + 's left'
     if (site.terrain === 'relay') {
       const n = roadNeeds(game)
-      return totalPopulation(game) + ' neighbors · next cold turn: ' + n.turnFood + ' food, ' + roadQty(n.turnLogs, 'logs')
+      return totalPopulation(game) + ' neighbors · next cold: ' + n.turnFood + ' food, ' + roadQty(n.turnLogs, 'logs')
     }
     if (site.terrain === 'trees') {
       if (p.building === 'shed') return p.rest ? 'Paused' : 'Auto · +4 logs up to 18'
-      return 'Manual +4 logs · or build Wood shed (6 logs)'
+      return 'Cut +4 logs (' + roadActionDuration(game, i, 'cut') + 's) · or Wood shed (6 logs)'
     }
     if (site.terrain === 'fish') {
       if (p.building === 'shanty') return p.rest ? 'Paused' : 'Auto · +4 food up to 18'
-      return 'Manual +4 food · or build Ice shanty (6 logs)'
+      return 'Ice fish +4 food (' + roadActionDuration(game, i, 'fish') + 's) · or Ice shanty (6 logs)'
     }
     if (site.terrain === 'barn') {
       if (p.building === 'barn') {
-        return (p.autoSled ? 'Auto-sled ON · keeps outposts warm' : 'Manual sled runs only') + (ironRunners(game) ? ' · Iron runners' : '')
+        return (
+          (p.autoSled ? 'Auto-sled ON' : 'Manual sled only') +
+          (sledInUse(game) ? ' · sled out on road' : ' · sled ready') +
+          (ironRunners(game) ? ' · iron runners' : '')
+        )
       }
       const cost = roadPrice(game, barnSite, 'barn').logs!
-      return 'Build for ' + cost + ' logs · fast sled runs & Auto-sled' + (game.outposts.forge.open ? ' (Forge discount!)' : '')
+      return 'Build for ' + cost + ' logs (' + roadActionDuration(game, i, 'barn') + 's) · hauls rescue cargo & Auto-sled'
     }
     if (site.terrain === 'drift') {
       if (p.cleared) return 'Road packed & open'
-      return 'Snowdrift blocking trail · ' + (timberWarm(game) ? '8s (Timber bonus)' : '16s') + ' to break'
+      return (
+        'Snowdrift blocking trail · ' +
+        roadActionDuration(game, i, 'break') +
+        's round trip' +
+        (maxBreakCrews(game) === 1 ? ' (1 trail crew)' : ' (2 crews · 2×)')
+      )
     }
     if (site.terrain === 'outpost' && site.outpost) {
       const st = game.outposts[site.outpost]
@@ -680,16 +687,21 @@ export function startWinterRoad(root: Element) {
       if (!st.open) {
         return (blocked ? 'Break ' + roadSites[site.drift!].name + ' first · ' : 'Reopen: ' + resources(meta.openCost) + ' · ') + meta.perk
       }
-      if (st.warmth === 0) return 'COLD (0/3) · 1 hand tending stove · Relieve for ' + resources(roadPrice(game, i, 'resupply'))
-      return 'Warm (' + st.warmth + '/3) · ' + meta.shortPerk + (st.warmth < 3 ? ' · Top up: ' + resources(roadPrice(game, i, 'resupply')) : '')
+      if (st.warmth === 0) return 'COLD (0/3) · 1 hand at stove · Relieve for ' + resources(roadPrice(game, i, 'resupply'))
+      const cargoNote = st.hauled ? meta.haulName + ' home' : meta.haulName + ' ready for sled'
+      return 'Warm ' + st.warmth + '/3 · ' + cargoNote + ' · ' + meta.shortPerk
     }
     if (site.terrain === 'pass') {
       if (game.celebrated) return 'Winter convoy brought home!'
       if (game.passBooked) return crewStatus(game)
-      if (!game.passCleared) return 'Ice drift · needs Center drift, 6 logs & 4 hands'
+      if (!game.passCleared) {
+        return game.outposts.timber.hauled
+          ? 'Ice barrier · 4 logs & 4 hands (' + roadActionDuration(game, i, 'clearPass') + 's round trip)'
+          : 'Four travelers stranded · haul pass stakes from Timber camp first'
+      }
       return roadConvoyReady(game)
-        ? 'Ready! Lead the convoy home (10 food + 6 logs)'
-        : roadIssue(game, { at: passSite, action: 'convoy' }) || 'Prepare 10 food + 6 logs'
+        ? 'Ready! Lead 4 travelers home (8 food + 4 logs)'
+        : roadIssue(game, { at: passSite, action: 'convoy' }) || 'Prepare 8 food + 4 logs'
     }
     return ''
   }
@@ -704,7 +716,6 @@ export function startWinterRoad(root: Element) {
     watchedJob = watch
     selected = i
     view.selected = i
-    building = null
     record('site ' + i)
     render()
     if (i >= 0 && !watch) {
@@ -729,12 +740,11 @@ export function startWinterRoad(root: Element) {
     run.trace.orders.push({ ...o, time: game.time })
     if (enabled) {
       unlock()
-      sounds?.cue(o.action === 'break' || o.action === 'clearPass' ? 'snow' : o.action === 'convoy' ? 'sled' : 'place')
+      sounds?.cue(o.action === 'break' || o.action === 'clearPass' ? 'snow' : o.action === 'convoy' || o.action === 'haul' ? 'sled' : 'place')
     }
     say(game.log[0] || 'Order sent · ' + roadSites[o.at].name)
     selected = -1
     view.selected = -1
-    building = null
     if (o.action === 'convoy') {
       hideAt = 0
       ending(true)
@@ -750,29 +760,36 @@ export function startWinterRoad(root: Element) {
     const why = roadIssue(game, o)
     const cost = roadPrice(game, i, a)
     const costStr = resources(cost)
-    const isBuild = a === 'shed' || a === 'shanty' || a === 'barn'
+    const dur = roadActionDuration(game, i, a)
+    const durTag = dur ? ' · ' + dur + 's' : ''
 
     let title = ''
     let sub = why || ''
     if (a === 'cut') {
       title = 'Cut wood'
-      sub = why || '+4 logs'
+      sub = why || '+4 logs' + durTag
     } else if (a === 'fish') {
       title = 'Ice fish'
-      sub = why || '+4 food'
-    } else if (isBuild) {
-      title = roadPlans[a].name
-      sub = why || costStr
+      sub = why || '+4 food' + durTag
+    } else if (a === 'shed' || a === 'shanty' || a === 'barn') {
+      title = 'Build ' + roadPlans[a].name
+      sub = why || costStr + durTag
     } else if (a === 'break') {
       title = 'Break trail'
-      sub = why || (timberWarm(game) ? '8s · Timber bonus' : '16s · open road')
+      sub = why || (timberWarm(game) ? '2× speed' : 'Open road') + durTag
     } else if (a === 'reopen') {
-      title = hasBarn(game) ? 'Sled · Reopen' : 'Carry · Reopen'
-      sub = why || costStr + ' · +2 hands'
+      const useSled = hasBarn(game) && !sledInUse(game)
+      title = useSled ? 'Sled · Reopen' : 'Carry · Reopen'
+      sub = why || costStr + durTag
+    } else if (a === 'haul') {
+      const kind = roadSites[i].outpost!
+      const meta = outpostMeta[kind]
+      title = meta.haulLabel
+      sub = why || '+' + resources(meta.haulGain) + durTag
     } else if (a === 'resupply') {
       const st = roadSites[i].outpost ? game.outposts[roadSites[i].outpost!] : undefined
       title = st?.warmth === 0 ? 'Relieve cold' : 'Top up (3/3)'
-      sub = why || costStr + (hasBarn(game) ? ' · sled' : ' · on foot')
+      sub = why || costStr + durTag
     } else if (a === 'autoSled' || a === 'stopSled') {
       title = a === 'autoSled' ? 'Auto-sled ON' : 'Auto-sled OFF'
       sub = a === 'autoSled' ? 'Auto-relieve low outposts' : 'Switch to manual runs'
@@ -781,7 +798,7 @@ export function startWinterRoad(root: Element) {
       sub = p.rest ? 'Restart auto trips' : 'Pause after trip'
     } else if (a === 'clearPass') {
       title = roadAvailable(game) < 4 ? 'Gather 4 hands' : 'Clear High pass'
-      sub = why || costStr + ' · 4 hands'
+      sub = why || costStr + ' · 4 hands' + durTag
     } else if (a === 'convoy') {
       title = 'Lead convoy home'
       sub = why || costStr
@@ -794,29 +811,16 @@ export function startWinterRoad(root: Element) {
       title,
       sub,
       () => {
-        if (isBuild && building !== a) {
-          if (enabled) {
-            unlock()
-            sounds?.cue('select')
-          }
-          building = a
-          render()
-          return
-        }
         if (a === 'convoy') {
           convoyMenu()
           return
         }
         execute(o)
       },
-      !!why && !(isBuild && !building)
+      !!why
     )
     b.dataset.action = a
-    if (building === a) {
-      b.dataset.confirmPlan = a
-      b.className = 'primary'
-      b.firstChild!.textContent = 'Build ' + title
-    }
+    if ((a === 'barn' || a === 'haul' || a === 'convoy') && !why) b.className = 'primary'
     return b
   }
 
@@ -831,37 +835,38 @@ export function startWinterRoad(root: Element) {
         ? game.passBooked
           ? 'High pass timber held · gathering 4 hands'
           : step.label
-        : building
-          ? roadPlans[building].name + ' · ' + roadPlans[building].info
-          : roadSites[i].name + ' · ' + caption(i)
+        : roadSites[i].name + ' · ' + caption(i)
 
     const coldOut = outpostList(game).find(o => o.open && o.warmth === 0)
+    const haulOut = hasBarn(game) ? outpostList(game).find(o => o.open && !o.hauled && o.warmth > 0 && !roadBusy(game, outpostMeta[o.kind].site)) : undefined
     const actions: HTMLButtonElement[] = relief
       ? [button(roadSites[i].name, 'Site orders', () => select(i)), button('Back', '', () => select(-1))]
       : i < 0
         ? [
-            button('Firewood', game.plots[spruceSite].building ? 'Wood shed' : 'Cut +4 logs', () => select(spruceSite)),
-            button('Ice hole', game.plots[iceSite].building ? 'Ice shanty' : 'Fish +4 food', () => select(iceSite)),
+            button('Firewood', game.plots[spruceSite].building ? 'Wood shed' : '+4 logs · ' + roadActionDuration(game, spruceSite, 'cut') + 's', () => select(spruceSite)),
+            button('Ice hole', game.plots[iceSite].building ? 'Ice shanty' : '+4 food · ' + roadActionDuration(game, iceSite, 'fish') + 's', () => select(iceSite)),
             coldOut
               ? button('Cold outpost!', roadSites[outpostMeta[coldOut.kind].site].name, () => select(outpostMeta[coldOut.kind].site))
-              : button(
-                  'Sled barn',
-                  hasBarn(game) ? (game.plots[barnSite].autoSled ? 'Auto-sled ON' : 'Manual sled') : roadPrice(game, barnSite, 'barn').logs + ' logs',
-                  () => select(barnSite)
-                ),
-            button('High pass', game.passCleared ? 'Convoy' : '4 hands', () => select(passSite)),
+              : haulOut
+                ? button('Sled haul', outpostMeta[haulOut.kind].haulName, () => select(outpostMeta[haulOut.kind].site))
+                : button(
+                    'Sled barn',
+                    hasBarn(game) ? (game.plots[barnSite].autoSled ? 'Auto-sled ON' : 'Manual sled') : roadPrice(game, barnSite, 'barn').logs + ' logs',
+                    () => select(barnSite)
+                  ),
+            button('High pass', game.passCleared ? 'Convoy' : hauledCount(game) + '/3 cargoes', () => select(passSite)),
           ]
         : [
             ...(i === passSite && game.celebrated
               ? [button('Revisit the convoy', 'Homecoming', revisit)]
-              : (building ? [building] : roadOptions(game, i)).map(a => actionBtn(i, a))),
+              : roadOptions(game, i).map(a => actionBtn(i, a))),
             ...(roadSites[i].drift !== undefined && !game.plots[roadSites[i].drift!].cleared
               ? [button('Go to ' + roadSites[roadSites[i].drift!].name, 'Break trail first', () => select(roadSites[i].drift!))]
               : []),
-            button('Back', '', () => (building ? select(i) : select(-1))),
+            button('Back', '', () => select(-1)),
           ]
 
-    const stamp = [i, building, actions.map(a => a.outerHTML)].join()
+    const stamp = [i, actions.map(a => a.outerHTML)].join()
     if (stamp !== key) {
       el('actions').replaceChildren(...actions)
       key = stamp
@@ -904,10 +909,13 @@ export function startWinterRoad(root: Element) {
       '<span class="target">/' +
       n.logs +
       '</span></b></span>' +
-      '<span>outposts <b class="' +
+      '<span>posts <b class="' +
       (coldCount ? 'low' : '') +
       '">' +
       warmOutpostCount(g) +
+      '/3</b></span>' +
+      '<span>cargo <b>' +
+      hauledCount(g) +
       '/3</b></span>'
 
     el('aim').textContent = 'Cold in ' + fmt(n.until)
@@ -962,10 +970,12 @@ export function startWinterRoad(root: Element) {
       const j = roadBusy(g, i)
       const out = s.outpost ? g.outposts[s.outpost] : undefined
       const blocked = s.drift !== undefined && !g.plots[s.drift].cleared
-      const quiet = (i === relaySite || (s.terrain === 'drift' && p.cleared) || (out?.open && out.warmth === 3)) && !j && selected !== i
+      const quiet = (i === relaySite || (s.terrain === 'drift' && p.cleared) || (out?.open && out.hauled && out.warmth >= 2)) && !j && selected !== i
       const isCold = !!out && out.open && out.warmth === 0
+      const hasCargo = !!out && out.open && !out.hauled && out.warmth > 0 && hasBarn(g)
       pin.className =
         (isCold ? 'cold ' : '') +
+        (hasCargo ? 'fertile ' : '') +
         (quiet ? 'quiet ' : '') +
         (selected === i ? 'active ' : '') +
         (j ? 'working ' : '') +
@@ -991,7 +1001,9 @@ export function startWinterRoad(root: Element) {
                       ? '✦'
                       : out.warmth === 0
                         ? '!'
-                        : String(out.warmth)
+                        : !out.hauled
+                          ? '◆'
+                          : String(out.warmth)
                     : g.passCleared
                       ? '★'
                       : '▲'
@@ -1009,10 +1021,10 @@ export function startWinterRoad(root: Element) {
     for (let i = 0; i < n; i++) {
       const before = game.log[0]
       const jobs = game.jobs.length
-      const opens = openOutpostCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
+      const milestones = openOutpostCount(game) + hauledCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
       roadTick(game)
-      const opensAfter = openOutpostCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
-      if (enabled && opensAfter > opens) sounds?.cue(hasBarn(game) && opensAfter === opens + 1 ? 'sled' : 'finish')
+      const after = openOutpostCount(game) + hauledCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
+      if (enabled && after > milestones) sounds?.cue(hasBarn(game) && hauledCount(game) > 0 ? 'sled' : 'finish')
       if (before !== game.log[0]) say(game.log[0])
       if (stop && (before !== game.log[0] || jobs !== game.jobs.length || game.time % turnLength === 0)) break
     }
@@ -1136,7 +1148,7 @@ export function startWinterRoad(root: Element) {
     if (!restored) {
       sheet(
         roadTitle,
-        '<p>Your Relay post is already warm, but snowdrifts cut off three inland families and a convoy stranded above High pass. Break trail, choose which outpost to reopen first, earn the winter sled, and bring the convoy home.</p>' +
+        '<p>Four travelers are stranded above High pass, and snowdrifts cut off three inland families. Pick one trail to break first, build the sled barn to haul each household’s rescue cargo, keep the hearths warm through 50s cold turns, and bring the convoy home.</p>' +
           '<p class="fine">' +
           (savedOk
             ? 'Orders, view and marks save here and sync to your laptop.'
