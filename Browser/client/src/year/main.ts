@@ -95,6 +95,7 @@ function save(leaving=false){
   mirror?.queue(payload,leaving)
 }
 let paused=true,speed=1,selected=-1,building:Plan|null=null,confirmRemove=false,offline=false
+let frameDirty=true,lastInputAt=performance.now(),lastFrameAt=0
 let watchedJob:Game['jobs'][number]|undefined
 let clock=0,part=0,last=performance.now(),message='',hideAt=0
 let audio:AudioContext|undefined,sounds:VillageSound|undefined,music:RiverMusic|undefined
@@ -870,6 +871,7 @@ const pins=sites.map((s,i)=>{
   el('pins').append(pin);return pin
 })
 function render(){
+  frameDirty=true
   const g=game,n=needs(g),k=season(g)
   root.setAttribute('data-time',String(g.time))
   root.setAttribute('data-season',seasons[k])
@@ -1018,9 +1020,20 @@ if(!restored){
 else say(checkpoint.recovered?'Recovered last good save · paused':'Village restored · paused')
 }
 let lastSave=0,lastCue=0
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const touchFrame=()=>{frameDirty=true;lastInputAt=performance.now()}
+window.addEventListener('resize',touchFrame)
+modal.addEventListener('close',touchFrame)
+reducedMotion.addEventListener('change',touchFrame)
+view.canvas.parentElement!.addEventListener('pointerdown',touchFrame,{passive:true})
+view.canvas.parentElement!.addEventListener('pointermove',touchFrame,{passive:true})
+view.canvas.parentElement!.addEventListener('wheel',touchFrame,{passive:true})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)touchFrame()})
 view.engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now
-  if(!paused&&!modal.open&&!document.hidden){
+  const audible=scoreOn&&enabled&&!document.hidden
+  if(document.hidden){music?.update(false,false,upriver);return}
+  if(!paused&&!modal.open){
     clock+=dt;part+=dt*speed
     if(part>=1){
       const n=Math.floor(part);part-=n
@@ -1041,9 +1054,15 @@ view.engine.runRenderLoop(()=>{
       }
     }
   }
-  const audible=scoreOn&&enabled&&!document.hidden
   music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering,upriver)
   if(!modal.open)stopDelivery()
+  const news=view.gathering||now>=hideAt?'':message
+  if(el('news').textContent!==news)el('news').textContent=news
+  const active=!paused||view.gathering||!!view.delivery
+  if(!active&&!frameDirty&&now-lastInputAt>=450){
+    if(modal.open||reducedMotion.matches||now-lastFrameAt<125)return
+  }
+  frameDirty=false;lastFrameAt=now
   view.render(game,part,clock)
   if(view.delivery)followCarrier()
   else if(!view.gathering){
@@ -1055,7 +1074,5 @@ view.engine.runRenderLoop(()=>{
       pin.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)'
     })
   }
-  const news=view.gathering||now>=hideAt?'':message
-  if(el('news').textContent!==news)el('news').textContent=news
 })
 }

@@ -168,6 +168,9 @@ export function startWinterRoad(root: Element) {
   let paused = true
   let speed = 1
   let selected = -1
+  let frameDirty = true
+  let lastInputAt = performance.now()
+  let lastFrameAt = 0
   let offline = false
   let announcedReady = false
   let watchedJob: RoadGame['jobs'][number] | undefined
@@ -877,6 +880,7 @@ export function startWinterRoad(root: Element) {
   })
 
   function render() {
+    frameDirty = true
     const g = game
     const n = roadNeeds(g)
     root.setAttribute('data-time', String(g.time))
@@ -1163,11 +1167,30 @@ export function startWinterRoad(root: Element) {
 
   let lastSave = 0
   let lastCue = 0
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const touchFrame = () => {
+    frameDirty = true
+    lastInputAt = performance.now()
+  }
+  window.addEventListener('resize', touchFrame)
+  modal.addEventListener('close', touchFrame)
+  reducedMotion.addEventListener('change', touchFrame)
+  view.canvas.parentElement!.addEventListener('pointerdown', touchFrame, { passive: true })
+  view.canvas.parentElement!.addEventListener('pointermove', touchFrame, { passive: true })
+  view.canvas.parentElement!.addEventListener('wheel', touchFrame, { passive: true })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) touchFrame()
+  })
   view.engine.runRenderLoop(() => {
     const now = performance.now()
     const dt = Math.min(0.25, (now - last) / 1000)
     last = now
-    if (!paused && !modal.open && !document.hidden) {
+    const audible = scoreOn && enabled && !document.hidden
+    if (document.hidden) {
+      music?.update(false, false, false)
+      return
+    }
+    if (!paused && !modal.open) {
       part += dt * speed
       if (part >= 1) {
         const n = Math.floor(part)
@@ -1201,8 +1224,15 @@ export function startWinterRoad(root: Element) {
         }
       }
     }
-    const audible = scoreOn && enabled && !document.hidden
     music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, false)
+    const news = view.gathering || now >= hideAt ? '' : message
+    if (el('news').textContent !== news) el('news').textContent = news
+    const active = !paused || view.gathering
+    if (!active && !frameDirty && now - lastInputAt >= 450) {
+      if (modal.open || reducedMotion.matches || now - lastFrameAt < 125) return
+    }
+    frameDirty = false
+    lastFrameAt = now
     view.render(game, part)
     if (!view.gathering) {
       const points = roadSites.map((s, i) =>
@@ -1213,7 +1243,5 @@ export function startWinterRoad(root: Element) {
         pin.style.transform = 'translate(' + Math.round(p.x - 22) + 'px,' + Math.round(p.y - 22) + 'px)'
       })
     }
-    const news = view.gathering || now >= hideAt ? '' : message
-    if (el('news').textContent !== news) el('news').textContent = news
   })
 }
