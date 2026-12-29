@@ -10,3 +10,4 @@
 - When direction is questioned, assess it before routine implementation. Reuse the independent review of an unchanged build and seek the missing evidence instead of repeatedly convening the same review.
 - Human play and preference inform experience acceptance. Keep that evidence distinct from scripted simulations, actual agent UI interaction, source inspection and audiovisual observation. Hold expansion when the active design question lacks evidence.
 - Save backward compatibility is not required. Personal saves are disposable. Keep current-format saves correct and do not delete unrelated data.
+- Clean up temporary browser subagents, headless Chrome profiles, and cron watchers when a round or playtest finishes (leaving only the single live `BrowserServer` needed for play) so idle tabs and render loops do not linger in the background.
