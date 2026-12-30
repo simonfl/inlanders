@@ -1525,8 +1525,12 @@ export function startLongLots(root: Element, headland = false) {
       const traded = game.tradesDone
       lotTick(game)
       const builtAfter = game.plots.filter(p => p.building).length
-      if (enabled && game.tradesDone > traded) sounds?.cue('welcome')
-      else if (enabled && builtAfter > builtBefore) sounds?.cue('finish')
+      if (enabled && sounds) {
+        if (game.tradesDone > traded) {
+          // The optional welcome sample may be absent, including offline.
+          if (!sounds.cue('welcome')) sounds.cue('finish')
+        } else if (builtAfter > builtBefore) sounds.cue('finish')
+      }
       if ([0, 100, 200, 280].includes(lotDay(game))) {
         save()
         milestone()
@@ -1566,6 +1570,7 @@ export function startLongLots(root: Element, headland = false) {
     render()
   }
   el('next').onclick = () => {
+    unlock()
     hideAt = 0
     paused = true
     progress(120, true)
