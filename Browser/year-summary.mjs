@@ -39,7 +39,7 @@ async function summarize(input){
       if(t<trace.base.time)return {time:t,detail:'Before the retained checkpoint'}
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
-    console.log(JSON.stringify({id,level:4,revision:run.revision,from:trace.base.time,through:time,
+    console.log(JSON.stringify({id,level:end.map==='headland'?5:4,revision:run.revision,from:trace.base.time,through:time,
       chartered:end.celebrated||null,arrival:end.arrival,
       ...describe(end),retainedOrders:trace.orders,moments},null,2))
     return

@@ -14,6 +14,7 @@ export type LotSite = LotPoint & {
 }
 
 export const lotsTitle = 'The long lots'
+export const headlandTitle = 'Pointe-aux-Roches'
 export const lotYearLength = 400 // Spring 100, Summer 100, Autumn 80, Winter 120 (4 nights @ 30s)
 export const lotSeasons = ['Spring', 'Summer', 'Autumn', 'Winter'] as const
 export const lotNames = [
@@ -24,6 +25,7 @@ export const lotNames = [
 
 export const hearthLot = 0
 export const bluffLot = 18
+export const headlandBluffLot = 12
 
 export const lotSites: LotSite[] = [
   // Row 1 — Waterfront (z = -4.2 .. -4.4)
@@ -50,6 +52,39 @@ export const lotSites: LotSite[] = [
   { name: 'North ridge', x: 2.6, z: 8.1, terrain: 'woods' },
   { name: 'Limestone bluff', x: 7.8, z: 8.1, terrain: 'rock' },
 ]
+
+// Level 5: Pointe-aux-Roches — narrow rocky headland with ONLY TWO sheltered coves (both visible on phone!).
+// A second fishing pier competes directly with the Stone wharf berth, with reversible dismantling & upland farming.
+export const headlandSites: LotSite[] = [
+  // Row 1 — Rocky Point & Two Sheltered Coves (z = -4.1 .. -4.4)
+  { name: 'Point landing', x: 0.0, z: -4.4, terrain: 'camp' },
+  { name: 'West cove', x: -5.0, z: -4.1, terrain: 'shore', shoal: true },
+  { name: 'East cove', x: 5.0, z: -4.1, terrain: 'shore', shoal: true },
+  // Row 2 — Narrow Headland Neck (z = -0.2)
+  { name: 'West lee', x: -6.0, z: -0.2, terrain: 'land' },
+  { name: 'Point green', x: -2.0, z: -0.2, terrain: 'land' },
+  { name: 'East green', x: 2.0, z: -0.2, terrain: 'land', fertile: true },
+  { name: 'Spruce bluff', x: 6.0, z: -0.2, terrain: 'woods' },
+  // Row 3 — Sheltered Upland Bowl & Forest Belt (z = 4.0)
+  { name: 'Maple hollow', x: -8.2, z: 4.0, terrain: 'woods' },
+  { name: 'Upper loam', x: -4.1, z: 4.0, terrain: 'land', fertile: true },
+  { name: 'Ridge cross', x: 0.0, z: 4.0, terrain: 'land' },
+  { name: 'Cedar copse', x: 4.1, z: 4.0, terrain: 'woods' },
+  { name: 'Balsam stand', x: 8.2, z: 4.0, terrain: 'woods' },
+  // Row 4 — Western Granite Crag, High Loam & Back Woods (z = 8.2)
+  { name: 'Granite crag', x: -7.2, z: 8.2, terrain: 'rock' },
+  { name: 'High loam', x: -2.2, z: 8.2, terrain: 'land', fertile: true },
+  { name: 'Pine ridge', x: 2.6, z: 8.2, terrain: 'woods' },
+  { name: 'North woods', x: 7.4, z: 8.2, terrain: 'woods' },
+]
+
+export function lotSitesFor(g: LotGame): LotSite[] {
+  return g.map === 'headland' ? headlandSites : lotSites
+}
+
+export function lotBluffFor(g: LotGame): number {
+  return g.map === 'headland' ? headlandBluffLot : bluffLot
+}
 
 export type LotBuilding =
   | 'pier'
@@ -155,6 +190,7 @@ export type LotArrival = {
 
 export type LotGame = {
   lots: true
+  map?: 'headland'
   time: number
   stock: Record<LotResource, number>
   plots: LotPlot[]
@@ -176,12 +212,13 @@ export type LotGame = {
   log: string[]
 }
 
-export function freshLots(): LotGame {
-  return {
+export function freshLots(headland = false): LotGame {
+  const sites = headland ? headlandSites : lotSites
+  const g: LotGame = {
     lots: true,
     time: 0,
     stock: { food: 8, logs: 6, grain: 0, planks: 0, stone: 0 },
-    plots: lotSites.map(s => ({
+    plots: sites.map(s => ({
       stock: s.terrain === 'woods' ? 8 : 0,
       next: 0,
       ripe: 0,
@@ -202,6 +239,8 @@ export function freshLots(): LotGame {
     celebrated: 0,
     log: [],
   }
+  if (headland) g.map = 'headland'
+  return g
 }
 
 export const lotQty = (n: number, unit: string) => n + ' ' + (n === 1 ? unit.replace(/s$/, '') : unit)
@@ -249,8 +288,8 @@ export function lotAvailable(g: LotGame) {
 
 // Standing woodlot = unbuilt, uncleared woods site (excluding pending clear when previewing).
 export function isStandingWood(g: LotGame, i: number, preview = false) {
-  const s = lotSites[i]
-  if (s.terrain !== 'woods') return false
+  const s = lotSitesFor(g)[i]
+  if (!s || s.terrain !== 'woods') return false
   const p = g.plots[i]
   if (p.cleared || p.building) return false
   if (preview && lotBusy(g, i)?.what === 'Clearing') return false
@@ -258,8 +297,9 @@ export function isStandingWood(g: LotGame, i: number, preview = false) {
 }
 
 export function adjacentWoods(g: LotGame, at: number, preview = false) {
-  const origin = lotSites[at]
-  return lotSites.filter((s, i) => i !== at && isStandingWood(g, i, preview) && lotDist(origin, s) <= 6.2).length
+  const sites = lotSitesFor(g)
+  const origin = sites[at]
+  return sites.filter((s, i) => i !== at && isStandingWood(g, i, preview) && lotDist(origin, s) <= 6.2).length
 }
 
 export function lotYardYield(g: LotGame, at: number, preview = false) {
@@ -272,12 +312,13 @@ export function isShelteredHouse(g: LotGame, at: number) {
 
 // Compute exact spatial impact of removing standing woodlot `at` (affected built OR pending yards & windbreak houses).
 export function lotClearImpact(g: LotGame, at: number) {
-  const origin = lotSites[at]
+  const sites = lotSitesFor(g)
+  const origin = sites[at]
   const yards: { site: number; before: number; after: number }[] = []
   const windbreakHouses: number[] = []
-  for (let i = 0; i < lotSites.length; i++) {
+  for (let i = 0; i < sites.length; i++) {
     if (i === at) continue
-    if (lotDist(origin, lotSites[i]) > 6.2) continue
+    if (lotDist(origin, sites[i]) > 6.2) continue
     const pending = lotBusy(g, i)?.plan
     const b = g.plots[i].building || pending
     if (b === 'yard') {
@@ -344,11 +385,12 @@ export function lotHouseHeatPreview(g: LotGame, at: number) {
 
 // Truthful Granary delivery-hub preview honoring both built and pending Granaries!
 export function lotGranaryPreview(g: LotGame, at: number) {
+  const sites = lotSitesFor(g)
   const proj = projectPending(g)
   let helped = 0
   let bestSaved = 0
   let bestName = ''
-  for (let i = 1; i < lotSites.length; i++) {
+  for (let i = 1; i < sites.length; i++) {
     if (i === at) continue
     const before = lotWalk(proj, i)
     const after = lotWalk(proj, i, at)
@@ -357,7 +399,7 @@ export function lotGranaryPreview(g: LotGame, at: number) {
       const saved = 2 * (before - after)
       if (saved > bestSaved) {
         bestSaved = saved
-        bestName = lotSites[i].name
+        bestName = sites[i].name
       }
     }
   }
@@ -366,6 +408,7 @@ export function lotGranaryPreview(g: LotGame, at: number) {
 
 // Truthful dismantle preview: exact salvage refund + exact village/pillar/heat/walk/output consequences!
 export function lotDismantlePreview(g: LotGame, at: number) {
+  const sites = lotSitesFor(g)
   const b = g.plots[at].building!
   const salvage = lotSalvage(b)
   const proj = projectPending(g)
@@ -383,14 +426,14 @@ export function lotDismantlePreview(g: LotGame, at: number) {
 
   let lotsLengthened = 0
   if (b === 'granary') {
-    for (let i = 1; i < lotSites.length; i++) {
+    for (let i = 1; i < sites.length; i++) {
       if (i === at) continue
       if (lotWalk(after, i) > lotWalk(proj, i)) lotsLengthened++
     }
   }
   let ovenLosesSpeed = false
   if (b === 'field') {
-    for (let i = 0; i < lotSites.length; i++) {
+    for (let i = 0; i < sites.length; i++) {
       if (proj.plots[i].building === 'oven' && lotNearWheat(proj, i) && !lotNearWheat(after, i)) {
         ovenLosesSpeed = true
       }
@@ -421,37 +464,45 @@ export function lotDismantlePreview(g: LotGame, at: number) {
 // True when no standing woodlot can be cut right now and no Wood yard exists (prevents timber dead-ends).
 export function needsDriftwoodFallback(g: LotGame) {
   if (lotBuilt(g, 'yard')) return false
-  const hasCuttableWood = lotSites.some((_, i) => isStandingWood(g, i, true) && g.plots[i].stock > 0 && !lotBusy(g, i))
+  const hasCuttableWood = lotSitesFor(g).some((_, i) => isStandingWood(g, i, true) && g.plots[i].stock > 0 && !lotBusy(g, i))
   return !hasCuttableWood
 }
 
 export function lotNearWheat(g: LotGame, at: number, includePending = false) {
-  const origin = lotSites[at]
+  const sites = lotSitesFor(g)
+  const origin = sites[at]
   return g.plots.some(
-    (p, i) => (p.building === 'field' || (includePending && lotBusy(g, i)?.plan === 'field')) && lotDist(origin, lotSites[i]) <= 6.0
+    (p, i) => (p.building === 'field' || (includePending && lotBusy(g, i)?.plan === 'field')) && lotDist(origin, sites[i]) <= 6.0
   )
 }
 
-export function lotGrainYield(at: number) {
-  return lotSites[at].fertile ? 14 : 10
+export function lotGrainYield(at: number, g?: LotGame) {
+  const sites = g ? lotSitesFor(g) : lotSites
+  return sites[at].fertile ? 14 : 10
 }
 
 export function lotFishYield(g: LotGame, at: number) {
-  const base = lotSites[at].shoal ? 6 : 4
-  // Stone wharf on an adjacent shoreline lot adds +1 fish per run.
-  const wharfBoost = g.plots.some((p, i) => p.building === 'wharf' && lotDist(lotSites[at], lotSites[i]) <= 4.5) ? 1 : 0
+  const sites = lotSitesFor(g)
+  const base = sites[at].shoal ? 6 : 4
+  // Stone wharf boosts an adjacent shoreline pier (+1 food/run); on the two-cove headland, it boosts the twin cove's pier.
+  const wharfBoost = g.plots.some(
+    (p, i) => p.building === 'wharf' && (g.map === 'headland' || lotDist(sites[at], sites[i]) <= 4.5)
+  )
+    ? 1
+    : 0
   return base + wharfBoost
 }
 
-// Delivery geography: find the nearest built Granary within 6.4 units, otherwise Hearth landing!
+// Delivery geography: find the nearest built Granary within 6.8 units, otherwise Hearth landing!
 export function lotNearestHub(g: LotGame, at: number, extraGranary?: number): number {
-  const target = lotSites[at]
+  const sites = lotSitesFor(g)
+  const target = sites[at]
   let bestHub = hearthLot
-  let bestDist = lotDist(target, lotSites[hearthLot])
-  for (let i = 0; i < lotSites.length; i++) {
+  let bestDist = lotDist(target, sites[hearthLot])
+  for (let i = 0; i < sites.length; i++) {
     if (i === at) continue
     if (g.plots[i].building !== 'granary' && i !== extraGranary) continue
-    const d = lotDist(target, lotSites[i])
+    const d = lotDist(target, sites[i])
     if (d <= 6.8 && d < bestDist) {
       bestDist = d
       bestHub = i
@@ -461,8 +512,9 @@ export function lotNearestHub(g: LotGame, at: number, extraGranary?: number): nu
 }
 
 export function lotWalk(g: LotGame, at: number, extraGranary?: number) {
+  const sites = lotSitesFor(g)
   const hub = lotNearestHub(g, at, extraGranary)
-  const d = lotDist(lotSites[at], lotSites[hub])
+  const d = lotDist(sites[at], sites[hub])
   return Math.max(2, Math.ceil(d / 1.55))
 }
 
@@ -567,7 +619,7 @@ export function lotTradeReturn(action: 'tradePlanks' | 'tradeStone' | 'tradeFood
 }
 
 export function lotOptions(g: LotGame, at: number): LotAction[] {
-  const s = lotSites[at]
+  const s = lotSitesFor(g)[at]
   if (!s) return []
   const p = g.plots[at]
   const j = lotBusy(g, at)
@@ -624,7 +676,7 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
   const { at, action } = o
   if (!lotOptions(g, at).includes(action)) return 'Choose another site.'
   if (['cancel', 'pause', 'autoSaw', 'stopSaw', 'hold', 'release', 'brace', 'conserve', 'remove'].includes(action)) return null
-  const s = lotSites[at]
+  const s = lotSitesFor(g)[at]
   const p = g.plots[at]
 
   if (action === 'invite' || action === 'inviteBread') {
@@ -735,7 +787,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     delete p.brace
     p.rest = false
     p.ripe = 0
-    if (lotSites[at].terrain === 'woods' && !p.cleared && !p.stock) p.next = g.time + 90
+    if (lotSitesFor(g)[at].terrain === 'woods' && !p.cleared && !p.stock) p.next = g.time + 90
     note(g, 'Dismantled ' + lotPlans[b].name.toLowerCase())
   } else if (action === 'invite' || action === 'inviteBread') {
     const pair = lotNames.slice(g.population, g.population + 2).join(' & ')
@@ -761,7 +813,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
   } else if (action === 'tradePlanks' || action === 'tradeStone' || action === 'tradeFood') {
     const gain = lotTradeReturn(action)
     startJob(g, at, 'trade', 'Loading river barge', 'paddle', 14, lotPrice(action), gain)
-    note(g, 'Loading trade barge at ' + lotSites[at].name)
+    note(g, 'Loading trade barge at ' + lotSitesFor(g)[at].name)
   } else if (action === 'charter') {
     change(g, lotPrice('charter'), -1)
     g.celebrated = g.time || 1
@@ -772,14 +824,14 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
       population: g.population,
       pillars: doneKeys,
       hallAt: at,
-      woodsKept: lotSites.filter((_, i) => isStandingWood(g, i)).length,
+      woodsKept: lotSitesFor(g).filter((_, i) => isStandingWood(g, i)).length,
       granaries: lotBuiltCount(g, 'granary'),
       trades: g.tradesDone,
       breadBaked: g.totalBread,
       warmWinters: g.warmWinters,
       stores: { ...g.stock },
     }
-    note(g, 'La Fête des Côtes · Parish chartered!')
+    note(g, (g.map === 'headland' ? 'La Fête de la Pointe' : 'La Fête des Côtes') + ' · Parish chartered!')
   } else {
     const b = action as LotBuilding
     startJob(g, at, 'build', 'Building ' + lotPlans[b].name.toLowerCase(), 'hammer', 14, lotPrice(b), {}, b)
@@ -788,6 +840,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
 }
 
 function finishJob(g: LotGame, j: LotJob) {
+  const sites = lotSitesFor(g)
   const p = g.plots[j.at]
   change(g, j.gain, 1)
   if (j.plan) {
@@ -796,7 +849,7 @@ function finishJob(g: LotGame, j: LotJob) {
     if (j.plan === 'field') p.ripe = g.time + 55
     if (j.plan === 'mill') p.autoSaw = true // Standing Auto-saw ON by default when earned!
     if (j.plan === 'yard') p.stock = 0
-    note(g, lotPlans[j.plan].name + ' ready at ' + lotSites[j.at].name)
+    note(g, lotPlans[j.plan].name + ' ready at ' + sites[j.at].name)
     return
   }
   if (j.kind === 'trade') {
@@ -808,7 +861,7 @@ function finishJob(g: LotGame, j: LotJob) {
   if (j.what === 'Clearing') {
     p.cleared = true
     p.stock = 0
-    note(g, lotSites[j.at].name + ' cleared for building (+4 logs)')
+    note(g, sites[j.at].name + ' cleared for building (+4 logs)')
     return
   }
   if (j.what === 'Cutting' && !p.stock) p.next = g.time + 90
@@ -816,7 +869,7 @@ function finishJob(g: LotGame, j: LotJob) {
   if (j.what === 'Harvesting') p.ripe = 0
   if (j.kind === 'auto') p.next = g.time + (j.what === 'Logging' ? 16 : 12)
   const first = Object.entries(j.gain)[0]
-  if (first) note(g, first[1] + ' ' + first[0] + ' to ' + lotSites[j.hub].name.split(' ')[0] + ' · ' + lotNames[j.id])
+  if (first) note(g, first[1] + ' ' + first[0] + ' to ' + sites[j.hub].name.split(' ')[0] + ' · ' + lotNames[j.id])
 }
 
 function settleLots(g: LotGame) {
@@ -830,10 +883,11 @@ function settleLots(g: LotGame) {
 }
 
 function recoverLots(g: LotGame) {
+  const sites = lotSitesFor(g)
   for (const k of ['food', 'logs'] as const) {
     if (!(k === 'food' ? g.hunger : g.cold) || g.jobs.some(j => !!j.gain[k])) continue
     if (!lotAvailable(g)) return
-    const target = k === 'food' ? 1 : lotSites.findIndex((_, i) => isStandingWood(g, i))
+    const target = k === 'food' ? 1 : sites.findIndex((_, i) => isStandingWood(g, i))
     startJob(
       g,
       target >= 0 ? target : hearthLot,
@@ -867,7 +921,7 @@ function automateLots(g: LotGame) {
         break
       case 'field':
         if (!lotFrozen(g) && p.ripe && g.time >= p.ripe) {
-          startJob(g, i, 'auto', 'Harvesting', 'soil', 8, {}, { grain: lotGrainYield(i) })
+          startJob(g, i, 'auto', 'Harvesting', 'soil', 8, {}, { grain: lotGrainYield(i, g) })
         }
         break
       case 'oven': {
@@ -920,8 +974,9 @@ export function lotTick(g: LotGame) {
     }
     note(g, 'The river has frozen · four winter nights ahead')
   }
+  const sites = lotSitesFor(g)
   for (const [i, p] of g.plots.entries()) {
-    if (!p.building && !p.cleared && lotSites[i].terrain === 'woods' && !p.stock && !lotBusy(g, i) && g.time >= p.next && !lotFrozen(g)) {
+    if (!p.building && !p.cleared && sites[i].terrain === 'woods' && !p.stock && !lotBusy(g, i) && g.time >= p.next && !lotFrozen(g)) {
       p.stock = 8
     }
     if (p.building === 'field' && d === 1 && g.winters > 0 && !lotBusy(g, i)) {

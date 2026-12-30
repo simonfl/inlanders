@@ -12,10 +12,10 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import {
+  headlandSites,
   hearthLot,
   isStandingWood,
   lotBeds,
-  lotBuilt,
   lotBusy,
   lotDist,
   lotFrozen,
@@ -24,10 +24,18 @@ import {
   lotSites,
   type LotGame,
   type LotPoint,
+  type LotSite,
 } from './longLots.ts'
 
 const rand = (i: number) => Math.abs(Math.sin(i * 478.13 + 16.7) * 1943.88) % 1
-const shoreZ = (x: number) => -5.3 + 0.45 * Math.sin(x * 0.28)
+const terraceShoreZ = (x: number) => -5.3 + 0.45 * Math.sin(x * 0.28)
+// Rocky headland jutting south around x=0, curving into two sheltered crescent coves at x=±5, then sweeping north into side bays!
+const headlandShoreZ = (x: number) => {
+  const ax = Math.abs(x)
+  const cove = -1.1 * Math.exp(-((ax - 5.0) * (ax - 5.0)) / 3.4) // gentle inward crescent at West & East coves
+  const flank = ax > 7.5 ? (ax - 7.5) * (ax - 7.5) * 0.28 : 0 // headland narrows into side bays beyond ±7.5
+  return -5.55 - cove + flank + 0.22 * Math.cos(x * 0.45)
+}
 const leaf = ['#7fa860', '#709040', '#cf7735', '#95b2ae']
 const grass = ['#a7bc76', '#b0b565', '#c8a35e', '#ebf2f5']
 const spruce = ['#316552', '#2a5c4c', '#3c634f', '#426e72']
@@ -71,8 +79,17 @@ export class LotsView {
   private dirty = true
   private overview?: { target: Vector3; zoom: number }
   zoom = 1
+  private readonly sites: LotSite[]
 
-  constructor(public canvas: HTMLCanvasElement) {
+  private shoreZ(x: number) {
+    return this.headland ? headlandShoreZ(x) : terraceShoreZ(x)
+  }
+
+  constructor(
+    public canvas: HTMLCanvasElement,
+    public readonly headland = false
+  ) {
+    this.sites = headland ? headlandSites : lotSites
     this.engine = new Engine(canvas, true, { stencil: true }, true)
     this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75))
     this.scene = new Scene(this.engine)
@@ -139,7 +156,7 @@ export class LotsView {
   }
 
   watch(at: number) {
-    const site = lotSites[at]
+    const site = this.sites[at]
     this.overview = { target: this.camera.target.clone(), zoom: this.zoom }
     this.camera.target.set(site.x * 0.75, 0, site.z * 0.85)
     this.zoom = 1.65
@@ -173,7 +190,7 @@ export class LotsView {
     const scale = this.canvas.clientWidth / (2 * this.camera.orthoRight!)
     let best = 1
     let found = -1
-    lotSites.forEach((s, i) => {
+    this.sites.forEach((s, i) => {
       const b = g.plots[i].building
       const h = b === 'hall' ? 2.6 : s.terrain === 'woods' && !g.plots[i].cleared ? 2.3 : b ? 1.7 : 0.6
       const low = this.project(s, 0)
@@ -355,27 +372,29 @@ export class LotsView {
     this.keys = []
     const r = (this.ground = new TransformNode('River Terrace', this.scene))
 
-    // Wide St. Lawrence river along the southern edge!
-    this.box(r, 0, -0.28, -9, 90, 0.24, 34, k === 3 ? '#9ac6d7' : '#358c99')
+    // Wide St. Lawrence river framing the south (and flanking bays on the rocky headland!).
+    this.box(r, 0, -0.28, this.headland ? -4 : -9, 96, 0.24, this.headland ? 48 : 34, k === 3 ? '#9ac6d7' : this.headland ? '#2c7e8c' : '#358c99')
 
-    // Continuous stepped river-terrace land mesh running east–west along the shore.
+    // Continuous stepped river-terrace or jutting rocky headland mesh.
     const v = new VertexData()
     const pos: number[] = []
     const idx: number[] = []
     const cols: number[] = []
-    const steps = 90
+    const steps = 96
     for (let i = 0; i <= steps; i++) {
       const x = -28 + (56 * i) / steps
-      const sz = shoreZ(x)
+      const sz = this.shoreZ(x)
+      const sand = this.headland ? (k === 3 ? '#cbdbe2' : '#c6bc9e') : k === 3 ? '#d8e7eb' : '#edd595'
+      const turf = this.headland ? (k === 3 ? '#e4eef3' : ['#9ab16d', '#a4ac5e', '#c09b58', '#ebf2f5'][k]) : grass[k]
       const row: [number, number, string][] = [
         [sz - 0.8, -0.2, k === 3 ? '#b8dce4' : '#5aaeb2'],
-        [sz, -0.02, k === 3 ? '#d8e7eb' : '#edd595'],
-        [sz + 0.7, 0.0, grass[k]],
-        [-2.4, 0.0, grass[k]],
-        [-1.8, 0.14, grass[k]],
-        [5.8, 0.14, grass[k]],
-        [6.6, 0.34, k === 3 ? '#e2edf2' : '#96ae68'],
-        [24, 0.34, k === 3 ? '#dde9ef' : '#8aa35f'],
+        [sz, -0.02, sand],
+        [Math.max(sz + 0.7, -2.5), 0.0, turf],
+        [Math.max(sz + 0.8, -2.2), 0.0, turf],
+        [Math.max(sz + 1.0, -1.7), 0.14, turf],
+        [Math.max(sz + 1.3, 5.8), 0.14, turf],
+        [Math.max(sz + 1.6, 6.6), 0.34, k === 3 ? '#e2edf2' : '#8da562'],
+        [24, 0.34, k === 3 ? '#dde9ef' : '#839b59'],
       ]
       for (const [z, y, c] of row) {
         pos.push(x, y, z)
@@ -394,7 +413,7 @@ export class LotsView {
     v.indices = idx
     v.colors = cols
     v.normals = pos.map((_, i) => (i % 3 === 1 ? 1 : 0))
-    const m = new Mesh('Ribbon Terrace', this.scene)
+    const m = new Mesh(this.headland ? 'Rocky Headland' : 'Ribbon Terrace', this.scene)
     v.applyToMesh(m)
     const mat = new StandardMaterial('terrace-turf', this.scene)
     mat.specularColor.set(0, 0, 0)
@@ -405,29 +424,62 @@ export class LotsView {
     m.isPickable = false
     m.onDisposeObservable.add(() => mat.dispose())
 
-    // Classic New France long-lot visual cues: a valley coastal road (Chemin du Roy) + subtle parcel hedgerows!
-    const deco = new TransformNode('Côtes road & hedges', this.scene)
+    const deco = new TransformNode(this.headland ? 'Headland crags & tracks' : 'Côtes road & hedges', this.scene)
     deco.parent = r
-    this.box(deco, 0, 0.16, -2.0, 23, 0.025, 0.72, k === 3 ? '#cad9e2' : '#d2b682')
-    // Subtle north–south ribbon-lot dividers between the five long-lot columns.
-    for (const x of [-6.6, -2.2, 2.2, 6.6]) {
-      this.box(deco, x, 0.17, 1.9, 0.1, 0.06, 7.2, k === 3 ? '#c0d2db' : '#7f9354')
+    if (this.headland) {
+      // Narrow headland cart-track curving from Point landing up to Ridge cross and branching to the twin coves.
+      this.box(deco, 0, 0.16, -2.0, 13.5, 0.025, 0.65, k === 3 ? '#cad9e2' : '#c9b388')
+      this.box(deco, 0, 0.16, 1.9, 0.65, 0.025, 7.6, k === 3 ? '#cad9e2' : '#c9b388')
+      // Dramatic outer granite sea-cliffs & rocky promontories blocking shore access outside West & East coves!
+      for (const side of [-1, 1]) {
+        for (let n = 0; n < 7; n++) {
+          const rx = side * (8.4 + rand(n + 50) * 3.4)
+          const rz = -4.2 + n * 0.72 + rand(n + 90) * 0.5
+          this.box(
+            deco,
+            rx,
+            0.35 + (n % 3) * 0.18,
+            rz,
+            1.4 + rand(n) * 0.9,
+            0.95 + rand(n + 15) * 1.1,
+            1.35 + rand(n + 30) * 0.7,
+            k === 3 ? '#b8cad6' : n % 2 ? '#727a82' : '#8e9396'
+          ).rotation.y = side * 0.25
+        }
+        // Offshore whitewater reef boulders guarding the rocky point flanks.
+        for (let n = 0; n < 4; n++) {
+          this.ball(deco, side * (8.8 + n * 1.1), -0.1, -6.2 + n * 0.5, 0.9, 0.35, 0.75, k === 3 ? '#c8dbe4' : '#7b8489')
+        }
+      }
+      // High western granite crag wall behind Granite crag (site 12 at x = -7.2).
+      for (let i = 0; i < 12; i++) {
+        const x = -10.4 + rand(140 + i) * 6.4
+        const z = 10.1 + rand(540 + i) * 2.3
+        this.box(deco, x, 0.62, z, 1.2 + rand(i), 1.1 + rand(i + 20) * 1.5, 1.55, k === 3 ? '#c1d2dc' : i % 2 ? '#7b828a' : '#656d76').rotation.z = 0.12
+      }
+    } else {
+      // Classic New France long-lot visual cues: a valley coastal road (Chemin du Roy) + subtle parcel hedgerows!
+      this.box(deco, 0, 0.16, -2.0, 23, 0.025, 0.72, k === 3 ? '#cad9e2' : '#d2b682')
+      // Subtle north–south ribbon-lot dividers between the five long-lot columns.
+      for (const x of [-6.6, -2.2, 2.2, 6.6]) {
+        this.box(deco, x, 0.17, 1.9, 0.1, 0.06, 7.2, k === 3 ? '#c0d2db' : '#7f9354')
+      }
+      // Rocky bluff shoulder behind Limestone bluff.
+      for (let i = 0; i < 10; i++) {
+        const x = 5.4 + rand(120 + i) * 5.8
+        const z = 10.1 + rand(520 + i) * 2.2
+        this.box(deco, x, 0.55, z, 1.1 + rand(i), 1.0 + rand(i + 20) * 1.4, 1.5, k === 3 ? '#c1d2dc' : i % 2 ? '#8c9094' : '#727980').rotation.z = -0.1
+      }
     }
 
-    // Perimeter forest framing the left, right, and far north ridge.
+    // Perimeter forest framing the outer shore and far north ridge.
     for (let i = 0; i < 180; i++) {
       const x = rand(i) * 40 - 20
       const z = rand(300 + i) * 24 - 4
-      if (z < shoreZ(x) + 0.9) continue
-      if (Math.abs(x) < 10.6 && z < 10.2) continue
-      if (lotSites.some(s => lotDist(s, { x, z }) < 2.2)) continue
+      if (z < this.shoreZ(x) + 1.1) continue
+      if (Math.abs(x) < (this.headland ? 9.8 : 10.6) && z < 10.2) continue
+      if (this.sites.some(s => lotDist(s, { x, z }) < 2.2)) continue
       this.tree(deco, x, this.elevation(z), z, 0.7 + rand(700 + i) * 0.75, i)
-    }
-    // Rocky bluff shoulder behind Limestone bluff.
-    for (let i = 0; i < 10; i++) {
-      const x = 5.4 + rand(120 + i) * 5.8
-      const z = 10.1 + rand(520 + i) * 2.2
-      this.box(deco, x, 0.55, z, 1.1 + rand(i), 1.0 + rand(i + 20) * 1.4, 1.5, k === 3 ? '#c1d2dc' : i % 2 ? '#8c9094' : '#727980').rotation.z = -0.1
     }
     this.merge(deco)
   }
@@ -437,7 +489,7 @@ export class LotsView {
   }
 
   private renderPlot(g: LotGame, i: number) {
-    const s = lotSites[i]
+    const s = this.sites[i]
     const p = g.plots[i]
     const j = lotBusy(g, i)
     const b = p.building
@@ -466,8 +518,14 @@ export class LotsView {
     }
 
     if (i === hearthLot) {
-      // Starter timber cabin for Hearth landing's 2 built-in beds!
-      this.house(r, 1.05, 0.48, 0.68, '#587166')
+      // Starter timber cabin for Hearth / Point landing's 2 built-in beds!
+      this.house(r, 1.05, 0.48, 0.68, this.headland ? '#3e5e68' : '#587166')
+      if (this.headland) {
+        // Distinctive rocky headland cairn & lantern post guarding the point!
+        this.cone(r, 0.0, 0.34, -1.15, 0.62, 0.68, '#8a8f92', 0.34)
+        this.box(r, 0.0, 0.96, -1.15, 0.1, 0.65, 0.1, timber)
+        this.ball(r, 0.0, 1.32, -1.15, 0.28, 0.34, 0.28, amber)
+      }
       if (lotBeds(g) < g.population) {
         for (const side of g.population - lotBeds(g) <= 2 ? [-1] : [-1, 1]) {
           const x = side * 1.05
@@ -593,10 +651,10 @@ export class LotsView {
     this.lights.forEach((m, i) => {
       if (i === 0) {
         m.setEnabled(!g.cold)
-        m.position.set(lotSites[hearthLot].x, 0.4, lotSites[hearthLot].z - 0.5)
+        m.position.set(this.sites[hearthLot].x, 0.4, this.sites[hearthLot].z - 0.5)
       } else if (i <= 2 && hallAt >= 0) {
         m.setEnabled(this.gathering)
-        const s = lotSites[hallAt]
+        const s = this.sites[hallAt]
         m.position.set(s.x + (i === 1 ? -1.6 : 1.6), this.elevation(s.z) + 2.0, s.z - 0.95)
       } else {
         m.setEnabled(false)
@@ -617,7 +675,7 @@ export class LotsView {
       if (lotFrozen(g)) return
       const t = (seconds * (0.18 + rand(i) * 0.1) + rand(i + 200) * 11) % 1
       const x = -14 + ((i * 1.35 + t * 4.5) % 28)
-      const z = shoreZ(x) - 1.2 - rand(i + 40) * 4.5
+      const z = this.shoreZ(x) - 1.2 - rand(i + 40) * 4.5
       m.position.set(x, -0.1, z)
       m.scaling.x = 0.4 + 1.4 * Math.sin(t * Math.PI)
       m.visibility = 0.72 * Math.sin(t * Math.PI)
@@ -627,7 +685,7 @@ export class LotsView {
     const wharfIdx = g.plots.findIndex(p => p.building === 'wharf')
     this.barge.setEnabled(wharfIdx >= 0 && !lotFrozen(g))
     if (wharfIdx >= 0 && !lotFrozen(g)) {
-      const ws = lotSites[wharfIdx]
+      const ws = this.sites[wharfIdx]
       const trade = lotBusy(g, wharfIdx)
       const bob = this.motion ? 0.04 * Math.sin(seconds * 2.4) : 0
       const voyage = trade && trade.kind === 'trade' && this.motion ? Math.sin(Math.min(1, trade.age / (2 * trade.walk + trade.work)) * Math.PI) : 0
@@ -648,9 +706,9 @@ export class LotsView {
       }
     }
     if (!g.cold) {
-      plume(lotSites[hearthLot].x, 0.75, lotSites[hearthLot].z - 0.5)
+      plume(this.sites[hearthLot].x, 0.75, this.sites[hearthLot].z - 0.5)
       g.plots.forEach((p, i) => {
-        const s = lotSites[i]
+        const s = this.sites[i]
         const y = this.elevation(s.z)
         if (p.building === 'house') plume(s.x + 0.68, y + 2.18, s.z + 0.24)
         if (p.building === 'oven' && lotBusy(g, i)?.what === 'Baking') plume(s.x + 0.36, y + 1.92, s.z + 0.13)
@@ -665,13 +723,13 @@ export class LotsView {
     const focus = this.gathering ? -1 : this.hover >= 0 ? this.hover : this.selected
     this.marker.setEnabled(focus >= 0)
     if (focus >= 0) {
-      const t = lotSites[focus]
+      const t = this.sites[focus]
       this.marker.position.set(t.x, this.elevation(t.z) + 0.16, t.z)
       this.marker.scaling.setAll(focus === this.selected ? 1.05 : 0.94)
     }
 
     // Show delivery/woodlot radius ring when selecting a Granary/Wood yard or previewing one!
-    const selSite = this.selected >= 0 ? lotSites[this.selected] : undefined
+    const selSite = this.selected >= 0 ? this.sites[this.selected] : undefined
     const selBld = this.selected >= 0 ? g.plots[this.selected].building : undefined
     const ringR =
       this.previewRadius > 0
@@ -690,20 +748,20 @@ export class LotsView {
     if (lotSeason(g) !== this.colors) this.buildTerrain(lotSeason(g))
     if (this.dirty) this.resize()
 
-    lotSites.forEach((_, i) => this.renderPlot(g, i))
+    this.sites.forEach((_, i) => this.renderPlot(g, i))
 
     const now = performance.now()
     const ambient = this.motion ? now / 1000 : 0
     if (this.gathering && !this.motion) this.partyStart = -5000
     const elapsed = (now - this.partyStart) / 1000
     const hallAt = lotHallSite(g)
-    const table = hallAt >= 0 ? lotSites[hallAt] : lotSites[hearthLot]
+    const table = hallAt >= 0 ? this.sites[hallAt] : this.sites[hearthLot]
 
     this.actors.forEach((r, i) => {
       r.setEnabled(i < g.population)
       if (i >= g.population) return
       const j = g.jobs.find(t => t.id === i)
-      const origin = { x: lotSites[hearthLot].x + ((i % 4) - 1.5) * 0.62, z: lotSites[hearthLot].z - (1.2 + Math.floor(i / 4) * 0.5) }
+      const origin = { x: this.sites[hearthLot].x + ((i % 4) - 1.5) * 0.62, z: this.sites[hearthLot].z - (1.2 + Math.floor(i / 4) * 0.5) }
       let x = origin.x
       let z = origin.z
       let step = 0
@@ -722,8 +780,8 @@ export class LotsView {
         const back = age >= j.walk + j.work
         const pct = back ? 1 - (age - j.walk - j.work) / j.walk : Math.min(1, age / j.walk)
         // Workers visibly travel between their local Granary hub and the workplace!
-        const a = j.hub === hearthLot ? origin : lotSites[j.hub]
-        const b = lotSites[j.at]
+        const a = j.hub === hearthLot ? origin : this.sites[j.hub]
+        const b = this.sites[j.at]
         x = a.x + pct * (b.x - a.x)
         z = a.z + pct * (b.z - a.z)
         r.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + (back ? Math.PI : 0)
@@ -733,7 +791,7 @@ export class LotsView {
         }
         loaded = j.kind === 'trade' ? !back : back && !j.plan
       } else {
-        r.rotation.y = Math.atan2(lotSites[hearthLot].x - x, lotSites[hearthLot].z - z)
+        r.rotation.y = Math.atan2(this.sites[hearthLot].x - x, this.sites[hearthLot].z - z)
       }
 
       r.position.set(x, this.elevation(z) + 0.06 + Math.abs(step) * 0.05, z)
