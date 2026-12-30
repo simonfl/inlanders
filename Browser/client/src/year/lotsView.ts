@@ -204,7 +204,8 @@ export class LotsView {
     this.sites.forEach((s, i) => {
       const b = g.plots[i].building
       const h = b === 'hall' ? 2.6 : s.terrain === 'woods' && !g.plots[i].cleared ? 2.3 : b ? 1.7 : 0.6
-      const low = this.project(s, 0)
+      const dock = b === 'pier' || b === 'wharf' ? 1.75 : i === hearthLot && this.headland ? 2.72 : 0
+      const low = this.project({ x: s.x, z: s.z - dock }, 0)
       const top = this.project(s, h)
       const dx = (x - low.x) / Math.max(22, scale * 1.65)
       const dy = (y - Math.min(low.y, Math.max(top.y, y))) / Math.max(19, scale * 0.9)
@@ -214,6 +215,19 @@ export class LotsView {
         found = i
       }
     })
+    // Tapping a moored boat belongs to its landing, including the bow outside
+    // the ordinary building target. A boat sailing by does not claim the river.
+    if (found < 0) {
+      const aboard = (boat: TransformNode, halfLength: number) => {
+        const p = this.project(boat.position, 0.4)
+        return Math.abs(x - p.x) <= Math.max(22, scale * halfLength) && Math.abs(y - p.y) <= Math.max(19, scale * 0.85)
+      }
+      if (this.skiff?.hull.isEnabled() && !this.departing && aboard(this.skiff.hull, 2.1)) return hearthLot
+      if (this.barge.isEnabled() && aboard(this.barge, 1.6)) {
+        const wharf = g.plots.findIndex(p => p.building === 'wharf')
+        if (wharf >= 0 && !lotBusy(g, wharf)) return wharf
+      }
+    }
     return found
   }
 
@@ -370,13 +384,23 @@ export class LotsView {
     this.box(hull, -0.6, 3.53, 0, 0.72, 0.29, 0.038, '#c34f39')
     this.ball(hull, 1.88, 0.7, 0, 0.22, 0.3, 0.22, amber)
     this.box(sail, -0.92, 0, 0, 1.74, 0.078, 0.08, timber)
-    const canvas = [0, 0.25, 0.5, 0.75, 1].map(t => {
+    const seams = [0, 0.25, 0.5, 0.75, 1]
+    const canvas = seams.map(t => {
       const belly = -Math.sin(t * Math.PI) * 0.34
       return [new Vector3(-0.27, t * 2.04, 0), new Vector3(-1.7 + t * 0.55, t * 1.63, belly)]
     })
+    // Give the jib a narrow, level head. Crossing the last two edges flips
+    // one triangle and cancels the normals along the shared seam.
+    const jib = seams.map(t => [
+      new Vector3(-0.12, 0.02 + t * 2.02, 0),
+      new Vector3(1.64 - t * 1.7, -0.15 + t * 2.19, -Math.sin(Math.PI * t) * 0.22),
+    ])
     ribbon(sail, canvas, '#fff1c7')
-    ribbon(sail, [[new Vector3(-0.12, 0.02, 0), new Vector3(1.64, -0.15, 0)],
-      [new Vector3(-0.14, 2.04, 0), new Vector3(-0.08, 1.94, 0)]], '#d68a52')
+    ribbon(sail, jib, '#d68a52')
+    // Thin linen passes the last warm light even on the shaded side.
+    this.mats.get('#fff1c7')!.emissiveColor.set(0.32, 0.27, 0.18)
+    this.mats.get('#d68a52')!.emissiveColor.set(0.29, 0.13, 0.045)
+    this.mats.get('#c34f39')!.emissiveColor.set(0.31, 0.064, 0.016)
     for (let i = 0; i < 3; i++) {
       this.ball(provisions, -1.23 + i * 0.33, 0.66, -0.3, 0.46, 0.53, 0.56, straw)
       this.box(provisions, 0.72, 0.55 + i * 0.14, -0.23, 1.14, 0.12, 0.58, timber)
@@ -679,8 +703,16 @@ export class LotsView {
       if (b === 'mill') this.cone(r, 0.56, 0.68, -0.56, 0.9, 0.12, '#bec4be', 0.9).rotation.x = Math.PI / 2
       if (b === 'yard') this.tree(r, -1.05, 0, 0.9, 0.9, 2)
     } else if (b === 'pier') {
-      this.box(r, 0, 0.18, -0.55, 1.5, 0.24, 2.35, timber)
-      this.house(r, 0, 0.45, 0.62, '#295958')
+      this.house(r, 0, 0.58, 0.62, '#295958')
+      for (const side of [-1, 1]) {
+        this.box(r, side * 0.41, 0, -0.92, 0.16, 0.17, 2.1, timber)
+        this.cone(r, side * 0.53, 0.05, -1.89, 0.19, 0.76, timber, 0.17)
+      }
+      for (let n = 0; n < 8; n++) {
+        this.box(r, 0, 0.13, -0.12 - n * 0.25, 1.18, 0.1, 0.224, n % 2 ? '#c09364' : '#ba8651')
+      }
+      this.cone(r, 0.35, 0.4, -0.94, 0.36, 0.46, '#905833', 0.45)
+      this.ball(r, 0.35, 0.61, -0.94, 0.4, 0.11, 0.37, '#c7e4d8')
     } else if (b === 'wharf') {
       for (let n = -2; n <= 2; n++) this.box(r, n * 0.5, 0.08, -0.45, 0.46, 0.48, 2.4, n % 2 ? '#867c72' : '#aca197')
       this.house(r, -0.65, 0.55, 0.68, '#315861')
@@ -744,7 +776,7 @@ export class LotsView {
     const final = this.gathering
     const leaving = final || this.departing
     const cargo = g.boats?.at(-1)?.action
-    const visible = final || (!lotFrozen(g) && !g.celebrated)
+    const visible = final || (!lotFrozen(g) && !g.celebrated && (leaving || !cargo || g.population >= 10))
     hull.setEnabled(visible)
     if (!visible) return
     const age = final ? elapsed : (performance.now() - this.launchedAt) / 1000
