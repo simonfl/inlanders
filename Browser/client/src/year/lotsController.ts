@@ -62,8 +62,8 @@ import {
   type LotTrace,
 } from './longLots.ts'
 import {
-  aidStatus, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, firstLetter, goodsText as resources,
-  homeReserve, island, islandEnding, islandOutcome, islandStory, loadingForecast, pierStatus,
+  aidStatus, canWelcome, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, firstLetter, goodsText as resources,
+  homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
 import { LotsView } from './lotsView.ts'
 import { openCheckpoint, preference } from './checkpoint.ts'
@@ -320,7 +320,7 @@ export function startLongLots(root: Element, headland = false) {
       const at = j?.at ?? hearthLot
       const hubNote = j && j.hub !== hearthLot ? ' via ' + sites[j.hub].name.split(' ')[0] : ''
       const detail = j
-        ? (j.kind === 'rescue' ? 'Relief · ' : '') + j.what + hubNote + ' · ' + (j.work + 2 * j.walk - j.age) + 's'
+        ? (j.kind === 'rescue' ? 'Relief · ' : '') + jobLabel(j) + hubNote + ' · ' + (j.work + 2 * j.walk - j.age) + 's'
         : 'Free · ' + landingName
       const b = button(name, detail, () => {
         if (modal.open) modal.close()
@@ -584,7 +584,7 @@ export function startLongLots(root: Element, headland = false) {
         })
       )
     }
-    if (!lotIssue(game, { at: hearthLot, action: 'invite' }) || !lotIssue(game, { at: hearthLot, action: 'inviteBread' })) {
+    if (canWelcome(game)) {
       btns.push(
         button('Welcome two neighbors', landingName + ' · ' + game.population + '/10 goal (max 12)', () => {
           modal.close()
@@ -825,7 +825,7 @@ export function startLongLots(root: Element, headland = false) {
     if (j) {
       const rem = 2 * j.walk + j.work - j.age
       const via = j.hub !== hearthLot ? ' → ' + sites[j.hub].name.split(' ')[0] : ''
-      return j.what + via + ' · ' + rem + 's'
+      return jobLabel(j) + via + ' · ' + rem + 's'
     }
     if (i === hearthLot) {
       return (
@@ -857,8 +857,8 @@ export function startLongLots(root: Element, headland = false) {
       }
       if (p.building === 'wharf') {
         return lotFrozen(game)
-          ? 'River frozen until spring · ' + game.tradesDone + ' shipments'
-          : 'Barge docked · ' + game.tradesDone + ' shipments' + (headland ? '' : ' · +1 fish to nearby piers')
+          ? 'River frozen until spring · ' + lotQty(game.tradesDone, 'shipments')
+          : 'Barge docked · ' + lotQty(game.tradesDone, 'shipments') + (headland ? '' : ' · +1 fish to nearby piers')
       }
       if (p.building === 'field') {
         return p.ripe && !lotFrozen(game)
@@ -1217,7 +1217,7 @@ export function startLongLots(root: Element, headland = false) {
       sub = why || '2 grain + 1 log · +2 neighbors'
     } else if (isTrade(a)) {
       title = 'Export ' + resources(lotPrice(a, game, i))
-      sub = why || '→ ' + resources(lotTradeReturn(a))
+      sub = (why ? why + ' · ' : '') + '→ ' + resources(lotTradeReturn(a))
     } else if (a === 'charter') {
       title = 'Host ' + festival
       sub = why || '10 food + 4 logs · Charter parish!'
@@ -1300,7 +1300,7 @@ export function startLongLots(root: Element, headland = false) {
             canSleep
               ? button('To thaw', 'Safe winter sleep', report)
               : headland
-              ? button('Landing', lotBeds(game) >= game.population + 2 && !lotFrozen(game) ? 'Welcome 2' : 'Neighbors', () => select(hearthLot))
+              ? button('Landing', landingHint(game), () => select(hearthLot))
               : button('Charter', done >= 2 && lotHoused(game) >= 10 ? 'Goals met!' : done + '/2 pillars', charterSheet),
           ]
         : [
@@ -1447,7 +1447,7 @@ export function startLongLots(root: Element, headland = false) {
     const summary = g.population + ' hands · ' + free + ' free'
     const detail = job ? lotNames[job.id] + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
     hands.firstElementChild!.innerHTML = summary + (detail ? '<small>' + detail + '</small>' : '')
-    hands.setAttribute('aria-label', summary + (job ? ' · ' + job.what + ' · ' + detail : ''))
+    hands.setAttribute('aria-label', summary + (job ? ' · ' + jobLabel(job) + ' · ' + detail : ''))
 
     const workers = workerButtons()
     const activity = el('activity')
@@ -1470,8 +1470,7 @@ export function startLongLots(root: Element, headland = false) {
             ? 6.0
             : 0
 
-    const inviteReady =
-      !lotIssue(g, { at: hearthLot, action: 'invite' }) || !lotIssue(g, { at: hearthLot, action: 'inviteBread' })
+    const inviteReady = canWelcome(g)
     const driftwoodReady = needsDriftwoodFallback(g)
     pins.forEach((pin, i) => {
       const s = sites[i]

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { aidStatus, cargoOffer, catchStatus, crewStatus, homeReserve, islandOutcome, islandStory, loadingForecast, pierStatus } from './client/src/year/headland.ts'
+import { aidStatus, cargoOffer, catchStatus, crewStatus, homeReserve, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus } from './client/src/year/headland.ts'
 import { coastWalk, headlandShoreZ, landingSpot } from './client/src/year/coast.ts'
 import {
   freshLots,
@@ -76,6 +76,7 @@ function makeRunner(stockOverride = {}) {
   assert.match(aidStatus(l5).text, /0\/2 boats · 2\/6 housed/)
   assert.equal(crewStatus(l5), '2 more houses needed · 2 beds each')
   assert.equal(homeReserve(l5), 6)
+  assert.equal(landingHint(l5), 'Need 6 beds')
   assert.equal(cargoOffer(l5, 'sendProvisions').detail, '8/22 food · 6/6 logs')
   assert.equal(l5.map, 'headland')
   assert.equal(lotSitesFor(l5).length, 16)
@@ -83,6 +84,34 @@ function makeRunner(stockOverride = {}) {
   assert.equal(coves.length, 2, 'Pointe-aux-Roches must have exactly two usable coves')
   assert.equal(lotSitesFor(l5)[headlandBluffLot].terrain, 'rock')
   assert.ok(lotSitesFor(l5)[headlandBluffLot].x < 0, 'Granite crag sits on the western bluff')
+}
+
+// The welcome hint and barge caption must track legal orders and the actual cargo.
+{
+  const { g, act, step, checkReplay } = makeRunner({ logs: 10, planks: 12, food: 0 })
+  act(3, 'house')
+  act(5, 'house')
+  act(1, 'wharf')
+  step(30)
+  assert.equal(landingHint(g), 'Need 6 food')
+  const bakery = structuredClone(g)
+  bakery.plots[8].building = 'oven'
+  Object.assign(bakery.stock, { grain: 2, logs: 1 })
+  assert.equal(landingHint(bakery), 'Welcome 2')
+  bakery.hunger = 1
+  assert.equal(landingHint(bakery), 'Relief first')
+  act(1, 'tradeLogs')
+  const j = lotBusy(g, 1)
+  assert.equal(jobLabel(j), 'Loading barge')
+  step(j.walk)
+  assert.equal(jobLabel(j), 'Exporting 10 logs')
+  step(j.work / 2)
+  assert.equal(jobLabel(j), 'Returning with 12 food + 3 stone')
+  step(j.work / 2)
+  assert.equal(jobLabel(j), 'Unloading 12 food + 3 stone')
+  step(j.walk)
+  assert.equal(landingHint(g), 'Welcome 2')
+  checkReplay()
 }
 
 // The real shoreline must fit the mesh, project beyond both coves, and keep crews on land.

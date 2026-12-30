@@ -1,8 +1,8 @@
 // The headland's short, player-facing summaries all read the live settlement rules.
 import {
-  hearthLot, lotApply, lotBeds, lotBusy, lotCatchQuota, lotDay, lotFishYield, lotFoodTarget,
+  hearthLot, lotApply, lotBeds, lotBuilt, lotBusy, lotCatchQuota, lotDay, lotFishYield, lotFoodTarget,
   lotFrozen, lotHoused, lotIssue, lotPrice, lotQty, lotWinterForecast, lotYearLength, reliefGoal,
-  type LotGame, type LotGoods, type LotResource, type ReliefAction,
+  type LotGame, type LotGoods, type LotJob, type LotResource, type ReliefAction,
 } from './longLots.ts'
 
 export const cargoes: ReliefAction[] = ['sendProvisions', 'sendRepairs']
@@ -12,6 +12,27 @@ export const islandEnding = 'Two sails for the island'
 
 export function goodsText(goods: LotGoods) {
   return Object.entries(goods).map(([k, n]) => lotQty(n, k)).join(' + ')
+}
+
+export function canWelcome(g: LotGame) {
+  return !lotIssue(g, { at: hearthLot, action: 'invite' }) || !lotIssue(g, { at: hearthLot, action: 'inviteBread' })
+}
+
+export function landingHint(g: LotGame) {
+  if (canWelcome(g)) return 'Welcome 2'
+  if (g.population >= 12) return '12 settled'
+  if (lotFrozen(g)) return 'At thaw'
+  if (lotBeds(g) < g.population + 2) return 'Need ' + (g.population + 2) + ' beds'
+  if (g.hunger || g.cold) return 'Relief first'
+  return lotBuilt(g, 'oven') ? 'Food or bread' : 'Need 6 food'
+}
+
+export function jobLabel(j: LotJob) {
+  if (j.kind !== 'trade') return j.what
+  const atSea = j.age - j.walk
+  if (atSea < 0) return 'Loading barge'
+  if (atSea < j.work / 2) return 'Exporting ' + goodsText(j.cost)
+  return (atSea < j.work ? 'Returning with ' : 'Unloading ') + goodsText(j.gain)
 }
 
 export function aidStatus(g: LotGame) {

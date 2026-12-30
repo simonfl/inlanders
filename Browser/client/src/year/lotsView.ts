@@ -158,11 +158,18 @@ export class LotsView {
       Math.max(1, Math.round(height / this.engine.getHardwareScalingLevel()))
     )
     const a = width / height
-    const w = this.gathering ? Math.max(7.2, 6.2 * a) : Math.max(12.2, 9.6 * a) / this.zoom
+    // On phones the tray can grow a second row. Keep the projection anchored
+    // to the space above the footer so changing orders reveals or covers water
+    // instead of moving all the touch targets. Leave room for the zoom strip.
+    const tray = document.getElementById('orders')
+    const stacked = !this.gathering && tray && tray.offsetWidth === width
+    const frame = stacked ? Math.max(215, height + tray.offsetHeight - 165) : height
+    const w = this.gathering ? Math.max(7.2, 6.2 * a) : Math.max(12.2, 9.6 * width / frame) / this.zoom
+    const center = stacked ? frame / 2 + 22 : height / 2
     this.camera.orthoLeft = -w
     this.camera.orthoRight = w
-    this.camera.orthoTop = w / a
-    this.camera.orthoBottom = -w / a
+    this.camera.orthoTop = 2 * w * center / width
+    this.camera.orthoBottom = this.camera.orthoTop - 2 * w / a
     this.camera.getProjectionMatrix(true)
   }
 
