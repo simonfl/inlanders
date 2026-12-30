@@ -1743,9 +1743,14 @@ export function startLongLots(root: Element, headland = false) {
     lastFrameAt = now
     view.render(game, part)
     if (!view.gathering) {
-      const points = sites.map((s, i) =>
-        view.project(s, pins[i].classList.contains('quiet') ? 0.5 : s.terrain === 'woods' && !game.plots[i].cleared ? 1.55 : 0.9)
-      )
+      const points = sites.map((s, i) => {
+        // Keep the waterline below the first row of lots. The point's target
+        // stays over the cabin, clear of the tray even on a short phone.
+        if (s.terrain === 'shore') return view.project(s, 0.35)
+        if (headland && i === hearthLot) return view.project(s, 1.18)
+        const quiet = pins[i].classList.contains('quiet')
+        return view.project(s, quiet ? 0.5 : s.terrain === 'woods' && !game.plots[i].cleared ? 1.55 : 0.9)
+      })
       pins.forEach((pin, i) => {
         const p = points[i]
         pin.style.transform = 'translate(' + Math.round(p.x - 22) + 'px,' + Math.round(p.y - 22) + 'px)'

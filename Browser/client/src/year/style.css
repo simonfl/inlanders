@@ -267,6 +267,13 @@ dialog[data-sheet="The way is clear"] button.lean strong{color:#913c18}
   .lots #actions:has(>button:nth-child(5)) button{font-size:12px;padding:4px 3px}
   .lots #actions:has(>button:nth-child(5)) button small{margin-top:2px}
 }
+@media(max-height:620px) and (max-width:540px){
+  .lots #orders{padding:4px 5px}
+  .lots #title{font:550 12px/1.2 system-ui;margin-bottom:4px}
+  .lots #actions:has(>button:nth-child(5)){gap:4px}
+  .lots #actions:has(>button:nth-child(5)) button{line-height:1.12;padding:2px 1px}
+  .lots #actions:has(>button:nth-child(5)) button small{line-height:1.12}
+}
 .headland dialog:is([data-sheet="First boat"],[data-sheet="Last boat"],[data-sheet="Cast off?"],[data-sheet="Two coves"]){width:min(370px,94vw);padding:16px 18px}
 .headland dialog:is([data-sheet="First boat"],[data-sheet="Last boat"],[data-sheet="Cast off?"],[data-sheet="Two coves"]) h1{font-size:26px;margin-bottom:6px}
 .headland dialog:is([data-sheet="First boat"],[data-sheet="Last boat"],[data-sheet="Cast off?"],[data-sheet="Two coves"]) p{margin:6px 0 10px;font-size:14px}
