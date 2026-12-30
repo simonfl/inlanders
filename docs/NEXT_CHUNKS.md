@@ -1,4 +1,20 @@
-# Active experiment — Own the land, earn the village (Path B)
+# Active question — Would a different coast change the village?
+
+**December 30 · Keep The long lots as the baseline.** Simon enjoyed designing his village, running out of room, trading by barge and weighing future log production against an open lot. Revise the earlier assumption that space must last through Year 1. The opening needs enough room for a plan to take shape. Filling the last lot can be a highlight if several ways forward are visible.
+
+**Recorded play.** All 60 orders replayed from time zero to 842 seconds, matching the saved checksum `f94096a7`. At 275s the Granary order committed the last of seven open inland lots. Simon went on to clear four woods, replace two fields with houses, keep High woodlot and order a new field on the former Maple stand. At 838s the second barge came home, earning River Trade Wharf alongside Warm Parish. He hosted the festival at 842s with ten neighbors and the new field still under construction.
+
+**Checks against the same run.** These establish consequences. Only Simon's feedback establishes what he enjoyed.
+
+- At 600s he had zero planks and exported 14 food for 8 planks and 4 stone. Omit only that shipment and the North ridge house order at 621s fails by four planks.
+- Omit the Central terrace field removal and replacement house. The other orders remain legal. Ten people still have beds and can charter at thaw (800s) through baking and a warm winter. The actual house cut nightly fuel from two logs to one, and trade let him finish without waiting for the new field. Both plans work.
+- At the festival, clearing the last stand would take the Cedar ridge yard from three logs per trip to two and strip two houses of shelter. Holding the rest of the village fixed, four nights would cost twelve logs instead of four.
+
+**Next comparison, one layout, one session.** Keep the same buildings, prices, recipes and charter. Try a narrow headland with just two usable coves. In the recorded run Simon eventually occupied all four shore sites with three piers and a wharf. Here a second pier would compete with a wharf. Keep the option to dismantle a pier and show its actual output and refund before giving it up. Leave enough inland room to choose where to farm and where to shelter homes. Show both coves in the opening view.
+
+**What to learn.** Does a fish surplus prompt a deliberate switch to trade, or does the player reserve a cove from the start and do the same thing every time? Watch for a plan revised in response to the village's needs. Reject the layout if it just costs a few more manual fishing orders, forces one opening, or hides the part of trade Simon liked. This is a proposal for a return playtest. No additional resources, timers or production work yet.
+
+## Previous experiment — Own the land, earn the village (Path B)
 
 **December 29 · Owner direction choice (Path B).** Keep *The winter road* (`/seasons/?level=3`) as a finished episode with its booked-sled, highlight, pause, and copy fixes; retire the tight crisis-triage pivot ("last free hand"). Simon's actual play across Levels 1–3 points consistently toward **growing a living New France settlement**: accumulating resources for arriving neighbors and outward goals, moving from manual work into earned automation, and shaping open land without being pushed through a turn-by-turn GPS checklist.
 
