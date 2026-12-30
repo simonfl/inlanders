@@ -943,8 +943,8 @@ export function startLongLots(root: Element, headland = false) {
       hideAt = 0
       ending(true)
     } else if (isRelief(o.action)) {
-      view.home()
-      say('First boat away · House 10 for the last boat')
+      view.launch()
+      say(lotHoused(game) < 10 ? 'First boat away · House 10 for the last boat' : 'First boat away · One more cargo')
     }
     save()
     render()
@@ -1515,10 +1515,12 @@ export function startLongLots(root: Element, headland = false) {
     for (let i = 0; i < n; i++) {
       const before = game.log[0]
       const jobs = game.jobs.length
-      const builtBefore = game.plots.filter(p => p.building).length + game.tradesDone
+      const builtBefore = game.plots.filter(p => p.building).length
+      const traded = game.tradesDone
       lotTick(game)
-      const builtAfter = game.plots.filter(p => p.building).length + game.tradesDone
-      if (enabled && builtAfter > builtBefore) sounds?.cue('finish')
+      const builtAfter = game.plots.filter(p => p.building).length
+      if (enabled && game.tradesDone > traded) sounds?.cue('welcome')
+      else if (enabled && builtAfter > builtBefore) sounds?.cue('finish')
       if ([0, 100, 200, 280].includes(lotDay(game))) {
         save()
         milestone()
@@ -1720,7 +1722,7 @@ export function startLongLots(root: Element, headland = false) {
     music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, true)
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news
-    const active = !modal.open && (!paused || view.gathering)
+    const active = !modal.open && (!paused || view.gathering || view.departing)
     if (!active && !frameDirty && now - lastInputAt >= 450) {
       if (modal.open || reducedMotion.matches || now - lastFrameAt < 125) return
     }

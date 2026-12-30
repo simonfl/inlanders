@@ -11,6 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { coastWalk, headlandShoreZ, landingSpot, pointFork } from './coast.ts'
 import {
   headlandSites,
   hearthLot,
@@ -29,13 +30,6 @@ import {
 
 const rand = (i: number) => Math.abs(Math.sin(i * 478.13 + 16.7) * 1943.88) % 1
 const terraceShoreZ = (x: number) => -5.3 + 0.45 * Math.sin(x * 0.28)
-// Rocky headland jutting south around x=0, curving into two sheltered crescent coves at x=±5, then sweeping north into side bays!
-const headlandShoreZ = (x: number) => {
-  const ax = Math.abs(x)
-  const cove = -1.1 * Math.exp(-((ax - 5.0) * (ax - 5.0)) / 3.4) // gentle inward crescent at West & East coves
-  const flank = ax > 7.5 ? (ax - 7.5) * (ax - 7.5) * 0.28 : 0 // headland narrows into side bays beyond ±7.5
-  return -5.55 - cove + flank + 0.22 * Math.cos(x * 0.45)
-}
 const leaf = ['#7fa860', '#709040', '#cf7735', '#95b2ae']
 const grass = ['#a7bc76', '#b0b565', '#c8a35e', '#ebf2f5']
 const spruce = ['#316552', '#2a5c4c', '#3c634f', '#426e72']
@@ -54,6 +48,10 @@ export class LotsView {
   keys: string[] = []
   actors: TransformNode[] = []
   barge: TransformNode
+  private tradeLoad: TransformNode
+  private tradeReturn: TransformNode
+  private skiff?: ReturnType<LotsView['buildSkiff']>
+  private launchedAt = -Infinity
   smoke: Mesh[] = []
   glints: Mesh[] = []
   lights: Mesh[] = []
@@ -94,7 +92,7 @@ export class LotsView {
     this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75))
     this.scene = new Scene(this.engine)
     this.scene.clearColor = Color4.FromHexString('#74a5a9ff')
-    this.camera = new ArcRotateCamera('overlook', -Math.PI * 0.5, 0.76, 52, new Vector3(0, 0, 1.6), this.scene)
+    this.camera = new ArcRotateCamera('overlook', -Math.PI * 0.5, 0.76, 52, new Vector3(0, 0, headland ? 0.85 : 1.6), this.scene)
     this.camera.mode = Camera.ORTHOGRAPHIC_CAMERA
     this.sky = new HemisphericLight('day', new Vector3(0, 1, 0), this.scene)
     this.sky.intensity = 0.75
@@ -119,13 +117,26 @@ export class LotsView {
     this.radiusRing.material = ringMat
     this.radiusRing.setEnabled(false)
 
-    // River trade barge gliding along the St. Lawrence when Stone wharf is built!
+    // Keep outgoing and incoming loads separate so the exchange is visible on the water.
     this.barge = new TransformNode('River barge', this.scene)
     this.box(this.barge, 0, 0.16, 0, 3.1, 0.42, 1.15, '#7e4d2e')
-    this.box(this.barge, 0, 0.46, -0.1, 1.4, 0.48, 0.85, '#d6a45b')
-    this.box(this.barge, 0.85, 0.55, 0, 0.7, 0.55, 0.75, clay)
-    this.box(this.barge, -1.05, 0.52, 0, 0.24, 0.3, 0.24, amber)
+    for (const side of [-1, 1]) this.box(this.barge, 0, 0.4, side * 0.5, 3.24, 0.14, 0.1, '#e1ad66')
+    this.box(this.barge, -1.12, 0.72, 0, 0.1, 0.75, 0.1, timber)
+    this.ball(this.barge, -1.12, 1.1, 0, 0.23, 0.32, 0.23, amber)
+    this.merge(this.barge)
+    this.tradeLoad = new TransformNode('Goods for the barge', this.scene)
+    this.tradeReturn = new TransformNode('Goods brought home', this.scene)
+    for (let i = 0; i < 3; i++) {
+      this.box(this.tradeLoad, i * 0.68 - 0.48, 0.6, 0, 0.59, 0.5, 0.83, '#db9d52')
+      this.box(this.tradeLoad, i * 0.68 - 0.48, 0.61, 0, 0.13, 0.52, 0.86, '#895e41')
+      this.cone(this.tradeReturn, i * 0.68 - 0.48, 0.6, 0, 0.68, 0.58, i === 1 ? straw : clay, 0.54)
+    }
+    for (const cargo of [this.tradeLoad, this.tradeReturn]) {
+      this.merge(cargo)
+      cargo.parent = this.barge
+    }
     this.barge.setEnabled(false)
+    if (headland) this.skiff = this.buildSkiff()
 
     for (let i = 0; i < 12; i++) this.actors.push(this.person(i))
 
@@ -180,7 +191,7 @@ export class LotsView {
   home() {
     this.overview = undefined
     this.zoom = 1
-    this.camera.target.set(0, 0, 1.6)
+    this.camera.target.set(0, 0, this.headland ? (this.gathering ? -9.1 : 0.85) : 1.6)
     this.resize()
   }
 
@@ -279,6 +290,11 @@ export class LotsView {
   }
 
   private elevation(z: number) {
+    if (this.headland) {
+      if (z <= -2.2) return 0
+      if (z < -1.7) return (z + 2.2) * 0.28
+      if (z > 5.8 && z < 6.6) return 0.14 + (z - 5.8) * 0.25
+    }
     if (z < -2.4) return 0
     if (z < 6.0) return 0.14
     return 0.34
@@ -331,6 +347,60 @@ export class LotsView {
     }
   }
 
+  private buildSkiff() {
+    const hull = new TransformNode('Island boat', this.scene)
+    const sail = new TransformNode('Canvas', this.scene)
+    const provisions = new TransformNode('Sacks and firewood', this.scene)
+    const repairs = new TransformNode('Planks and stone', this.scene)
+    const wake = new TransformNode('Breaking water', this.scene)
+    const ribbon = (node: TransformNode, points: Vector3[][], color: string) =>
+      this.paint(MeshBuilder.CreateRibbon('Boat', { pathArray: points, sideOrientation: Mesh.DOUBLESIDE }, this.scene),
+        node, 0, 0, 0, color)
+    const gunwale = (side: number, height: number, scale: number) =>
+      [[-1.98, 0.32], [-1.38, 0.68], [0.45, 0.77], [1.4, 0.48], [2.12, 0]].map(([x, w]) =>
+        new Vector3(x * scale, height + 0.2 * (1 - w), side * w * scale))
+    ribbon(hull, [gunwale(-1, 0.39, 1), gunwale(1, 0.39, 1)], '#bd8956')
+    for (const side of [-1, 1]) {
+      ribbon(hull, [gunwale(side, -0.32, 0.78), gunwale(side, 0.4, 1)], '#643e2e')
+      ribbon(hull, [gunwale(side, 0.4, 1), gunwale(side, 0.51, 1)], '#e8bc74')
+      this.box(wake, -1.45, 0.04, side * 1.0, 2.55, 0.025, 0.094, '#cbf2ea').rotation.y = side * 0.22
+    }
+    this.box(hull, -1.96, 0.33, 0, 0.15, 0.48, 0.67, timber)
+    this.box(hull, -0.23, 1.95, 0, 0.098, 3.28, 0.1, timber)
+    this.box(hull, -0.6, 3.53, 0, 0.72, 0.29, 0.038, '#c34f39')
+    this.ball(hull, 1.88, 0.7, 0, 0.22, 0.3, 0.22, amber)
+    this.box(sail, -0.92, 0, 0, 1.74, 0.078, 0.08, timber)
+    const canvas = [0, 0.25, 0.5, 0.75, 1].map(t => {
+      const belly = -Math.sin(t * Math.PI) * 0.34
+      return [new Vector3(-0.27, t * 2.04, 0), new Vector3(-1.7 + t * 0.55, t * 1.63, belly)]
+    })
+    ribbon(sail, canvas, '#fff1c7')
+    ribbon(sail, [[new Vector3(-0.12, 0.02, 0), new Vector3(1.64, -0.15, 0)],
+      [new Vector3(-0.14, 2.04, 0), new Vector3(-0.08, 1.94, 0)]], '#d68a52')
+    for (let i = 0; i < 3; i++) {
+      this.ball(provisions, -1.23 + i * 0.33, 0.66, -0.3, 0.46, 0.53, 0.56, straw)
+      this.box(provisions, 0.72, 0.55 + i * 0.14, -0.23, 1.14, 0.12, 0.58, timber)
+      this.box(repairs, -0.91, 0.55 + i * 0.13, -0.27, 1.28, 0.1, 0.55, '#efae6a')
+      this.box(repairs, 0.28 + i * 0.4, 0.63, -0.24, 0.36, 0.44, 0.48, '#868d91')
+    }
+    this.merge(hull)
+    for (const piece of [sail, provisions, repairs, wake]) {
+      this.merge(piece)
+      piece.parent = hull
+    }
+    sail.position.y = 1.04
+    return { hull, sail, provisions, repairs, wake }
+  }
+
+  launch() {
+    this.home()
+    this.launchedAt = performance.now()
+  }
+
+  get departing() {
+    return this.motion && performance.now() - this.launchedAt < 5600
+  }
+
   private tree(r: TransformNode, x: number, yBase: number, z: number, s: number, n: number) {
     const k = this.colors
     this.ball(r, x - 0.22 * s, yBase + 0.03, z + 0.22 * s, 1.48 * s, 0.04, 1.2 * s, k === 3 ? '#b5c8d3' : '#707e48')
@@ -366,6 +436,34 @@ export class LotsView {
     for (let i = 0; i < 5; i++) this.box(r, x, (1.05 + 0.13 * i) * s, z, 2.08 * s, 0.14 * s, (1.38 - i * 0.27) * s, '#c29765')
   }
 
+  private headlandTracks(parent: TransformNode, snow: boolean) {
+    // A narrow packed path follows the elevation breaks instead of floating over the beach.
+    const track = (path: LotPoint[], width: number) => {
+      const edges = [-1, 1].map(side => path.map((p, i) => {
+        const a = path[Math.max(0, i - 1)]
+        const b = path[Math.min(i + 1, path.length - 1)]
+        const d = side * (width + 0.04 * Math.sin(i * 2)) / lotDist(a, b)
+        const z = p.z - (b.x - a.x) * d
+        return new Vector3(p.x + (b.z - a.z) * d, this.elevation(z) + 0.021, z)
+      }))
+      this.paint(MeshBuilder.CreateRibbon('Footpath', { pathArray: edges, sideOrientation: Mesh.DOUBLESIDE }, this.scene),
+        parent, 0, 0, 0, snow ? '#c2d3db' : '#d9b882')
+    }
+    track([
+      this.sites[1], { x: -5.1, z: -3.38 }, { x: -3.3, z: -3.03 }, pointFork,
+      { x: 2.8, z: -3.15 }, { x: 4.2, z: -3.63 }, this.sites[2],
+    ], 0.19)
+    track([
+      { x: -0.32, z: -7.1 }, { x: -0.52, z: -6.1 }, { x: -0.24, z: -4.9 }, pointFork,
+      { x: 0, z: -2.2 }, { x: 0, z: -1.7 }, { x: 0.16, z: -0.3 }, { x: 0.13, z: 0.7 },
+      { x: -0.25, z: 2.3 }, { x: 0, z: 3.28 },
+    ], 0.26)
+    for (const side of [-1, 1]) {
+      const x = this.sites[1].x + side * 1.28
+      this.cone(parent, x, 0, this.shoreZ(x), 1.55, 0.34, snow ? '#d0dee4' : '#aaa798', 1.4).scaling.z = 0.7
+    }
+  }
+
   private buildTerrain(k: number) {
     this.ground?.dispose()
     this.colors = k
@@ -380,16 +478,27 @@ export class LotsView {
     const pos: number[] = []
     const idx: number[] = []
     const cols: number[] = []
-    const steps = 96
+    const steps = this.headland ? 192 : 96
     for (let i = 0; i <= steps; i++) {
       const x = -28 + (56 * i) / steps
       const sz = this.shoreZ(x)
-      const sand = this.headland ? (k === 3 ? '#cbdbe2' : '#c6bc9e') : k === 3 ? '#d8e7eb' : '#edd595'
-      const turf = this.headland ? (k === 3 ? '#e4eef3' : ['#9ab16d', '#a4ac5e', '#c09b58', '#ebf2f5'][k]) : grass[k]
-      const row: [number, number, string][] = [
+      const sand = this.headland ? (k === 3 ? '#cbdbe2' : x < -2 ? '#b7ac94' : '#e6c990') : k === 3 ? '#d8e7eb' : '#edd595'
+      const turf = this.headland ? ['#94b46a', '#a4b560', '#c09b58', '#e4eef3'][k] : grass[k]
+      const beach: [number, number, string][] = this.headland ? [
+        [sz - 2.2, -0.165, k === 3 ? '#a1d0e1' : '#2d8293'],
+        [sz - 0.95, -0.136, k === 3 ? '#aed8e7' : '#409d9d'],
+        [sz - 0.18, -0.09, k === 3 ? '#cfe6ef' : '#73c5b4'],
+        [sz - 0.07, -0.064, k === 3 ? '#deeff6' : '#d9f4df'],
+        [sz + 0.04, -0.02, sand],
+        [sz + 0.31, -0.005, sand],
+        [sz + 0.68, 0, turf],
+      ] : [
         [sz - 0.8, -0.2, k === 3 ? '#b8dce4' : '#5aaeb2'],
         [sz, -0.02, sand],
         [Math.max(sz + 0.7, -2.5), 0.0, turf],
+      ]
+      const row: [number, number, string][] = [
+        ...beach,
         [Math.max(sz + 0.8, -2.2), 0.0, turf],
         [Math.max(sz + 1.0, -1.7), 0.14, turf],
         [Math.max(sz + 1.3, 5.8), 0.14, turf],
@@ -403,9 +512,10 @@ export class LotsView {
         cols.push(col.r, col.g, col.b, 1)
       }
       if (i) {
-        for (let j = 0; j < 7; j++) {
-          const t = (i - 1) * 8 + j
-          idx.push(t, t + 1, t + 8, t + 1, t + 9, t + 8)
+        const stride = row.length
+        for (let j = 0; j < stride - 1; j++) {
+          const t = (i - 1) * stride + j
+          idx.push(t, t + 1, t + stride, t + 1, t + stride + 1, t + stride)
         }
       }
     }
@@ -427,28 +537,23 @@ export class LotsView {
     const deco = new TransformNode(this.headland ? 'Headland crags & tracks' : 'Côtes road & hedges', this.scene)
     deco.parent = r
     if (this.headland) {
-      // Narrow headland cart-track curving from Point landing up to Ridge cross and branching to the twin coves.
-      this.box(deco, 0, 0.16, -2.0, 13.5, 0.025, 0.65, k === 3 ? '#cad9e2' : '#c9b388')
-      this.box(deco, 0, 0.16, 1.9, 0.65, 0.025, 7.6, k === 3 ? '#cad9e2' : '#c9b388')
-      // Dramatic outer granite sea-cliffs & rocky promontories blocking shore access outside West & East coves!
+      this.headlandTracks(deco, k === 3)
       for (const side of [-1, 1]) {
-        for (let n = 0; n < 7; n++) {
-          const rx = side * (8.4 + rand(n + 50) * 3.4)
-          const rz = -4.2 + n * 0.72 + rand(n + 90) * 0.5
-          this.box(
-            deco,
-            rx,
-            0.35 + (n % 3) * 0.18,
-            rz,
-            1.4 + rand(n) * 0.9,
-            0.95 + rand(n + 15) * 1.1,
-            1.35 + rand(n + 30) * 0.7,
-            k === 3 ? '#b8cad6' : n % 2 ? '#727a82' : '#8e9396'
-          ).rotation.y = side * 0.25
+        // Low granite ledges to the west, steeper wooded banks to the east.
+        for (let n = 0; n < 14; n++) {
+          const x = side * (8.4 + n * 0.33)
+          const z = this.shoreZ(x) + rand(321 + n) * 1.2
+          const h = (side === -1 ? 0.8 : 1.5) * (0.56 + rand(n + side * 8))
+          const rock = this.cone(deco, x, h * 0.36 - 0.15, z, 1.95, h, k === 3 ? '#b8cad6' : n % 2 ? '#737f82' : '#97998a', 1.1)
+          rock.scaling.z = 0.65 + 0.6 * rand(n)
+          rock.rotation.y = rand(n + 17) * 1.3
+          rock.rotation.z = side * (0.08 + rand(n + 3) * 0.22)
+          if (n % 4 === 2) this.tree(deco, x, 0, z + 1.05, 0.65 + rand(n) * 0.36, n + 1)
         }
-        // Offshore whitewater reef boulders guarding the rocky point flanks.
-        for (let n = 0; n < 4; n++) {
-          this.ball(deco, side * (8.8 + n * 1.1), -0.1, -6.2 + n * 0.5, 0.9, 0.35, 0.75, k === 3 ? '#c8dbe4' : '#7b8489')
+        for (let n = 0; n < 12; n++) {
+          const x = side * (n < 7 ? 1.95 + 0.32 * n : 8.55 + (n - 7) * 0.6)
+          const z = this.shoreZ(x) - rand(n + 25) * (n < 7 ? 0.35 : 1.55)
+          this.ball(deco, x, -0.085, z, 0.56 + rand(n), 0.41 + rand(n + side) * 0.6, 0.8, k === 3 ? '#c8dbe4' : '#7b8583')
         }
       }
       // High western granite crag wall behind Granite crag (site 12 at x = -7.2).
@@ -521,10 +626,13 @@ export class LotsView {
       // Starter timber cabin for Hearth / Point landing's 2 built-in beds!
       this.house(r, 1.05, 0.48, 0.68, this.headland ? '#3e5e68' : '#587166')
       if (this.headland) {
-        // Distinctive rocky headland cairn & lantern post guarding the point!
-        this.cone(r, 0.0, 0.34, -1.15, 0.62, 0.68, '#8a8f92', 0.34)
-        this.box(r, 0.0, 0.96, -1.15, 0.1, 0.65, 0.1, timber)
-        this.ball(r, 0.0, 1.32, -1.15, 0.28, 0.34, 0.28, amber)
+        // Beacon and boarding planks. Relief boats use this landing even without a trade wharf.
+        this.cone(r, -1.9, 0.45, -0.66, 0.84, 0.92, '#8a8f92', 0.5)
+        this.box(r, -1.9, 1.36, -0.66, 0.14, 1.1, 0.14, timber)
+        this.ball(r, -1.9, 1.91, -0.66, 0.36, 0.49, 0.36, amber)
+        this.cone(r, -1.9, 2.23, -0.66, 0.6, 0.31, clay)
+        for (let n = 0; n < 5; n++) this.box(r, 0, 0.06, -1.65 - n * 0.25, 1.3, 0.12, 0.22, n % 2 ? '#b78755' : '#cc9864')
+        for (const side of [-1, 1]) this.cone(r, side * 0.62, 0.1, -2.64, 0.16, 0.84, timber, 0.14)
       }
       if (lotBeds(g) < g.population) {
         for (const side of g.population - lotBeds(g) <= 2 ? [-1] : [-1, 1]) {
@@ -630,7 +738,32 @@ export class LotsView {
     return root
   }
 
-  private atmosphere(g: LotGame, seconds: number) {
+  private voyage(g: LotGame, seconds: number, elapsed: number) {
+    if (!this.skiff) return
+    const { hull, sail, provisions, repairs, wake } = this.skiff
+    const final = this.gathering
+    const leaving = final || this.departing
+    const cargo = g.boats?.at(-1)?.action
+    const visible = final || (!lotFrozen(g) && !g.celebrated)
+    hull.setEnabled(visible)
+    if (!visible) return
+    const age = final ? elapsed : (performance.now() - this.launchedAt) / 1000
+    const t = leaving ? Math.min(1, Math.max(0, (age - 0.65) / (final ? 5.3 : 4.95))) : 0
+    const travel = t * t * (3 - 2 * t)
+    const swell = this.motion ? Math.sin(seconds * 2.3) : 0
+    const hoist = leaving ? Math.min(1, Math.max(0, age / 1.35)) : 0
+    hull.position.set(-0.2 + travel * (final ? 3.1 : 9.4), -0.145 + 0.038 * swell, -10.79 - travel * (final ? 3 : 8.3))
+    hull.rotation.y = 0.08 + 0.36 * travel + Math.sin(t * Math.PI) * 0.37
+    hull.rotation.x = swell * 0.031
+    sail.scaling.y = 0.07 + 0.93 * hoist
+    sail.rotation.y = -0.11 + 0.055 * swell
+    provisions.setEnabled(leaving && cargo === 'sendProvisions')
+    repairs.setEnabled(leaving && cargo === 'sendRepairs')
+    wake.setEnabled(t > 0.03 && t < 0.97)
+    wake.scaling.x = 0.22 + Math.sin(t * Math.PI)
+  }
+
+  private atmosphere(g: LotGame, seconds: number, fraction: number) {
     const now = performance.now()
     for (const [node, started] of this.builtAt) {
       const t = this.motion ? Math.min(1, (now - started) / 330) : 1
@@ -681,15 +814,20 @@ export class LotsView {
       m.visibility = 0.72 * Math.sin(t * Math.PI)
     })
 
-    // River barge docks at the Stone wharf when built and river is open; glides gently during a trade shipment!
+    // The barge waits for the worker, heads into the channel, then docks with the return cargo.
     const wharfIdx = g.plots.findIndex(p => p.building === 'wharf')
     this.barge.setEnabled(wharfIdx >= 0 && !lotFrozen(g))
     if (wharfIdx >= 0 && !lotFrozen(g)) {
       const ws = this.sites[wharfIdx]
       const trade = lotBusy(g, wharfIdx)
       const bob = this.motion ? 0.04 * Math.sin(seconds * 2.4) : 0
-      const voyage = trade && trade.kind === 'trade' && this.motion ? Math.sin(Math.min(1, trade.age / (2 * trade.walk + trade.work)) * Math.PI) : 0
-      this.barge.position.set(ws.x + voyage * 2.4, -0.04 + bob, ws.z - 2.25 - voyage * 1.1)
+      const t = trade?.kind === 'trade' ? Math.max(0, Math.min(1, (trade.age + fraction - trade.walk) / trade.work)) : 0
+      const side = Math.sign(ws.x)
+      const travel = this.motion ? Math.sin(t * Math.PI) : 0
+      this.tradeLoad.setEnabled(t > 0 && t < 0.5)
+      this.tradeReturn.setEnabled(t >= 0.5)
+      this.barge.position.set(ws.x + side * travel * Math.cos(t * Math.PI) * 1.94, -0.085 + bob, ws.z - 2.42 - travel * 3.55)
+      this.barge.rotation.y = side * travel * Math.cos(t * Math.PI)
     }
 
     let emitters = 0
@@ -761,7 +899,7 @@ export class LotsView {
       r.setEnabled(i < g.population)
       if (i >= g.population) return
       const j = g.jobs.find(t => t.id === i)
-      const origin = { x: this.sites[hearthLot].x + ((i % 4) - 1.5) * 0.62, z: this.sites[hearthLot].z - (1.2 + Math.floor(i / 4) * 0.5) }
+      const origin = this.headland ? landingSpot(i) : { x: this.sites[hearthLot].x + ((i % 4) - 1.5) * 0.62, z: this.sites[hearthLot].z - (1.2 + Math.floor(i / 4) * 0.5) }
       let x = origin.x
       let z = origin.z
       let step = 0
@@ -770,8 +908,14 @@ export class LotsView {
 
       if (this.gathering) {
         const t = Math.min(1, elapsed / (1.3 + 0.1 * i))
-        x = table.x + (i - (g.population - 1) / 2) * (0.48 + 0.1 * (1 - t))
-        z = table.z - 2.45 - 1.1 * (1 - t)
+        if (this.headland) {
+          const across = i % 6
+          x = origin.x * (1 - t) + ((across - 2.5) * 0.64 + (i < 6 ? 0 : 0.14)) * t
+          z = origin.z * (1 - t) + (table.z - 1.43 + (i < 6 ? 0 : 0.6)) * t
+        } else {
+          x = table.x + (i - (g.population - 1) / 2) * (0.48 + 0.1 * (1 - t))
+          z = table.z - 2.45 - 1.1 * (1 - t)
+        }
         step = t < 1 ? Math.sin(t * 13) : 0
         r.rotation.y = 0.12 * Math.sin(ambient + i)
         chop = t < 1 ? 0 : -0.8 + 0.5 * Math.sin(2 * ambient + i * 1.4)
@@ -782,9 +926,10 @@ export class LotsView {
         // Workers visibly travel between their local Granary hub and the workplace!
         const a = j.hub === hearthLot ? origin : this.sites[j.hub]
         const b = this.sites[j.at]
-        x = a.x + pct * (b.x - a.x)
-        z = a.z + pct * (b.z - a.z)
-        r.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + (back ? Math.PI : 0)
+        const path = this.headland && j.hub === hearthLot && b.terrain === 'shore' ? coastWalk(a, b, pct) : undefined
+        x = path ? path.x : a.x + pct * (b.x - a.x)
+        z = path ? path.z : a.z + pct * (b.z - a.z)
+        r.rotation.y = (path?.yaw ?? Math.atan2(b.x - a.x, b.z - a.z)) + (back ? Math.PI : 0)
         if (this.motion) {
           if (pct === 1) chop = Math.sin(age * 6)
           else step = Math.sin(pct * lotDist(a, b) * 5.5)
@@ -803,7 +948,8 @@ export class LotsView {
       parts[7].setEnabled(loaded)
     })
 
-    this.atmosphere(g, ambient)
+    this.voyage(g, ambient, elapsed)
+    this.atmosphere(g, ambient, fraction)
     this.scene.render()
   }
 }

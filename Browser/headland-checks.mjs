@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { aidStatus, cargoOffer, catchStatus, crewStatus, islandStory, pierStatus } from './client/src/year/headland.ts'
+import { coastWalk, headlandShoreZ, landingSpot } from './client/src/year/coast.ts'
 import {
   freshLots,
   headlandBluffLot,
@@ -80,6 +81,21 @@ function makeRunner(stockOverride = {}) {
   assert.equal(coves.length, 2, 'Pointe-aux-Roches must have exactly two usable coves')
   assert.equal(lotSitesFor(l5)[headlandBluffLot].terrain, 'rock')
   assert.ok(lotSitesFor(l5)[headlandBluffLot].x < 0, 'Granite crag sits on the western bluff')
+}
+
+// The real shoreline must fit the mesh, project beyond both coves, and keep crews on land.
+{
+  for (let x = -28; x <= 28; x += 0.25) assert.ok(headlandShoreZ(x) + 1.6 < 24)
+  for (const cove of headlandSites.filter(s => s.terrain === 'shore')) {
+    assert.ok(headlandShoreZ(cove.x) > headlandShoreZ(0) + 3.5)
+    assert.ok(cove.z - 1.6 < headlandShoreZ(cove.x), 'Pier should reach the water')
+    for (let i = 0; i < 12; i++) {
+      for (let step = 0; step <= 40; step++) {
+        const p = coastWalk(landingSpot(i), cove, step / 40)
+        assert.ok(p.z >= headlandShoreZ(p.x) + 0.5, 'Keep the route out of the shallows')
+      }
+    }
+  }
 }
 
 // 2. Headland Granary hub placement: West Granary (Upper loam 8) cuts Granite crag & Maple hollow; Center Granary (Ridge cross 9) cuts Pine ridge & Cedar copse!
