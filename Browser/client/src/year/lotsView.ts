@@ -466,6 +466,8 @@ export class LotsView {
     }
 
     if (i === hearthLot) {
+      // Starter timber cabin for Hearth landing's 2 built-in beds!
+      this.house(r, 1.05, 0.48, 0.68, '#587166')
       if (lotBeds(g) < g.population) {
         for (const side of g.population - lotBeds(g) <= 2 ? [-1] : [-1, 1]) {
           const x = side * 1.05
@@ -476,7 +478,7 @@ export class LotsView {
       }
       for (let u = 0; u < 9; u++) this.ball(r, 0.44 * Math.cos(u * 0.7), 0.11, -0.5 + 0.44 * Math.sin(u * 0.7), 0.3, 0.25, 0.3, '#8c8072')
       if (!g.cold) this.cone(r, 0, 0.39, -0.5, 0.62, 0.8, '#ff8936', 0.05)
-      if (lotBeds(g) >= g.population) this.box(r, 0, 0.36, 0.65, 1.9, 0.19, 0.92, '#9c643b')
+      if (lotBeds(g) >= g.population) this.box(r, -0.95, 0.36, 0.65, 1.5, 0.19, 0.82, '#9c643b')
     } else if (stage >= 0) {
       for (const x of [-1, 1]) for (const z of [-0.72, 0.72]) this.box(r, x, 0.24 + stage * 0.2, z, 0.13, 0.48 + stage * 0.4, 0.13, timber)
       for (let v = 0; v <= stage; v++) this.box(r, 0, 0.13 + 0.17 * v, 0, 2, 0.16, 0.23, straw)
@@ -621,13 +623,15 @@ export class LotsView {
       m.visibility = 0.72 * Math.sin(t * Math.PI)
     })
 
-    // River barge docks at the Stone wharf when built and river is open!
+    // River barge docks at the Stone wharf when built and river is open; glides gently during a trade shipment!
     const wharfIdx = g.plots.findIndex(p => p.building === 'wharf')
     this.barge.setEnabled(wharfIdx >= 0 && !lotFrozen(g))
     if (wharfIdx >= 0 && !lotFrozen(g)) {
       const ws = lotSites[wharfIdx]
+      const trade = lotBusy(g, wharfIdx)
       const bob = this.motion ? 0.04 * Math.sin(seconds * 2.4) : 0
-      this.barge.position.set(ws.x, -0.04 + bob, ws.z - 2.25)
+      const voyage = trade && trade.kind === 'trade' && this.motion ? Math.sin(Math.min(1, trade.age / (2 * trade.walk + trade.work)) * Math.PI) : 0
+      this.barge.position.set(ws.x + voyage * 2.4, -0.04 + bob, ws.z - 2.25 - voyage * 1.1)
     }
 
     let emitters = 0

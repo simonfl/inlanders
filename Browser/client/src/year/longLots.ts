@@ -380,8 +380,8 @@ export function lotPillars(g: LotGame): PillarInfo[] {
   const parishDetail = parishDone
     ? `✓ Sheltered 10+ warm through winter`
     : lotFrozen(g) && g.parishNights > 0
-      ? `${g.population}/10 neighbors · ${lotBeds(g)}/10 beds · ${g.parishNights}/4 warm nights`
-      : `${g.population}/10 neighbors · ${lotBeds(g)}/10 beds · shelter 10+ through 4 warm winter nights`
+      ? `${g.parishNights}/4 warm winter nights with 10+ sheltered`
+      : `Shelter 10+ housed neighbors through all 4 winter nights`
 
   return [
     {
@@ -505,7 +505,7 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
   }
   if (action === 'charter') {
     if (g.population < 10) return 'Settle 10 neighbors (' + g.population + '/10)'
-    if (lotPillarsDone(g) < 2) return 'Complete 2/3 Charter pillars (' + lotPillarsDone(g) + '/2)'
+    if (lotPillarsDone(g) < 2) return 'Complete 2 of 3 Charter pillars (' + lotPillarsDone(g) + '/2)'
     if (g.hunger || g.cold) return 'Meet urgent needs first'
   }
   if (action === 'cut') {
@@ -748,8 +748,10 @@ function automateLots(g: LotGame) {
         break
       case 'oven': {
         const minGrain = 2 + (p.hold ? 4 : 0)
-        const extra = g.stock.food >= targetFood - 4
-        if (g.stock.grain >= minGrain && g.stock.logs > 0 && g.stock.food < targetFood && (!extra || g.stock.logs > lotNeeds(g).winterLogs)) {
+        // Protect winter heating logs once frozen whenever food already covers at least one night;
+        // still allow baking if food is critically low (< population) so hunger can be averted.
+        const protectHeat = lotFrozen(g) && g.stock.food >= g.population && g.stock.logs <= lotNeeds(g).winterLogs
+        if (g.stock.grain >= minGrain && g.stock.logs > 0 && g.stock.food < targetFood && !protectHeat) {
           startJob(g, i, 'auto', 'Baking', 'soil', lotNearWheat(g, i) ? 8 : 18, { grain: 2, logs: 1 }, { food: 6 })
         }
         break

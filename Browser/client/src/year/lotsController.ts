@@ -457,7 +457,10 @@ export function startLongLots(root: Element) {
         '/10 · capacity 12 · ' +
         lotBeds(game) +
         ' beds)',
-      (done >= 2 ? '✓ ' : '○ ') + 'Complete 2 of 3 Civic Pillars (' + done + '/2 · ' + done + ' of 3 earned)',
+      (done >= 2 ? '✓ ' : '○ ') +
+        'Complete any 2 of 3 Civic Pillars (' +
+        (done === 3 ? '3/3 — all earned!' : done + '/2') +
+        ')',
       ...pillars.map(p => (p.done ? '  ✓ ' : '  ○ ') + '<b>' + p.name + '</b> · ' + p.detail),
       (hallAt >= 0 ? '✓ ' : '○ ') +
         (hallAt >= 0
@@ -506,7 +509,7 @@ export function startLongLots(root: Element) {
       'Parish Charter',
       '<p class="lot-list">' +
         lines.join('<br>') +
-        '</p><p class="fine">Choose any two pillars — Granary &amp; Bakery, River Trade Wharf, or Warm Parish — and shape the coast your way.</p>',
+        '</p><p class="fine">Build houses, then welcome pairs at Hearth landing (6 food).</p>',
       btns
     )
   }
@@ -604,7 +607,10 @@ export function startLongLots(root: Element) {
           (n.winterFood - game.hunger) +
           ' food and ' +
           lotQty(n.winterLogs - game.cold, 'logs') +
-          '. Ovens, sawmills, and the quarry keep running.'
+          '. ' +
+          (game.stock.food < n.winterFood
+            ? 'Short on food? Ice-fish from a pier or open shore.'
+            : 'Ovens, sawmills, and the quarry keep running.')
         : d === 200
           ? 'Autumn leaves along the bluffs. Bring in ripe wheat and final river cargoes before freeze in ' + fmt(280 - d) + '.'
           : 'Summer shoals have arrived (' + game.catchLeft + ' fish in the river). You have until autumn to plant new wheat fields.'
@@ -848,16 +854,31 @@ export function startLongLots(root: Element) {
     return true
   }
 
+  function woodRemovalLosses(i: number) {
+    const imp = lotClearImpact(game, i)
+    const losses: string[] = []
+    for (const y of imp.yards) {
+      losses.push(lotSites[y.site].name.split(' ')[0] + ' yard ' + y.before + ' → ' + y.after + ' logs/run')
+    }
+    if (imp.windbreakHouses.length) {
+      const beforeFuel = lotNightFuel(game)
+      const copy = structuredClone(game)
+      copy.plots[i].cleared = true
+      const fuelDelta = lotNightFuel(copy) - beforeFuel
+      const names = imp.windbreakHouses.map(h => lotSites[h].name).join(' & ')
+      losses.push(
+        names +
+          ' ' +
+          (imp.windbreakHouses.length > 1 ? 'lose windbreak' : 'loses windbreak') +
+          (fuelDelta > 0 ? ' (+' + lotQty(fuelDelta, 'winter logs') + '/night)' : '')
+      )
+    }
+    return losses
+  }
+
   function previewInfo(i: number, b: LotBuilding | 'clear') {
     if (b === 'clear') {
-      const imp = lotClearImpact(game, i)
-      const losses: string[] = []
-      for (const y of imp.yards) {
-        losses.push(lotSites[y.site].name.split(' ')[0] + ' yard ' + y.before + ' → ' + y.after + ' logs/run')
-      }
-      for (const h of imp.windbreakHouses) {
-        losses.push(lotSites[h].name + ' loses windbreak')
-      }
+      const losses = woodRemovalLosses(i)
       return (
         'Clear ' +
         lotSites[i].name +
@@ -874,7 +895,15 @@ export function startLongLots(root: Element) {
     }
     if (b === 'yard') {
       const y = lotYardYield(game, i, true)
-      return 'Wood yard · Yields ' + y + ' logs/run (2 + ' + (y - 2) + ' adjacent standing woods)'
+      const losses = woodRemovalLosses(i)
+      return (
+        'Wood yard · Yields ' +
+        y +
+        ' logs/run (2 + ' +
+        (y - 2) +
+        ' adjacent standing woods)' +
+        (losses.length ? ' · Trade-off: ' + losses.join('; ') : '')
+      )
     }
     if (b === 'house') {
       return isShelteredHouse(game, i)
@@ -1058,15 +1087,31 @@ export function startLongLots(root: Element) {
       ? [button(lotSites[i].name, 'Site orders', () => select(i)), button('Back', '', () => select(-1))]
       : i < 0
         ? [
-            button('Shore', lotBuilt(game, 'wharf') ? 'Stone wharf' : lotBuilt(game, 'pier') ? 'Fishing pier' : 'Waterfront', () => {
-              const target =
-                game.plots.findIndex(p => p.building === 'wharf') >= 0
-                  ? game.plots.findIndex(p => p.building === 'wharf')
-                  : game.plots.findIndex(p => p.building === 'pier') >= 0
-                    ? game.plots.findIndex(p => p.building === 'pier')
-                    : 1
-              select(target)
-            }),
+            button(
+              'Shore',
+              lotFrozen(game)
+                ? 'Ice fish'
+                : lotBuilt(game, 'wharf')
+                  ? 'Stone wharf'
+                  : lotBuilt(game, 'pier')
+                    ? 'Fishing pier'
+                    : 'Waterfront',
+              () => {
+                if (lotFrozen(game)) {
+                  const pier = game.plots.findIndex(p => p.building === 'pier')
+                  const openShore = lotSites.findIndex((s, idx) => s.terrain === 'shore' && !game.plots[idx].building)
+                  select(pier >= 0 ? pier : openShore >= 0 ? openShore : 1)
+                  return
+                }
+                const target =
+                  game.plots.findIndex(p => p.building === 'wharf') >= 0
+                    ? game.plots.findIndex(p => p.building === 'wharf')
+                    : game.plots.findIndex(p => p.building === 'pier') >= 0
+                      ? game.plots.findIndex(p => p.building === 'pier')
+                      : 1
+                select(target)
+              }
+            ),
             button('Terrace', 'Open lots', () => {
               const open = lotSites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building)
               select(open >= 0 ? open : 6)
@@ -1242,16 +1287,20 @@ export function startLongLots(root: Element) {
             ? 6.0
             : 0
 
+    const inviteReady =
+      !lotIssue(g, { at: hearthLot, action: 'invite' }) || !lotIssue(g, { at: hearthLot, action: 'inviteBread' })
+    const driftwoodReady = needsDriftwoodFallback(g)
     pins.forEach((pin, i) => {
       const s = lotSites[i]
       const p = g.plots[i]
       const b = p.building
       const j = lotBusy(g, i)
       const linked = isLinkedPin(i)
-      const quiet = (!!b || i === hearthLot) && !j && selected !== i && !linked
+      const hearthActive = i === hearthLot && (inviteReady || driftwoodReady)
+      const quiet = (!!b || (i === hearthLot && !hearthActive)) && !j && selected !== i && !linked
       pin.className =
         (linked ? 'linked ' : '') +
-        ((s.fertile || s.shoal) && !b && !j ? 'fertile ' : '') +
+        (((s.fertile || s.shoal) && !b && !j) || (i === hearthLot && inviteReady && !j) ? 'fertile ' : '') +
         (quiet ? 'quiet ' : '') +
         (selected === i ? 'active ' : '') +
         (j ? 'working ' : '')
@@ -1265,7 +1314,7 @@ export function startLongLots(root: Element) {
               field: 'W',
               oven: '♨',
               mill: '▤',
-              granary: '⌂',
+              granary: '▣',
               house: '⌂',
               quarry: '◆',
               hall: '★',
@@ -1429,7 +1478,7 @@ export function startLongLots(root: Element) {
     if (!restored) {
       sheet(
         lotsTitle,
-        '<p>Nineteen long lots rise from the St. Lawrence to the limestone bluff. Gold markers show rich loam (14 grain) and shoal coves (+6 fish).</p>' +
+        '<p>Nineteen long lots rise from the St. Lawrence to the limestone bluff. Gold markers show rich loam (14 grain) and shoal coves (6 food per pier run).</p>' +
           '<p><b>Charter the parish:</b> settle 10 neighbors, complete any 2 of 3 Civic Pillars (Granary &amp; Bakery, River Trade Wharf, or Warm Parish), raise a Parish hall on any open lot, and host with 10 food + 4 logs.</p>' +
           (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
         [

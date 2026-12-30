@@ -140,6 +140,21 @@ function makeRunner(stockOverride = {}) {
   assert.ok(waitUntil(() => !g.jobs.some(j => j.what === 'Baking') && g.stock.grain <= 5, 160))
   assert.ok(g.stock.grain >= 4, `Expected oven hold to preserve >=4 grain, got ${g.stock.grain}`)
   checkReplay()
+
+  // Oven winter heating-log protection: in Winter with food >= population and logs <= winterLogs, oven must NOT burn heating logs!
+  const winterOven = makeRunner({ food: 12, logs: 20, grain: 14, planks: 4 })
+  winterOven.act(6, 'oven')
+  winterOven.act(12, 'house') // sheltered: 1 log/night = 4 winter logs
+  assert.ok(winterOven.waitUntil(() => lotBuilt(winterOven.g, 'oven') && lotBeds(winterOven.g) === 4, 80))
+  winterOven.step(281 - lotDay(winterOven.g)) // Winter!
+  winterOven.g.stock.food = 12 // >= population (4), < targetFood (28)
+  winterOven.g.stock.logs = lotNeeds(winterOven.g).winterLogs // exactly 4 heating logs
+  winterOven.g.stock.grain = 14
+  winterOven.step(20)
+  assert.equal(winterOven.g.stock.logs, 4, 'Oven must not burn winter heating logs when food already covers a night')
+  // Conversely, when food drops below population (< 4), oven STILL bakes to avert hunger!
+  winterOven.g.stock.food = 2
+  assert.ok(winterOven.waitUntil(() => winterOven.g.jobs.some(j => j.what === 'Baking'), 20), 'Oven must still bake when food is critically low')
 }
 
 // 4. Shoal cove & Stone wharf fishing boost + River Trade Barge freeze refund
@@ -268,7 +283,7 @@ function makeRunner(stockOverride = {}) {
   const warmPillar = lotPillars(r.g).find(p => p.key === 'parish')
   assert.equal(warmPillar.done, false, 'Warm Parish must require sheltering 10+ through 4 warm winter nights!')
   assert.equal(lotPillarsDone(r.g), 1)
-  assert.match(lotIssue(r.g, { at: 12, action: 'charter' }), /Complete 2\/3 Charter pillars/)
+  assert.match(lotIssue(r.g, { at: 12, action: 'charter' }), /Complete 2 of 3 Charter pillars/)
   r.checkReplay()
 }
 // Helper for scripted settlement expansion toward distinct Charter routes
@@ -278,14 +293,22 @@ function playToCharter(mode) {
   const maxTicks = 2400
 
   while (!g.celebrated && ticks < maxTicks) {
-    // Wait for all 3 pillars & 12 neighbors before hosting charter in 'all3' mode!
-    if (lotCharterReady(g) && (mode !== 'all3' || (g.population === 12 && lotPillarsDone(g) === 3))) {
+    // Wait for route-intended pillars before hosting charter!
+    const doneKeys = lotPillars(g).filter(p => p.done).map(p => p.key)
+    const routeMet =
+      mode === 'all3'
+        ? g.population === 12 && doneKeys.length === 3
+        : mode === 'bakery_wharf'
+          ? doneKeys.includes('harvest') && doneKeys.includes('wharf')
+          : true
+    if (lotCharterReady(g) && routeMet) {
       act(lotHallSite(g), 'charter')
       break
     }
 
-    // Welcome neighbors whenever beds & food allow!
-    if (!lotFrozen(g) && g.population < (mode === 'all3' ? 12 : 10) && lotBeds(g) >= g.population + 2) {
+    // Keep the bakery + wharf proof independent of Warm Parish, even if the first winter is perfect.
+    const welcomeLimit = mode === 'all3' ? 12 : mode === 'bakery_wharf' && !g.winters ? 8 : 10
+    if (!lotFrozen(g) && g.population < welcomeLimit && lotBeds(g) >= g.population + 2) {
       if (!tryAct(hearthLot, 'inviteBread')) tryAct(hearthLot, 'invite')
     }
 
@@ -346,8 +369,8 @@ function playToCharter(mode) {
       }
     }
 
-    // Clear extra upland plots when needed for houses / Parish hall (keeping Maple/Cedar woods intact!)
-    if (!lotFrozen(g)) {
+    // Clear extra upland plots ONLY when needed (wharf route fits in the 8 starting open lots with 0 clearing!)
+    if (!lotFrozen(g) && mode !== 'wharf') {
       const openCount = lotSites.filter((s, idx) => (s.terrain === 'land' || g.plots[idx].cleared) && !g.plots[idx].building && !lotBusy(g, idx)).length
       if (openCount < 2) {
         for (const w of [13, 14, 17, 16]) {
@@ -406,6 +429,7 @@ function playToCharter(mode) {
   assert.equal(lotBuilt(wharf.g, 'field'), false, 'Wharf route must win with ZERO Wheat fields!')
   assert.equal(lotBuilt(wharf.g, 'oven'), false, 'Wharf route must win with ZERO Clay oven!')
   assert.equal(wharf.g.parishWarmWinters >= 1, true, 'Wharf + Warm Parish must shelter 10+ through 4 warm nights!')
+  assert.equal(wharf.g.arrival.woodsKept, 5, 'Wharf + Warm Parish route must win with 0 woodlots cleared (5 standing woodlots kept)!')
   assert.ok(wharf.g.arrival.pillars.includes('wharf'))
   assert.ok(wharf.g.arrival.pillars.includes('parish'))
 
