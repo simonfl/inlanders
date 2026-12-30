@@ -194,6 +194,7 @@ export function startLongLots(root: Element, headland = false) {
   let paused = true
   let speed = 1
   let selected = -1
+  let revealSite = -1
   let frameDirty = true
   let lastInputAt = performance.now()
   let lastFrameAt = 0
@@ -326,13 +327,10 @@ export function startLongLots(root: Element, headland = false) {
         if (modal.open) modal.close()
         select(at, j)
         if (j && el('hands').offsetWidth && view.canvas.clientHeight >= view.canvas.clientWidth * 0.65) {
+          revealSite = -1
           view.watch(at)
           record('watch ' + name)
-          return
         }
-        const p = view.project(sites[at])
-        const { clientWidth: w, clientHeight: h } = view.canvas
-        if (p.x < 24 || p.y < 50 || p.x > w - 24 || p.y > h - 24) view.camera.target.set(sites[at].x, 0, sites[at].z)
       })
       b.dataset.worker = String(i)
       return b
@@ -833,8 +831,8 @@ export function startLongLots(root: Element, headland = false) {
         ' settled (max 12) · ' +
         lotBeds(game) +
         ' beds · ' +
-        lotNightFuel(game) +
-        ' logs/winter night' +
+        lotQty(lotNightFuel(game), 'logs') +
+        '/winter night' +
         (needsDriftwoodFallback(game) ? ' · Driftwood fallback available' : '')
       )
     }
@@ -908,17 +906,12 @@ export function startLongLots(root: Element, headland = false) {
     view.leaveWatch()
     watchedJob = watch
     selected = i
+    revealSite = i
     view.selected = i
     previewAction = null
     confirmRemove = false
     record('site ' + i)
     render()
-    if (i >= 0 && !watch) {
-      const p = view.project(sites[i])
-      if (p.x < 22 || p.y < 44 || p.x > view.canvas.clientWidth - 22 || p.y > view.canvas.clientHeight - 22) {
-        view.camera.target.set(sites[i].x * 0.85, 0, sites[i].z * 0.85)
-      }
-    }
   }
 
   function execute(o: LotOrder) {
@@ -1741,6 +1734,11 @@ export function startLongLots(root: Element, headland = false) {
     }
     frameDirty = false
     lastFrameAt = now
+    // A different order tray can resize the map before ResizeObserver runs.
+    // Check the actual pin in the new projection, never the old ground point.
+    const reveal = revealSite >= 0 && revealSite === selected && !view.gathering
+    revealSite = -1
+    if (reveal) view.resize()
     view.render(game, part)
     if (!view.gathering) {
       const points = sites.map((s, i) => {
@@ -1751,6 +1749,16 @@ export function startLongLots(root: Element, headland = false) {
         const quiet = pins[i].classList.contains('quiet')
         return view.project(s, quiet ? 0.5 : s.terrain === 'woods' && !game.plots[i].cleared ? 1.55 : 0.9)
       })
+      if (reveal) {
+        const { x, y } = points[selected]
+        const map = view.canvas.getBoundingClientRect()
+        const zoom = el('zoom').getBoundingClientRect()
+        const covered = map.left + x >= zoom.left && map.top + y <= zoom.bottom
+        if (covered || x < 8 || y < 8 || x > map.width - 8 || y > map.height - 8) {
+          view.camera.target.set(sites[selected].x * 0.85, 0, sites[selected].z * 0.85)
+          frameDirty = true
+        }
+      }
       pins.forEach((pin, i) => {
         const p = points[i]
         pin.style.transform = 'translate(' + Math.round(p.x - 22) + 'px,' + Math.round(p.y - 22) + 'px)'
