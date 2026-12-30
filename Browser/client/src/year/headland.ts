@@ -19,6 +19,8 @@ export function canWelcome(g: LotGame) {
 }
 
 export function landingHint(g: LotGame) {
+  const goal = reliefGoal(g)
+  if (!g.celebrated && g.population >= goal) return lotBeds(g) >= goal ? 'Crew ready' : 'Need ' + goal + ' beds'
   if (canWelcome(g)) return 'Welcome 2'
   if (g.population >= 12) return '12 settled'
   if (lotFrozen(g)) return 'At thaw'
@@ -73,7 +75,7 @@ export function loadingForecast(g: LotGame, action: ReliefAction) {
   if (!lotApply(loaded, { at: hearthLot, action })) return null
   const before = lotWinterForecast(g)
   const after = lotWinterForecast(loaded)
-  return { food: loaded.stock.food, logs: loaded.stock.logs, before, after }
+  return { stock: loaded.stock, before, after }
 }
 
 function refill(g: LotGame) {

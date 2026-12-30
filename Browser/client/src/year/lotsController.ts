@@ -59,6 +59,7 @@ import {
   type LotBuilding,
   type LotGame,
   type LotOrder,
+  type LotResource,
   type LotTrace,
 } from './longLots.ts'
 import {
@@ -467,7 +468,7 @@ export function startLongLots(root: Element, headland = false) {
       const job = lotBusy(game, i)
       const building = game.plots[i].building
       const title = sites[i].name + (building ? ' · ' + lotPlans[building].name : job?.plan ? ' · ' + lotPlans[job.plan].name + ' ordered' : '')
-      const detail = job || building ? caption(i) :
+      const detail = job || building || lotFrozen(game) ? caption(i) :
         lotFishYield(game, i) + ' food/trip or wharf for ' + resources(lotPrice('wharf', game, i))
       const cove = button(title, detail, () => visit(i))
       cove.dataset.cove = String(i)
@@ -503,9 +504,12 @@ export function startLongLots(root: Element, headland = false) {
   function confirmCargo(action: ReliefAction) {
     const forecast = loadingForecast(game, action)
     if (!forecast) return aidSheet()
-    const { food, logs, before, after } = forecast
+    const { stock, before, after } = forecast
     const safe = (f: typeof after) => (f.nights - f.hardNights) + '/' + f.nights
     const cargo = lotPrice(action, game, hearthLot)
+    const rows = (Object.keys(cargo) as LotResource[]).map(k =>
+      '<tr><th>' + k[0].toUpperCase() + k.slice(1) + '</th><td>' + game.stock[k] + '</td><td>' + stock[k] + '</td></tr>'
+    )
     const note = after.firstShortage !== undefined && after.firstShortage < 280 - lotDay(game)
       ? 'A shortage is likely before freeze.'
       : after.hardNights ? 'Expect ' + lotQty(after.hardNights, 'hard nights') + ' unless plans change.' : 'Everyone should eat and sleep warm.'
@@ -517,8 +521,7 @@ export function startLongLots(root: Element, headland = false) {
     send.dataset.confirmPlan = 'true'
     sheet('Cast off?', '<p>' + (action === 'sendProvisions' ? 'Food and firewood for island families.' : 'Planks and stone to rebuild their homes.') +
       '</p><table class="load-forecast"><thead><tr><th>At home</th><th>Now</th><th>After loading</th></tr></thead><tbody>' +
-      '<tr><th>Food</th><td>' + game.stock.food + '</td><td>' + food + '</td></tr>' +
-      '<tr><th>Logs</th><td>' + game.stock.logs + '</td><td>' + logs + '</td></tr>' +
+      rows.join('') +
       '<tr><th>Safe winter nights</th><td>' + safe(before) + '</td><td>' + safe(after) + '</td></tr></tbody></table>' +
       '<p class="' + (after.firstShortage !== undefined ? 'caution' : 'outlook') + '">' + note + '</p>',
       [send, button('Choose another cargo', '', aidSheet), back()])
@@ -880,7 +883,7 @@ export function startLongLots(root: Element, headland = false) {
       }
     }
     if (s.terrain === 'shore') {
-      if (lotFrozen(game)) return 'Frozen cove · ice fish +3 food'
+      if (lotFrozen(game)) return lotIssue(game, { at: i, action: 'ice' }) || 'Frozen cove · ice fish +3 food'
       if (headland) return (s.naturalQuay ? 'Natural quay · ' : '') + lotFishYield(game, i) + ' food/pier trip · ' + game.catchLeft + ' fish shared'
       return (s.shoal ? 'Sheltered shoal cove (+6 food/pier) · ' : 'Riverfront · ') + game.catchLeft + ' fish left'
     }
@@ -1006,6 +1009,9 @@ export function startLongLots(root: Element, headland = false) {
           (imp.fuelDelta > 0 ? ' (+' + lotQty(imp.fuelDelta, 'winter logs') + '/night)' : '')
       )
     }
+    if (imp.exposedLots.length) {
+      losses.push('Future homes lose shelter at ' + imp.exposedLots.map(h => sites[h].name).join(' & '))
+    }
     return losses
   }
 
@@ -1016,7 +1022,7 @@ export function startLongLots(root: Element, headland = false) {
         'Clear ' +
         sites[i].name +
         ' · +4 logs & permanent open lot · ' +
-        (losses.length ? 'Sacrifices: ' + losses.join('; ') : 'No nearby yards or windbreaks affected')
+        (losses.length ? losses.join(' · ') : 'No nearby yards or windbreaks affected')
       )
     }
     const base = lotPlans[b].name + ' · ' + lotPlans[b].info
@@ -1331,7 +1337,7 @@ export function startLongLots(root: Element, headland = false) {
     return pin
   })
 
-  function isLinkedPin(i: number) {
+  function isLinkedPin(i: number, clearing?: ReturnType<typeof lotClearImpact>) {
     if (selected < 0 || selected === i) return false
     const selPlot = game.plots[selected]
     const selSite = sites[selected]
@@ -1345,10 +1351,8 @@ export function startLongLots(root: Element, headland = false) {
     if (previewAction === 'yard' || selPlot.building === 'yard') {
       return isStandingWood(game, i) && d <= 6.2
     }
-    // Previewing clear highlights yards and windbreak houses that will lose timber/shelter!
-    if (previewAction === 'clear') {
-      const imp = lotClearImpact(game, selected)
-      return imp.yards.some(y => y.site === i) || imp.windbreakHouses.includes(i)
+    if (clearing) {
+      return clearing.yards.some(y => y.site === i) || clearing.windbreakHouses.includes(i) || clearing.exposedLots.includes(i)
     }
     if (isStandingWood(game, selected)) {
       return (game.plots[i].building === 'yard' || game.plots[i].building === 'house') && d <= 6.2
@@ -1465,12 +1469,13 @@ export function startLongLots(root: Element, headland = false) {
 
     const inviteReady = canWelcome(g)
     const driftwoodReady = needsDriftwoodFallback(g)
+    const clearing = previewAction === 'clear' && selected >= 0 ? lotClearImpact(g, selected) : undefined
     pins.forEach((pin, i) => {
       const s = sites[i]
       const p = g.plots[i]
       const b = p.building
       const j = lotBusy(g, i)
-      const linked = isLinkedPin(i)
+      const linked = isLinkedPin(i, clearing)
       const hearthActive = i === hearthLot && (inviteReady || driftwoodReady)
       const quiet = (!!b || (i === hearthLot && !hearthActive)) && !j && !linked
       pin.className =

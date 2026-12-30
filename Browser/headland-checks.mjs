@@ -15,6 +15,7 @@ import {
   lotBuiltCount,
   lotBusy,
   lotCatchQuota,
+  lotClearImpact,
   lotDay,
   lotDismantlePreview,
   lotFishYield,
@@ -84,6 +85,24 @@ function makeRunner(stockOverride = {}) {
   assert.equal(coves.length, 2, 'Pointe-aux-Roches must have exactly two usable coves')
   assert.equal(lotSitesFor(l5)[headlandBluffLot].terrain, 'rock')
   assert.ok(lotSitesFor(l5)[headlandBluffLot].x < 0, 'Granite crag sits on the western bluff')
+}
+
+// Maple is the last windbreak for two possible house sites, even at the start.
+{
+  const { g, act, step, checkReplay } = makeRunner({ planks: 8 })
+  const maple = () => lotClearImpact(g, 7)
+  assert.deepEqual(maple().exposedLots, [3, 8])
+  assert.deepEqual(maple().windbreakHouses, [])
+  assert.equal(maple().fuelDelta, 0)
+  act(3, 'house')
+  assert.deepEqual(maple().windbreakHouses, [3])
+  assert.deepEqual(maple().exposedLots, [8])
+  act(8, 'mill')
+  assert.deepEqual(maple().exposedLots, [])
+  step(60)
+  assert.deepEqual(maple().windbreakHouses, [3])
+  assert.deepEqual(maple().exposedLots, [])
+  checkReplay()
 }
 
 // The welcome hint and barge caption must track legal orders and the actual cargo.
@@ -213,9 +232,10 @@ function makeRunner(stockOverride = {}) {
   assert.equal(short.boats.length, 0)
   const offer = loadingForecast(g, 'sendProvisions')
   assert.equal(aidStatus(g).ready, true)
+  assert.equal(landingHint(g), 'Crew ready')
   act(0, 'sendProvisions')
-  assert.equal(offer.food, g.stock.food)
-  assert.equal(offer.logs, g.stock.logs)
+  assert.deepEqual(offer.stock, g.stock)
+  assert.equal(landingHint(g), 'Welcome 2')
   assert.equal(aidStatus(g).ready, false)
   assert.match(aidStatus(g).text, /1\/2 boats · 6\/10 housed/)
   assert.deepEqual(g.boats[0], { action: 'sendProvisions', time: 40, cargo: { food: 16, logs: 6 } })
@@ -223,8 +243,10 @@ function makeRunner(stockOverride = {}) {
   assert.match(lotIssue(g, { at: 0, action: 'sendRepairs' }), /House 10/)
   act(0, 'invite')
   act(0, 'invite')
+  assert.equal(landingHint(g), 'Crew ready')
   const homeless = structuredClone(g)
   lotApply(homeless, { at: 4, action: 'remove' })
+  assert.equal(landingHint(homeless), 'Need 10 beds')
   assert.match(lotIssue(homeless, { at: 0, action: 'sendRepairs' }), /House 10/)
   const ice = structuredClone(g)
   lotAdvance(ice, 240)
@@ -250,7 +272,9 @@ function makeRunner(stockOverride = {}) {
     assert.deepEqual(trial.stock, prediction.after.stock)
   }
   assert.deepEqual(lotPrice('sendRepairs', g, 0), { planks: 12, stone: 15 })
+  const repairs = loadingForecast(g, 'sendRepairs')
   act(0, 'sendRepairs')
+  assert.deepEqual(repairs.stock, g.stock)
   assert.equal(g.celebrated, 40)
   assert.equal(g.boats.length, 2)
   assert.equal(g.arrival.stores.planks, 4)

@@ -323,30 +323,31 @@ export function isShelteredHouse(g: LotGame, at: number) {
   return adjacentWoods(g, at, false) > 0
 }
 
-// Compute exact spatial impact of removing standing woodlot `at` (affected built OR pending yards & windbreak houses).
+// Keep future home sites separate from occupied ones. Only existing or
+// committed houses can change the village's current heating requirement.
 export function lotClearImpact(g: LotGame, at: number) {
   const sites = lotSitesFor(g)
   const origin = sites[at]
+  const proj = projectPending(g)
   const yards: { site: number; before: number; after: number }[] = []
   const windbreakHouses: number[] = []
+  const exposedLots: number[] = []
   for (let i = 0; i < sites.length; i++) {
     if (i === at) continue
     if (lotDist(origin, sites[i]) > 6.2) continue
-    const pending = lotBusy(g, i)?.plan
-    const b = g.plots[i].building || pending
+    const b = proj.plots[i].building
     if (b === 'yard') {
-      const before = lotYardYield(g, i, true)
+      const before = lotYardYield(proj, i)
       yards.push({ site: i, before, after: Math.max(2, before - 1) })
-    } else if (b === 'house' && adjacentWoods(g, i, true) === 1) {
-      // Removing `at` removes this house's last remaining adjacent standing woodlot!
-      windbreakHouses.push(i)
+    } else if (adjacentWoods(proj, i) === 1) {
+      if (b === 'house') windbreakHouses.push(i)
+      else if (!b && (sites[i].terrain === 'land' || proj.plots[i].cleared)) exposedLots.push(i)
     }
   }
-  const proj = projectPending(g)
   const beforeFuel = lotNightFuel(proj)
   proj.plots[at].cleared = true
   const fuelDelta = Math.max(0, lotNightFuel(proj) - beforeFuel)
-  return { yards, windbreakHouses, fuelDelta }
+  return { yards, windbreakHouses, exposedLots, fuelDelta }
 }
 
 // Compute salvage refund (half of build cost, floored) for dismantling building `b`.
