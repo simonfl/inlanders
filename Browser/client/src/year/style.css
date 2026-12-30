@@ -270,6 +270,15 @@ dialog[data-sheet="The way is clear"] button.lean strong{color:#913c18}
 .headland dialog button:is([data-cargo],[data-cove]) small{letter-spacing:0;font-size:12px}
 .headland dialog button:is([data-cargo]:disabled,[data-cove]) small{color:#614d30}
 .headland dialog button[data-cove="2"]{border-left-color:#3e858b}
+.headland .load-forecast{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;background:#f1edda;border-radius:10px}
+.headland .load-forecast :is(th,td){padding:6px;text-align:center}
+.headland .load-forecast th:first-child{text-align:left}
+.headland .load-forecast tbody tr:last-child{border-top:1px solid #cac4a4}
+.headland .load-forecast td:last-child{font-weight:700}
+.headland .caution{color:#953d21;font-weight:650}
+.headland .outlook{color:#265d42}
+.headland :is(#title.letter,dialog p.letter){font:italic 15px/1.32 Georgia,serif;color:#3e5541}
+.headland #supper p{max-width:480px;margin:0 auto 14px;text-wrap:balance}
 dialog:is([data-sheet="The long lots"],[data-sheet="Pointe-aux-Roches"]){margin:auto auto max(10px,env(safe-area-inset-bottom));padding:14px 16px}
 dialog:is([data-sheet="The long lots"],[data-sheet="Pointe-aux-Roches"])::backdrop{background:#152f2833}
 dialog:is([data-sheet="The long lots"],[data-sheet="Pointe-aux-Roches"]) #sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}

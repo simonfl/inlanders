@@ -1,7 +1,7 @@
 // The headland's short, player-facing summaries all read the live settlement rules.
 import {
-  hearthLot, lotBeds, lotBusy, lotCatchQuota, lotDay, lotFishYield, lotFoodTarget,
-  lotFrozen, lotHoused, lotIssue, lotNeeds, lotPrice, lotQty, lotYearLength, reliefGoal,
+  hearthLot, lotApply, lotBeds, lotBusy, lotCatchQuota, lotDay, lotFishYield, lotFoodTarget,
+  lotFrozen, lotHoused, lotIssue, lotPrice, lotQty, lotWinterForecast, lotYearLength, reliefGoal,
   type LotGame, type LotGoods, type LotResource, type ReliefAction,
 } from './longLots.ts'
 
@@ -32,26 +32,27 @@ export function crewStatus(g: LotGame) {
   const beds = lotBeds(g)
   if (beds < goal) return lotQty((goal - beds) / 2, 'more houses') + ' needed · 2 beds each'
   if (g.population < goal) return lotFrozen(g) ? 'Welcome neighbors at thaw' : 'Welcome pairs at Point landing'
-  return 'Keep ' + g.population + ' food at home · one per neighbor'
+  return 'Crew ready'
 }
+
+export const homeReserve = (g: LotGame) => Math.max(reliefGoal(g), g.population)
 
 export function cargoOffer(g: LotGame, action: ReliefAction) {
   const cargo = lotPrice(action, g, hearthLot)
   const issue = lotIssue(g, { at: hearthLot, action })
-  const missing = Object.entries(cargo).flatMap(([k, n]) => {
-    const reserve = k === 'food' ? g.population : 0
-    const short = n + reserve - g.stock[k as LotResource]
-    return short > 0 ? [lotQty(short, k)] : []
-  })
-  if (!cargo.food && g.stock.food < g.population) missing.push(lotQty(g.population - g.stock.food, 'food'))
-  const detail = missing.length ? 'Need ' + missing.join(' + ') : issue ? 'In stores' : 'Ready'
-  const food = g.stock.food - (cargo.food ?? 0)
-  const logs = g.stock.logs - (cargo.logs ?? 0)
-  const needs = lotNeeds(g)
-  return {
-    cargo, issue, detail, food, logs,
-    belowWinter: food < needs.winterFood || logs < needs.winterLogs,
-  }
+  const required = { ...cargo, food: (cargo.food ?? 0) + homeReserve(g) }
+  const progress = Object.entries(required).map(([k, n]) => g.stock[k as LotResource] + '/' + n + ' ' + k)
+  return { cargo, issue, detail: progress.join(' · ') }
+}
+
+// Only run the paired simulations on confirmation. Jobs already paid for, held
+// grain, fuel protection and automatic relief must behave just as in Winter plan.
+export function loadingForecast(g: LotGame, action: ReliefAction) {
+  const loaded = structuredClone(g)
+  if (!lotApply(loaded, { at: hearthLot, action })) return null
+  const before = lotWinterForecast(g)
+  const after = lotWinterForecast(loaded)
+  return { food: loaded.stock.food, logs: loaded.stock.logs, before, after }
 }
 
 function refill(g: LotGame) {
@@ -74,14 +75,27 @@ export function pierStatus(g: LotGame, at: number) {
   return 'Auto · ' + lotFishYield(g, at) + ' food/trip · ' + g.catchLeft + ' fish shared'
 }
 
+export function firstLetter(action: ReliefAction) {
+  return action === 'sendProvisions'
+    ? '“Our oven is lit again. We’ve saved a loaf for the crew.”'
+    : '“The first roof is up. Three families are sleeping under it.”'
+}
+
+export function islandOutcome(g: LotGame) {
+  return [
+    'Every family has a roof again. Fishing boats are tying up at the new quay.',
+    'Tonight the island families share a hot supper under a roof you helped raise.',
+    'With food and firewood to spare, the island families had time to mend the last roof.',
+  ][g.boats!.filter(b => b.action === 'sendProvisions').length]
+}
+
 export function islandStory(g: LotGame) {
   const a = g.arrival!
-  const provisions = g.boats!.filter(b => b.action === 'sendProvisions').length
   const outcome = [
-    'The islanders raised new roofs and rebuilt the little quay. Fishing boats can tie up there again.',
-    'The first dry roof on the island sheltered a shared supper. The families saved a place for the crew from the point.',
-    'The islanders lit their ovens again. There was enough for every family and a hot meal for the crews.',
-  ][provisions]
+    '“Come see us when you can. We kept the straightest plank for the end of the quay.”',
+    '“We set a place by the fire for everyone who made the crossing.”',
+    '“We marked the last loaf with a little sail, for the people of the point.”',
+  ][g.boats!.filter(b => b.action === 'sendProvisions').length]
   const manifest = g.boats!.map(b => goodsText(b.cargo)).join('<br>')
   return '<p>' + outcome + '</p><p><b>Sent to ' + island + '</b><br>' + manifest +
     '</p><p class="fine">At the point · ' + a.population + ' neighbors · ' + lotQty(a.woodsKept, 'woodlots') +

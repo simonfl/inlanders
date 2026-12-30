@@ -62,8 +62,8 @@ import {
   type LotTrace,
 } from './longLots.ts'
 import {
-  aidStatus, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, goodsText as resources,
-  island, islandEnding, islandStory, pierStatus,
+  aidStatus, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, firstLetter, goodsText as resources,
+  homeReserve, island, islandEnding, islandOutcome, islandStory, loadingForecast, pierStatus,
 } from './headland.ts'
 import { LotsView } from './lotsView.ts'
 import { openCheckpoint, preference } from './checkpoint.ts'
@@ -205,6 +205,7 @@ export function startLongLots(root: Element, headland = false) {
   let last = performance.now()
   let message = ''
   let hideAt = 0
+  let islandReply = ''
   let audio: AudioContext | undefined
   let sounds: VillageSound | undefined
   let music: RiverMusic | undefined
@@ -494,15 +495,22 @@ export function startLongLots(root: Element, headland = false) {
     const blocker = lotFrozen(game) ? 'Boats sail at thaw' : debt ? 'Owed at home · ' + debt : crewStatus(game)
     const landing = button('Point landing', game.population + ' neighbors · ' + lotBeds(game) + ' beds', () => visit(hearthLot))
     sheet(sent ? 'Last boat' : 'First boat',
-      '<p>Send one cargo to <b>' + island + '</b>.</p>' +
-      '<p><b>' + lotHoused(game) + '/' + goal + ' housed</b> · ' + blocker + '</p>',
+      (sent ? '<p class="letter">' + firstLetter(game.boats![0].action) + ' — ' + island + '</p>' :
+        '<p>Send one cargo to <b>' + island + '</b>.</p>') +
+      '<p><b>' + lotHoused(game) + '/' + goal + ' housed</b> · ' + blocker + '</p>' +
+      '<p>Totals include <b>' + homeReserve(game) + ' food</b> kept here, one per neighbor.</p>',
       [...buttons, landing, back()])
   }
 
   function confirmCargo(action: ReliefAction) {
-    const { cargo, issue, food, logs, belowWinter } = cargoOffer(game, action)
-    if (issue) return aidSheet()
-    const n = lotNeeds(game)
+    const forecast = loadingForecast(game, action)
+    if (!forecast) return aidSheet()
+    const { food, logs, before, after } = forecast
+    const safe = (f: typeof after) => (f.nights - f.hardNights) + '/' + f.nights
+    const cargo = lotPrice(action, game, hearthLot)
+    const note = after.firstShortage !== undefined && after.firstShortage < 280 - lotDay(game)
+      ? 'A shortage is likely before freeze.'
+      : after.hardNights ? 'Expect ' + lotQty(after.hardNights, 'hard nights') + ' unless plans change.' : 'Everyone should eat and sleep warm.'
     const send = button('Send ' + cargoName(action).toLowerCase(), resources(cargo), () => {
       modal.close()
       execute({ at: hearthLot, action })
@@ -510,8 +518,11 @@ export function startLongLots(root: Element, headland = false) {
     send.dataset.action = action
     send.dataset.confirmPlan = 'true'
     sheet('Cast off?', '<p>' + (action === 'sendProvisions' ? 'Food and firewood for island families.' : 'Planks and stone to rebuild their homes.') +
-      '</p><p><b>Left here · ' + food + ' food + ' + lotQty(logs, 'logs') + '</b><br>' +
-      (belowWinter ? 'Below winter reserve' : 'Winter reserve') + ' · ' + n.winterFood + ' food + ' + lotQty(n.winterLogs, 'logs') + '</p>',
+      '</p><table class="load-forecast"><thead><tr><th>At home</th><th>Now</th><th>After loading</th></tr></thead><tbody>' +
+      '<tr><th>Food</th><td>' + game.stock.food + '</td><td>' + food + '</td></tr>' +
+      '<tr><th>Logs</th><td>' + game.stock.logs + '</td><td>' + logs + '</td></tr>' +
+      '<tr><th>Safe winter nights</th><td>' + safe(before) + '</td><td>' + safe(after) + '</td></tr></tbody></table>' +
+      '<p class="' + (after.firstShortage !== undefined ? 'caution' : 'outlook') + '">' + note + '</p>',
       [send, button('Choose another cargo', '', aidSheet), back()])
   }
 
@@ -730,7 +741,7 @@ export function startLongLots(root: Element, headland = false) {
     const a = game.arrival!
     el('supper').querySelector('h1')!.textContent = festival
     el('supper').querySelector('p')!.textContent = headland
-      ? a.population + ' neighbors sent two boats to ' + island
+      ? islandOutcome(game)
       : a.population + ' neighbors gathered at ' + sites[a.hallAt].name + ' · ' + a.pillars.length + '/3 Charter pillars'
     el('supperYear').textContent = (headland ? 'Relief sent' : 'Parish Chartered') + ' · Year ' + a.year + ' ' + a.season
     el('supper').querySelector('h1')!.focus({ preventScroll: true })
@@ -888,6 +899,7 @@ export function startLongLots(root: Element, headland = false) {
   }
 
   function select(i: number, watch?: LotGame['jobs'][number]) {
+    islandReply = ''
     if (i >= 0 && enabled) {
       unlock()
       sounds?.cue('select')
@@ -944,6 +956,7 @@ export function startLongLots(root: Element, headland = false) {
       ending(true)
     } else if (isRelief(o.action)) {
       view.launch()
+      islandReply = firstLetter(o.action) + ' — ' + island
       say(lotHoused(game) < 10 ? 'First boat away · House 10 for the last boat' : 'First boat away · One more cargo')
     }
     save()
@@ -1232,12 +1245,13 @@ export function startLongLots(root: Element, headland = false) {
   function orders(canSleep: boolean) {
     const i = selected
     const relief = watchedJob?.kind === 'rescue' && watchedJob.at === i ? watchedJob : undefined
+    el('title').classList.toggle('letter', !!islandReply && i < 0 && !game.celebrated)
     el('title').textContent = relief
       ? lotNames[relief.id] + ' · ' + (game.jobs.includes(relief) ? 'Relief · ' + relief.what : 'Relief delivered')
       : i < 0
         ? game.celebrated
           ? festival + ' · Keep tending the ' + (headland ? 'headland' : 'coast')
-          : 'Tap any lot to build or gather · ' + lotAvailable(game) + ' free'
+          : islandReply || 'Tap any lot to build or gather · ' + lotAvailable(game) + ' free'
         : confirmRemove && game.plots[i].building
           ? dismantleInfo(i)
           : previewAction

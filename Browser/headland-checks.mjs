@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { aidStatus, cargoOffer, catchStatus, crewStatus, islandStory, pierStatus } from './client/src/year/headland.ts'
+import { aidStatus, cargoOffer, catchStatus, crewStatus, homeReserve, islandOutcome, islandStory, loadingForecast, pierStatus } from './client/src/year/headland.ts'
 import { coastWalk, headlandShoreZ, landingSpot } from './client/src/year/coast.ts'
 import {
   freshLots,
@@ -75,6 +75,8 @@ function makeRunner(stockOverride = {}) {
   assert.ok(lotOptions(l5, 0).includes('sendProvisions'))
   assert.match(aidStatus(l5).text, /0\/2 boats · 2\/6 housed/)
   assert.equal(crewStatus(l5), '2 more houses needed · 2 beds each')
+  assert.equal(homeReserve(l5), 6)
+  assert.equal(cargoOffer(l5, 'sendProvisions').detail, '8/22 food · 6/6 logs')
   assert.equal(l5.map, 'headland')
   assert.equal(lotSitesFor(l5).length, 16)
   const coves = lotSitesFor(l5).filter(s => s.terrain === 'shore')
@@ -176,10 +178,11 @@ function makeRunner(stockOverride = {}) {
   const short = structuredClone(g)
   short.stock.food = 16 + 5
   assert.match(lotIssue(short, { at: 0, action: 'sendProvisions' }), /Keep 6 food/)
-  assert.match(cargoOffer(short, 'sendProvisions').detail, /Need 1 food/)
+  assert.match(cargoOffer(short, 'sendProvisions').detail, /21\/22 food/)
+  assert.equal(loadingForecast(short, 'sendProvisions'), null)
   assert.equal(lotApply(short, { at: 0, action: 'sendProvisions' }), false)
   assert.equal(short.boats.length, 0)
-  const offer = cargoOffer(g, 'sendProvisions')
+  const offer = loadingForecast(g, 'sendProvisions')
   assert.equal(aidStatus(g).ready, true)
   act(0, 'sendProvisions')
   assert.equal(offer.food, g.stock.food)
@@ -197,6 +200,26 @@ function makeRunner(stockOverride = {}) {
   const ice = structuredClone(g)
   lotAdvance(ice, 240)
   assert.match(lotIssue(ice, { at: 0, action: 'sendRepairs' }), /thaw/)
+  // Model the evaluator's fork. Spending the cargo can turn a safe winter
+  // into two hard nights. A pier ordered before loading changes the outlook.
+  const village = structuredClone(g)
+  village.time = 162
+  Object.assign(village.stock, { food: 62, logs: 24 })
+  const untouched = structuredClone(village)
+  const risk = loadingForecast(village, 'sendProvisions')
+  assert.equal(risk.before.hardNights, 0)
+  assert.equal(risk.after.hardNights, 2)
+  assert.deepEqual(village, untouched, 'Preview neither books a boat nor consumes stores')
+  const supplied = structuredClone(village)
+  assert.ok(lotApply(supplied, { at: 1, action: 'pier' }))
+  const safer = loadingForecast(supplied, 'sendProvisions')
+  assert.equal(safer.after.hardNights, 0)
+  for (const [trial, prediction] of [[village, risk], [supplied, safer]]) {
+    assert.ok(lotApply(trial, { at: 0, action: 'sendProvisions' }))
+    lotAdvance(trial, 400 - trial.time)
+    assert.equal(trial.lastHard, prediction.after.hardNights)
+    assert.deepEqual(trial.stock, prediction.after.stock)
+  }
   assert.deepEqual(lotPrice('sendRepairs', g, 0), { planks: 12, stone: 15 })
   act(0, 'sendRepairs')
   assert.equal(g.celebrated, 40)
@@ -338,6 +361,7 @@ function playHeadland(mode) {
 
   const res = playHeadland('reserve_cove')
   assert.deepEqual(res.g.boats.map(b => b.action), ['sendRepairs', 'sendProvisions'])
+  assert.equal(new Set([conv.g, farm.g, res.g].map(islandOutcome)).size, 3)
   assert.equal(res.g.tradesDone, 2)
   assert.equal(lotBuilt(res.g, 'quarry'), false)
 }
