@@ -262,6 +262,14 @@ dialog[data-sheet="The way is clear"] button.lean strong{color:#913c18}
 .lots #stores .held::after{content:'·4';font-size:10px}
 .lots #track{background:linear-gradient(to right,#b5cb89 24.9%,#eed598 25% 49.9%,#e89c6e 50% 69.9%,#c4dce5 70%)}
 .lots .lot-list{line-height:1.75;font-size:13px}
+.headland dialog:is([data-sheet="First boat"],[data-sheet="Last boat"],[data-sheet="Cast off?"],[data-sheet="Two coves"]){width:min(370px,94vw);padding:16px 18px}
+.headland dialog:is([data-sheet="First boat"],[data-sheet="Last boat"],[data-sheet="Cast off?"],[data-sheet="Two coves"]) h1{font-size:26px;margin-bottom:6px}
+.headland dialog:is([data-sheet="First boat"],[data-sheet="Last boat"],[data-sheet="Cast off?"],[data-sheet="Two coves"]) p{margin:6px 0 10px;font-size:14px}
+.headland dialog button:is([data-cargo],[data-cove]){padding:11px;text-align:left}
+.headland dialog button:is([data-cargo]:disabled,[data-cove]){opacity:1;background:#f4f0df;color:var(--pine);border:1px solid var(--rim);border-left:4px solid #af8b46}
+.headland dialog button:is([data-cargo],[data-cove]) small{letter-spacing:0;font-size:12px}
+.headland dialog button:is([data-cargo]:disabled,[data-cove]) small{color:#614d30}
+.headland dialog button[data-cove="2"]{border-left-color:#3e858b}
 dialog:is([data-sheet="The long lots"],[data-sheet="Pointe-aux-Roches"]){margin:auto auto max(10px,env(safe-area-inset-bottom));padding:14px 16px}
 dialog:is([data-sheet="The long lots"],[data-sheet="Pointe-aux-Roches"])::backdrop{background:#152f2833}
 dialog:is([data-sheet="The long lots"],[data-sheet="Pointe-aux-Roches"]) #sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}

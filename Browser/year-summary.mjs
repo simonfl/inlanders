@@ -32,7 +32,7 @@ async function summarize(input){
     const describe=g=>({
       year:lotYear(g),population:g.population,stock:g.stock,owed:{food:g.hunger,logs:g.cold},
       winters:g.winters,warmWinters:g.warmWinters,bread:g.totalBread,trades:g.tradesDone,
-      pillars:lotPillars(g).filter(p=>p.done).map(p=>p.key),
+      ...(g.boats ? {boats:g.boats} : {pillars:lotPillars(g).filter(p=>p.done).map(p=>p.key)}),
       jobs:g.jobs.map(j=>j.what),
     })
     const moments=marks.map(t=>{
@@ -40,7 +40,7 @@ async function summarize(input){
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
     console.log(JSON.stringify({id,level:end.map==='headland'?5:4,revision:run.revision,from:trace.base.time,through:time,
-      chartered:end.celebrated||null,arrival:end.arrival,
+      ...(end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
       ...describe(end),retainedOrders:trace.orders,moments},null,2))
     return
   }

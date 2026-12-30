@@ -159,7 +159,7 @@ function makeRunner(stockOverride = {}) {
   assert.ok(dis.waitUntil(() => dis.g.plots[11].building === 'granary' && dis.g.totalBread >= 24, 300))
   const pierD = lotDismantlePreview(dis.g, 1)
   assert.equal(pierD.pierYield, 6)
-  assert.deepEqual(pierD.salvage, lotSalvage('pier'))
+  assert.deepEqual(pierD.salvage, lotSalvage('pier', dis.g, 1))
   const fieldD = lotDismantlePreview(dis.g, 5)
   assert.equal(fieldD.losesHarvestPillar, true, 'Dismantling 2nd field after earning Granary & Bakery must warn of losing pillar')
   assert.equal(fieldD.fieldsAfter, 1)
