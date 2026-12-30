@@ -14,9 +14,12 @@ import {
   lotCharterReady,
   lotClearImpact,
   lotDay,
+  lotDismantlePreview,
   lotFishYield,
   lotFrozen,
+  lotGranaryPreview,
   lotHallSite,
+  lotHouseHeatPreview,
   lotIssue,
   lotNearWheat,
   lotNearestHub,
@@ -26,6 +29,7 @@ import {
   lotPillars,
   lotPillarsDone,
   lotReplay,
+  lotSalvage,
   lotSawReserve,
   lotSeason,
   lotSites,
@@ -123,6 +127,51 @@ function makeRunner(stockOverride = {}) {
   const mapleImp = lotClearImpact(wb.g, 10)
   assert.deepEqual(mapleImp.windbreakHouses, [5], 'Clearing Maple stand must warn that West loam house loses windbreak')
   checkReplay()
+}
+
+// 2b. Phase 1 Round 40: Pending-aware previews, house windbreak cap, & exact dismantle consequences!
+{
+  const prevTest = makeRunner({ logs: 20, planks: 20, food: 20 })
+  prevTest.act(5, 'field') // West loam (pending)
+  assert.equal(lotNearWheat(prevTest.g, 6, true), true, 'Oven preview must recognize pending nearby wheat field')
+  const beforeGran = lotGranaryPreview(prevTest.g, 12).helped
+  prevTest.act(11, 'granary') // West terrace (pending)
+  const afterGran = lotGranaryPreview(prevTest.g, 12).helped
+  assert.ok(afterGran < beforeGran, `Pending granary should lower 2nd granary impact (${beforeGran} -> ${afterGran})`)
+  const h1 = lotHouseHeatPreview(prevTest.g, 12) // Central terrace beside woods -> saves 2 (beds) + 1 (windbreak) = 3!
+  assert.equal(h1.fuelSaved, 3)
+  assert.equal(h1.windbreakActive, true)
+  prevTest.act(12, 'house') // pending sheltered house #1
+  prevTest.act(8, 'house') // pending sheltered house #2 (East meadow beside Birch rise!)
+  const h3 = lotHouseHeatPreview(prevTest.g, 9) // East loam beside Pine stand -> 2-house windbreak cap reached & min fuel!
+  assert.equal(h3.windbreakCapped, true, '3rd sheltered house preview must respect 2-house windbreak cap including pending houses')
+  assert.equal(h3.fuelSaved, 0)
+  prevTest.checkReplay()
+
+  const dis = makeRunner({ logs: 30, planks: 12, food: 4 })
+  dis.act(1, 'pier')
+  dis.act(5, 'field')
+  dis.act(9, 'field')
+  dis.act(6, 'oven')
+  assert.ok(dis.waitUntil(() => dis.g.plots[1].building === 'pier' && dis.g.plots[6].building === 'oven', 80))
+  dis.act(1, 'pause')
+  dis.act(11, 'granary')
+  assert.ok(dis.waitUntil(() => dis.g.plots[11].building === 'granary' && dis.g.totalBread >= 24, 300))
+  const pierD = lotDismantlePreview(dis.g, 1)
+  assert.equal(pierD.pierYield, 6)
+  assert.deepEqual(pierD.salvage, lotSalvage('pier'))
+  const fieldD = lotDismantlePreview(dis.g, 5)
+  assert.equal(fieldD.losesHarvestPillar, true, 'Dismantling 2nd field after earning Granary & Bakery must warn of losing pillar')
+  assert.equal(fieldD.fieldsAfter, 1)
+  assert.equal(fieldD.ovenLosesSpeed, true, 'Dismantling West loam field must warn Lower meadow oven loses 2x speed')
+  const granD = lotDismantlePreview(dis.g, 11)
+  assert.ok(granD.lotsLengthened > 0)
+  assert.equal(granD.losesHarvestPillar, true)
+  // Pier can be dismantled even in Winter!
+  dis.step(281 - lotDay(dis.g))
+  assert.equal(lotFrozen(dis.g), true)
+  assert.ok(lotOptions(dis.g, 1).includes('remove'), 'Pier should be dismantlable in winter to prep cove for Wharf')
+  dis.checkReplay()
 }
 
 // 3. Clay oven speed bonus beside wheat & Hold 4 grain

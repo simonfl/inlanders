@@ -270,7 +270,7 @@ export function isShelteredHouse(g: LotGame, at: number) {
   return adjacentWoods(g, at, false) > 0
 }
 
-// Compute exact spatial impact of clearing standing woodlot `at` (affected yards & windbreak houses).
+// Compute exact spatial impact of removing standing woodlot `at` (affected built OR pending yards & windbreak houses).
 export function lotClearImpact(g: LotGame, at: number) {
   const origin = lotSites[at]
   const yards: { site: number; before: number; after: number }[] = []
@@ -278,16 +278,144 @@ export function lotClearImpact(g: LotGame, at: number) {
   for (let i = 0; i < lotSites.length; i++) {
     if (i === at) continue
     if (lotDist(origin, lotSites[i]) > 6.2) continue
-    const b = g.plots[i].building
+    const pending = lotBusy(g, i)?.plan
+    const b = g.plots[i].building || pending
     if (b === 'yard') {
-      const before = lotYardYield(g, i, false)
+      const before = lotYardYield(g, i, true)
       yards.push({ site: i, before, after: Math.max(2, before - 1) })
-    } else if (b === 'house' && adjacentWoods(g, i, false) === 1) {
+    } else if (b === 'house' && adjacentWoods(g, i, true) === 1) {
       // Removing `at` removes this house's last remaining adjacent standing woodlot!
       windbreakHouses.push(i)
     }
   }
-  return { yards, windbreakHouses }
+  const proj = projectPending(g)
+  const beforeFuel = lotNightFuel(proj)
+  proj.plots[at].cleared = true
+  const fuelDelta = Math.max(0, lotNightFuel(proj) - beforeFuel)
+  return { yards, windbreakHouses, fuelDelta }
+}
+
+// Compute salvage refund (half of build cost, floored) for dismantling building `b`.
+export function lotSalvage(b: LotBuilding): LotGoods {
+  const salvage: LotGoods = {}
+  for (const [k, n] of Object.entries(lotPlans[b].cost)) {
+    const half = Math.floor(n / 2)
+    if (half > 0) salvage[k as LotResource] = half
+  }
+  return salvage
+}
+
+// Project a copy with all currently pending build/clear orders applied (for truthful previews!).
+function projectPending(g: LotGame) {
+  const proj = structuredClone(g)
+  for (const j of g.jobs) {
+    if (j.plan) proj.plots[j.at].building = j.plan
+    else if (j.what === 'Clearing') proj.plots[j.at].cleared = true
+  }
+  return proj
+}
+
+// Truthful new-house heat preview respecting the 2-windbreak cap, 1-log/night floor, and pending houses/clears!
+export function lotHouseHeatPreview(g: LotGame, at: number) {
+  const proj = projectPending(g)
+  const bedsBefore = lotBeds(proj)
+  const fuelBefore = lotNightFuel(proj)
+  const isWindbreak = isShelteredHouse(proj, at)
+  proj.plots[at].building = 'house'
+  const bedsAfter = lotBeds(proj)
+  const fuelAfter = lotNightFuel(proj)
+  const fuelSaved = Math.max(0, fuelBefore - fuelAfter)
+  // Check how much of fuelSaved came specifically from windbreak vs beds alone.
+  const noWindbreak = projectPending(g)
+  // Count existing sheltered houses before placing at `at`.
+  const existingWindbreaks = noWindbreak.plots.filter((p, i) => p.building === 'house' && isShelteredHouse(noWindbreak, i)).length
+  const windbreakActive = isWindbreak && existingWindbreaks < 2 && fuelSaved > Math.max(0, Math.min(2, Math.max(0, proj.population - bedsBefore)))
+  return {
+    bedsBefore,
+    bedsAfter,
+    fuelBefore,
+    fuelAfter,
+    fuelSaved,
+    isWindbreak,
+    windbreakCapped: isWindbreak && existingWindbreaks >= 2,
+    windbreakActive,
+  }
+}
+
+// Truthful Granary delivery-hub preview honoring both built and pending Granaries!
+export function lotGranaryPreview(g: LotGame, at: number) {
+  const proj = projectPending(g)
+  let helped = 0
+  let bestSaved = 0
+  let bestName = ''
+  for (let i = 1; i < lotSites.length; i++) {
+    if (i === at) continue
+    const before = lotWalk(proj, i)
+    const after = lotWalk(proj, i, at)
+    if (after < before) {
+      helped++
+      const saved = 2 * (before - after)
+      if (saved > bestSaved) {
+        bestSaved = saved
+        bestName = lotSites[i].name
+      }
+    }
+  }
+  return { helped, bestSaved, bestName }
+}
+
+// Truthful dismantle preview: exact salvage refund + exact village/pillar/heat/walk/output consequences!
+export function lotDismantlePreview(g: LotGame, at: number) {
+  const b = g.plots[at].building!
+  const salvage = lotSalvage(b)
+  const proj = projectPending(g)
+  const bedsBefore = lotBeds(proj)
+  const fuelBefore = lotNightFuel(proj)
+  const harvestBefore = lotPillars(proj).find(p => p.key === 'harvest')!.done
+  const after = structuredClone(proj)
+  delete after.plots[at].building
+  const bedsAfter = lotBeds(after)
+  const fuelDelta = lotNightFuel(after) - fuelBefore
+  const harvestAfter = lotPillars(after).find(p => p.key === 'harvest')!.done
+  const fieldsAfter = lotBuiltCount(after, 'field')
+  const ovensAfter = lotBuiltCount(after, 'oven')
+  const granariesAfter = lotBuiltCount(after, 'granary')
+
+  let lotsLengthened = 0
+  if (b === 'granary') {
+    for (let i = 1; i < lotSites.length; i++) {
+      if (i === at) continue
+      if (lotWalk(after, i) > lotWalk(proj, i)) lotsLengthened++
+    }
+  }
+  let ovenLosesSpeed = false
+  if (b === 'field') {
+    for (let i = 0; i < lotSites.length; i++) {
+      if (proj.plots[i].building === 'oven' && lotNearWheat(proj, i) && !lotNearWheat(after, i)) {
+        ovenLosesSpeed = true
+      }
+    }
+  }
+
+  return {
+    building: b,
+    salvage,
+    bedsBefore,
+    bedsAfter,
+    fuelDelta,
+    fieldsAfter,
+    ovensAfter,
+    granariesAfter,
+    losesHarvestPillar: harvestBefore && !harvestAfter,
+    breaksHarvestReq:
+      (b === 'field' && fieldsAfter < 2) ||
+      (b === 'oven' && ovensAfter < 1) ||
+      (b === 'granary' && granariesAfter < 1),
+    ovenLosesSpeed,
+    lotsLengthened,
+    pierYield: b === 'pier' ? lotFishYield(g, at) : 0,
+    yardYield: b === 'yard' ? lotYardYield(g, at, true) : 0,
+  }
 }
 
 // True when no standing woodlot can be cut right now and no Wood yard exists (prevents timber dead-ends).
@@ -297,9 +425,11 @@ export function needsDriftwoodFallback(g: LotGame) {
   return !hasCuttableWood
 }
 
-export function lotNearWheat(g: LotGame, at: number) {
+export function lotNearWheat(g: LotGame, at: number, includePending = false) {
   const origin = lotSites[at]
-  return g.plots.some((p, i) => p.building === 'field' && lotDist(origin, lotSites[i]) <= 6.0)
+  return g.plots.some(
+    (p, i) => (p.building === 'field' || (includePending && lotBusy(g, i)?.plan === 'field')) && lotDist(origin, lotSites[i]) <= 6.0
+  )
 }
 
 export function lotGrainYield(at: number) {
@@ -472,7 +602,7 @@ export function lotOptions(g: LotGame, at: number): LotAction[] {
       return lotFrozen(g) ? [] : ['tradePlanks', 'tradeStone', 'tradeFood']
     }
     if (p.building === 'pier' && lotFrozen(g)) {
-      return ['ice']
+      return ['ice', 'remove']
     }
     return j ? ['pause'] : ['pause', 'remove']
   }
@@ -598,13 +728,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     g.jobs.splice(g.jobs.indexOf(j), 1)
   } else if (action === 'remove') {
     const b = p.building!
-    const cost = lotPlans[b].cost
-    const salvage: LotGoods = {}
-    for (const [k, n] of Object.entries(cost)) {
-      const half = Math.floor(n / 2)
-      if (half > 0) salvage[k as LotResource] = half
-    }
-    change(g, salvage, 1)
+    change(g, lotSalvage(b), 1)
     delete p.building
     delete p.autoSaw
     delete p.hold

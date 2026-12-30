@@ -12,11 +12,14 @@ import {
   lotCharterReady,
   lotClearImpact,
   lotDay,
+  lotDismantlePreview,
   lotDist,
   lotFishYield,
   lotFrozen,
   lotGrainYield,
+  lotGranaryPreview,
   lotHallSite,
+  lotHouseHeatPreview,
   lotIssue,
   lotNames,
   lotNearWheat,
@@ -30,6 +33,7 @@ import {
   lotPrice,
   lotQty,
   lotReplay,
+  lotSalvage,
   lotSawReserve,
   lotSeason,
   lotSeasons,
@@ -419,23 +423,7 @@ export function startLongLots(root: Element) {
   }
 
   function granaryImpact(at: number) {
-    let helped = 0
-    let bestSaved = 0
-    let bestName = ''
-    for (let i = 1; i < lotSites.length; i++) {
-      if (i === at) continue
-      const before = lotWalk(game, i)
-      const after = lotWalk(game, i, at)
-      if (after < before) {
-        helped++
-        const saved = 2 * (before - after)
-        if (saved > bestSaved) {
-          bestSaved = saved
-          bestName = lotSites[i].name
-        }
-      }
-    }
-    return { helped, bestSaved, bestName }
+    return lotGranaryPreview(game, at)
   }
 
   function charterSheet() {
@@ -824,6 +812,7 @@ export function startLongLots(root: Element) {
   function execute(o: LotOrder) {
     if (stale || modal.open) return false
     leaveParty()
+    const prevLog = game.log[0]
     if (!lotApply(game, o)) {
       say(lotIssue(game, o) || 'Unavailable')
       render()
@@ -836,10 +825,15 @@ export function startLongLots(root: Element) {
       unlock()
       sounds?.cue(o.action === 'charter' ? 'bell' : 'place')
     }
+    const assigned = lotBusy(game, o.at)
     say(
       o.action === 'cancel'
         ? 'Order canceled · supplies returned'
-        : game.log[0] || 'Work ordered · ' + lotSites[o.at].name
+        : game.log[0] && game.log[0] !== prevLog
+          ? game.log[0]
+          : assigned
+            ? assigned.what + ' · ' + lotNames[assigned.id]
+            : 'Work ordered · ' + lotSites[o.at].name
     )
     selected = -1
     view.selected = -1
@@ -854,6 +848,37 @@ export function startLongLots(root: Element) {
     return true
   }
 
+  function dismantleInfo(i: number) {
+    const d = lotDismantlePreview(game, i)
+    const name = lotPlans[d.building].name
+    const refund = resources(d.salvage)
+    const impacts: string[] = []
+    if (d.building === 'house') {
+      impacts.push('beds ' + d.bedsBefore + ' → ' + d.bedsAfter)
+      if (d.fuelDelta > 0) impacts.push('+' + lotQty(d.fuelDelta, 'winter logs') + '/night')
+    } else if (d.building === 'pier') {
+      impacts.push('gives up +' + d.pierYield + ' food/run')
+    } else if (d.building === 'yard') {
+      impacts.push('gives up ' + d.yardYield + ' logs/run')
+    } else if (d.building === 'granary') {
+      if (d.lotsLengthened) impacts.push('lengthens walks for ' + lotQty(d.lotsLengthened, 'lots'))
+      if (d.losesHarvestPillar) impacts.push('loses Granary & Bakery pillar!')
+      else if (d.breaksHarvestReq) impacts.push('Granary & Bakery needs 1 granary')
+    } else if (d.building === 'field') {
+      if (d.losesHarvestPillar) impacts.push('loses Granary & Bakery pillar (' + d.fieldsAfter + '/2 fields)!')
+      else if (d.breaksHarvestReq) impacts.push('leaves ' + d.fieldsAfter + '/2 fields for Granary & Bakery')
+      if (d.ovenLosesSpeed) impacts.push('nearby oven loses 2× speed')
+    } else if (d.building === 'oven') {
+      if (d.losesHarvestPillar) impacts.push('loses Granary & Bakery pillar!')
+      else if (d.breaksHarvestReq) impacts.push('Granary & Bakery needs 1 oven')
+    } else if (d.building === 'mill') {
+      impacts.push('stops Auto-saw')
+    } else if (d.building === 'quarry') {
+      impacts.push('stops stone quarrying')
+    }
+    return 'Dismantle ' + name + ' · Refunds ' + (refund || 'nothing') + (impacts.length ? ' · ' + impacts.join('; ') : '')
+  }
+
   function woodRemovalLosses(i: number) {
     const imp = lotClearImpact(game, i)
     const losses: string[] = []
@@ -861,16 +886,12 @@ export function startLongLots(root: Element) {
       losses.push(lotSites[y.site].name.split(' ')[0] + ' yard ' + y.before + ' → ' + y.after + ' logs/run')
     }
     if (imp.windbreakHouses.length) {
-      const beforeFuel = lotNightFuel(game)
-      const copy = structuredClone(game)
-      copy.plots[i].cleared = true
-      const fuelDelta = lotNightFuel(copy) - beforeFuel
       const names = imp.windbreakHouses.map(h => lotSites[h].name).join(' & ')
       losses.push(
         names +
           ' ' +
           (imp.windbreakHouses.length > 1 ? 'lose windbreak' : 'loses windbreak') +
-          (fuelDelta > 0 ? ' (+' + lotQty(fuelDelta, 'winter logs') + '/night)' : '')
+          (imp.fuelDelta > 0 ? ' (+' + lotQty(imp.fuelDelta, 'winter logs') + '/night)' : '')
       )
     }
     return losses
@@ -906,12 +927,31 @@ export function startLongLots(root: Element) {
       )
     }
     if (b === 'house') {
-      return isShelteredHouse(game, i)
-        ? 'Stone-hearth house · Windbreak! Beside standing woods · saves extra winter log/night'
-        : 'Stone-hearth house · Shelters 2 neighbors · build beside woods for extra windbreak'
+      const h = lotHouseHeatPreview(game, i)
+      const bedTag = 'Beds ' + h.bedsBefore + ' → ' + h.bedsAfter
+      if (h.fuelSaved > 0) {
+        return (
+          'Stone-hearth house · ' +
+          bedTag +
+          ' · saves ' +
+          lotQty(h.fuelSaved, 'winter logs') +
+          '/night' +
+          (h.windbreakActive ? ' (includes windbreak beside woods)' : h.windbreakCapped ? ' (2-house windbreak cap reached)' : '')
+        )
+      }
+      return (
+        'Stone-hearth house · ' +
+        bedTag +
+        ' · ' +
+        (h.windbreakCapped
+          ? 'already at ' + lotQty(h.fuelAfter, 'logs') + '/night (2-house windbreak cap reached)'
+          : h.isWindbreak
+            ? 'beside woods (already at minimum ' + lotQty(h.fuelAfter, 'logs') + '/night)'
+            : 'shelters 2 neighbors · winter heat stays ' + lotQty(h.fuelAfter, 'logs') + '/night')
+      )
     }
     if (b === 'oven') {
-      return lotNearWheat(game, i)
+      return lotNearWheat(game, i, true)
         ? 'Clay oven · Beside wheat! Bakes in 8s instead of 18s (2 grain + 1 log → 6 food)'
         : 'Clay oven · Auto-bakes 2 grain + 1 log → 6 food (place beside wheat for 2× speed)'
     }
@@ -943,9 +983,10 @@ export function startLongLots(root: Element) {
         extra = imp.helped ? ' · helps ' + imp.helped : ''
       } else if (b === 'yard') {
         extra = ' · ' + lotYardYield(game, i, true) + ' logs/run'
-      } else if (b === 'house' && isShelteredHouse(game, i)) {
-        extra = ' · windbreak'
-      } else if (b === 'oven' && lotNearWheat(game, i)) {
+      } else if (b === 'house') {
+        const h = lotHouseHeatPreview(game, i)
+        extra = h.fuelSaved > 0 ? ' · −' + h.fuelSaved + ' log/night' : h.windbreakCapped ? ' · windbreak cap' : ''
+      } else if (b === 'oven' && lotNearWheat(game, i, true)) {
         extra = ' · 2× speed'
       } else if (b === 'field' && lotSites[i].fertile) {
         extra = ' · 14 grain'
@@ -1030,8 +1071,9 @@ export function startLongLots(root: Element) {
       title = p.rest ? 'Resume' : 'Pause'
       sub = p.rest ? 'Restart auto work' : 'Rest after trip'
     } else if (a === 'remove') {
+      const refund = p.building ? resources(lotSalvage(p.building)) : ''
       title = confirmRemove ? 'Confirm dismantle' : 'Dismantle'
-      sub = confirmRemove ? 'Refunds half materials' : 'Free this lot'
+      sub = confirmRemove ? 'Refunds ' + (refund || 'nothing') : 'Refunds ' + (refund || 'half')
     } else if (a === 'cancel') {
       title = 'Cancel order'
       sub = 'Refund supplies'
@@ -1064,7 +1106,7 @@ export function startLongLots(root: Element) {
       !!why
     )
     btn.dataset.action = a
-    if (a === 'charter' && !why) btn.className = 'primary'
+    if ((a === 'charter' && !why) || (a === 'remove' && confirmRemove)) btn.className = 'primary'
     return btn
   }
 
@@ -1078,9 +1120,11 @@ export function startLongLots(root: Element) {
         ? game.celebrated
           ? 'La Fête des Côtes · Keep tending the coast'
           : 'Tap any lot to build or gather · ' + lotAvailable(game) + ' free'
-        : previewAction
-          ? previewInfo(i, previewAction)
-          : (game.plots[i].building ? lotPlans[game.plots[i].building!].name + ' · ' : '') + lotSites[i].name + ' · ' + caption(i)
+        : confirmRemove && game.plots[i].building
+          ? dismantleInfo(i)
+          : previewAction
+            ? previewInfo(i, previewAction)
+            : (game.plots[i].building ? lotPlans[game.plots[i].building!].name + ' · ' : '') + lotSites[i].name + ' · ' + caption(i)
 
     const done = lotPillarsDone(game)
     const actions: HTMLButtonElement[] = relief
@@ -1130,7 +1174,10 @@ export function startLongLots(root: Element) {
               ? [button('Revisit festival', 'La Fête des Côtes', revisit)]
               : (previewAction ? [previewAction] : lotOptions(game, i)).map(a => actionBtn(i, a))),
             button('Back', '', () => {
-              if (previewAction) {
+              if (confirmRemove) {
+                confirmRemove = false
+                render()
+              } else if (previewAction) {
                 previewAction = null
                 render()
               } else {
