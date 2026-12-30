@@ -46,9 +46,8 @@ main,#pins button{touch-action:none!important}
 #pins button.linked::before{content:"";position:absolute;inset:3px;border:2px solid #fff6ae;border-radius:50%;box-shadow:0 0 0 2px #205341ab}
 #pins button.active{background:radial-gradient(circle,#ffc875 0 51%,#523725 52% 55%,transparent 57%);color:#523725;z-index:2}
 /* Keep the full 44px target while exposing the crew and finished buildings. */
-#pins button.working:not(:focus-visible),
-#pins button.quiet.active:not(:focus-visible){background:none;color:transparent}
-#pins button.working:not(:focus-visible)::after{content:"";position:absolute;left:6px;top:3px;width:8px;height:8px;border-radius:50%;border:2px solid #234738;background:#ffcf70}
+#pins button.quiet.active:not(:focus-visible){background:none;color:transparent;filter:none}
+#pins button.working:not(:focus-visible){background:radial-gradient(circle at 12px 9px,#ffcf70 0 4px,#234738 4.5px 6px,transparent 6.5px);color:transparent;filter:none}
 #zoom{position:absolute;right:4px;top:4px;display:flex;gap:2px}
 #zoom button{width:44px;padding:0;font:22px system-ui;box-shadow:0 2px 8px #18493725;background:#fff9e9ec}
 #news{position:absolute;top:6px;left:7px;pointer-events:none;width:max-content;max-width:calc(100% - 155px);border-radius:12px;padding:6px 13px;background:#173d35e6;color:white;font-size:12px}
