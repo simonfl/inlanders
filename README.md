@@ -1,6 +1,12 @@
 # Inlanders
 
-**Les Habitants** has two playable villages. In [Two shores, before the ice](http://127.0.0.1:5180/seasons/), feed four neighbors and bring both shores together for a veillée. In [The bell of Cap aux Pins](http://127.0.0.1:5180/seasons/?level=2), clear land upriver, grow to ten and raise a bell tower. Switch levels in **Village**. Each keeps its own local save.
+**Les Habitants** has five playable levels. Switch in **Village**. Each settlement keeps its own local save.
+
+1. [Two shores, before the ice](http://127.0.0.1:5180/seasons/) — Feed four neighbors and bring both shores together for a veillée.
+2. [The bell of Cap aux Pins](http://127.0.0.1:5180/seasons/?level=2) — Clear land upriver, grow to ten and raise a bell tower.
+3. [The winter road](http://127.0.0.1:5180/seasons/?level=3) — Bring four stranded travelers home on foot or by sled.
+4. [The long lots](http://127.0.0.1:5180/seasons/?level=4) — Fit a village onto nineteen lots and earn a parish charter.
+5. [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5) — Build between two coves and send two boats of aid to Île aux Pommiers.
 
 Open [the seasonal village](http://127.0.0.1:5180/seasons/) on the Windows host, or use the same `/seasons/` path on its private Tailscale address from a phone. The village runs in the browser with TypeScript and Babylon.js. See the [browser guide](Browser/README.md) for startup, local saves, playtest recordings and agent controls.
 

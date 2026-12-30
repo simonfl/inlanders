@@ -1,8 +1,10 @@
 # Les Habitants browser prototype
 
-## Two seasonal villages
+## Five seasonal levels
 
-Open [Two shores, before the ice](http://127.0.0.1:5180/seasons/) or [The bell of Cap aux Pins](http://127.0.0.1:5180/seasons/?level=2). On a phone use the private HTTPS host with the same path, `/seasons/` or `/seasons/?level=2`. Switch in **Village**. Each level saves separately. The bare host opens an older comparison. The active level uses Babylon.js and a TypeScript simulation on the device. Time stops when the page is hidden. A reloaded village opens paused.
+Choose a [seasonal level](../README.md#inlanders) or switch in **Village**. On a phone use the private HTTPS host with `/seasons/` for Two shores or `/seasons/?level=2` through `/seasons/?level=5` for the others. The bare host opens an older comparison. Each level saves separately. Babylon.js and the TypeScript simulation run on the device. Time stops when the page is hidden. A reloaded village opens paused.
+
+In [The long lots](http://127.0.0.1:5180/seasons/?level=4), open **Charter** to check the parish requirements. In [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5), open **Coves** to compare fishing and trade. Tap the boat count to inspect the next cargo. The totals include food kept at home. Preview winter before sending. The landing can send aid without a trade wharf.
 
 On this configured Windows laptop, run `./Browser.ps1 Status` from the repository root. Use `./Browser.ps1 Start` if stopped. For a changed build run Stop, Build and Start in that order. Check **Village** for the build ID. The launcher needs the project-local tools described below.
 
@@ -10,7 +12,16 @@ The first online visit installs an offline copy. Wait for **Ready offline** befo
 
 Use **Mark** to flag a moment. In PowerShell, pass the recording filename without its extension to `node Browser/year-summary.mjs <id>`. Files are in `artifacts/browser/years/`. Pass several IDs to review a batch. A failed replay reports the ID and sets a failing exit code while the other recordings still run. The summary verifies replay and shows stocks, jobs and nearby orders at each mark. It includes every order in the marked second. Once a long recording rolls forward, only the retained interval can be reconstructed. Order counts use simulation time and do not measure player attention.
 
-For isolated review, use a separate browser profile and `/seasons/?test` or `/seasons/?test&level=2` to suppress uploads. This query still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run `node Browser/season-checks.mjs`, `node Browser/upriver-checks.mjs` and `node Browser/checkpoint-checks.mjs` for rules and local recovery. With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
+For isolated review, use a separate browser profile and `/seasons/?test` or append a level number as in `/seasons/?test&level=5`. This suppresses uploads and still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run the rules and local recovery checks from the repository root with Node 24.
+
+```powershell
+foreach ($suite in 'season','upriver','road','lots','headland','checkpoint') {
+    node --experimental-strip-types "Browser/$suite-checks.mjs"
+    if ($LASTEXITCODE) { throw "$suite checks failed" }
+}
+```
+
+With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
 
 For the cape at phone size, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=2&motion' --width 402 --height 681 --out artifacts/browser/season-402`. This compares the canopy and water while paused with motion on and off, then plays the bell route and checks level switching.
 

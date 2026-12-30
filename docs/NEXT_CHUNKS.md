@@ -1,5 +1,9 @@
 # Active question — Would a different coast change the village?
 
+**Ready for owner play · [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5).** Try one village without a prescribed route. The question is whether sending aid changes what feels worth building, keeping or giving up. Use the recording to revisit a decision that mattered. Don't infer intent from order times.
+
+**Hold expansion.** [The integrated review](POINTE_REVIEW.md) found several viable plans and a risk of waiting after the first boat. A fresh evaluator changed plans to get through winter but could ignore both waterfront buildings. Keep that freedom. If the second voyage feels like waiting, test how the first cargo changes the island's remaining need. If village building alone is the draw, consider dropping the repeated shipment.
+
 **December 30 · Keep The long lots as the baseline.** Simon enjoyed designing his village, running out of room, trading by barge and weighing future log production against an open lot. Revise the earlier assumption that space must last through Year 1. The opening needs enough room for a plan to take shape. Filling the last lot can be a highlight if several ways forward are visible.
 
 **Recorded play.** All 60 orders replayed from time zero to 842 seconds, matching the saved checksum `f94096a7`. At 275s the Granary order committed the last of seven open inland lots. Simon went on to clear four woods, replace two fields with houses, keep High woodlot and order a new field on the former Maple stand. At 838s the second barge came home, earning River Trade Wharf alongside Warm Parish. He hosted the festival at 842s with ten neighbors and the new field still under construction.
@@ -10,11 +14,11 @@
 - Omit the Central terrace field removal and replacement house. The other orders remain legal. Ten people still have beds and can charter at thaw (800s) through baking and a warm winter. The actual house cut nightly fuel from two logs to one, and trade let him finish without waiting for the new field. Both plans work.
 - At the festival, clearing the last stand would take the Cedar ridge yard from three logs per trip to two and strip two houses of shelter. Holding the rest of the village fixed, four nights would cost twelve logs instead of four.
 
-**One comparison through 11:25 UTC, December 30.** Keep Level 4 playable. In the [first headland review](POINTE_REVIEW.md), the evaluator liked giving up a pier for trade, yet either cove worked equally well. Reserving one could just mean fishing by hand more often. Test a rich fishing ground on a natural stone quay where trade can start early. The other cove costs more to develop. Keep pier removal affordable and inland baking viable.
+**One comparison through 11:25 UTC, December 30.** Keep Level 4 playable. In the first headland review, the evaluator liked giving up a pier for trade, yet either cove worked equally well. Reserving one could just mean fishing by hand more often. West now offers the best fishing and the cheapest wharf. The other cove costs more to develop. Keep pier removal affordable and inland baking viable.
 
 **The moment.** A storm cut off families on Île aux Pommiers. With six housed neighbors, send the first boat from the point. Send the second with ten. Choose provisions or building supplies each time, drawing on the same stores the village needs. Replace the repeated charter and feast. No prescribed industry or compulsory winter. Show both coves, the shared catch, actual costs and what will remain at home. Give the point a distinct silhouette and show the loaded boat leaving with a sound cue.
 
-**What to learn.** Does helping another settlement make the player reconsider which berth to keep? The strongest alternative is that arranging a village was already the whole pleasure and cargo is a distraction. Look for a voluntary pivot or a credible reason to keep an early plan. Reject a dominant opening, repetitive manual fishing or a passive tail. Compare scripted routes, then have a fresh evaluator try ordinary phone controls, a shortcut and a recoverable mistake. Leave the experience decision provisional until Simon plays.
+**What to watch.** Look for a voluntary change of plan or a credible reason to stick with an early choice. A forced opening, repetitive manual fishing or a long passive finish would count against the idea. Leave enjoyment provisional until Simon plays.
 
 ## Previous experiment — Own the land, earn the village (Path B)
 

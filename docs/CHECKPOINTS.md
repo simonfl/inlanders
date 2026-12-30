@@ -1,3 +1,13 @@
+# Outcome273 — Pointe-aux-Roches
+
+December 30 · [Level 5](http://127.0.0.1:5180/seasons/?level=5) · `fe2129d` · browser `EE89FA51EC0C`. Six housed neighbors can launch the first boat to Île aux Pommiers and ten can launch the last. Send provisions or building supplies from Point landing. Compare what remains at home and how many winter nights look safe. West cove offers seven food per pier trip or a wharf for four planks. East offers four food or a wharf for six planks and six stone. Neither is compulsory. The story records both cargoes.
+
+**Player evidence.** Simon enjoyed scarce space, changing the village layout, trade and keeping woods in Level 4. Its sixty recorded orders still reach the same charter at 842 seconds (`f94096a7`). The coastal fixes clarify housing, dismantling, woodlot losses, late fishing and barge orders. Level 4 retains `inlanders-lots-2`. Level 5 uses `inlanders-headland-2`.
+
+**Independent play.** Two ordinary phone-sized Chrome runs on successive island candidates won without a pier or wharf. One player dismantled the granary to stay warm. Simulations also found a long wait between two repair deliveries. [Review, evidence and decision](POINTE_REVIEW.md). The next evidence needed is Simon's reaction to the second voyage.
+
+**Verification.** All five seasonal rule suites and checkpoint recovery passed. Isolated Chrome checks across the revisions covered all five level links, desktop and phone layouts, offline restoration while a barge was unloading at freeze, cargo changes, three endings and replay. An absent optional sound initially left the barge silent. Its fallback produced a measured delivery signal. The final corrections were checked with live controls and a completed save reload. No physical phone or listening test this session.
+
 # Outcome272 — The long lots
 
 December 29 · Following Simon’s Path B choice (*Own the land, earn the village*), Level 4 opens at `/seasons/?level=4` alongside Levels 1–3 with an independent save (`inlanders-lots-2`) and a 4-level switcher. Nineteen ribbon lots rise in stepped terraces from a curving St. Lawrence waterfront (Hearth landing with two cabin bunks, two shoal coves, two wharf lots) through a lower *Chemin du Roy* loam terrace (five open lots on Day 1) and upper terrace/woodlots to a northeast limestone bluff.
