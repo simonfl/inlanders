@@ -278,6 +278,10 @@ export function lotBeds(g: LotGame) {
   return 2 + lotBuiltCount(g, 'house') * 2
 }
 
+export function lotHoused(g: LotGame) {
+  return Math.min(lotBeds(g), g.population)
+}
+
 export function lotBusy(g: LotGame, at: number) {
   return g.jobs.find(j => j.at === at && j.kind !== 'rescue')
 }
@@ -292,7 +296,8 @@ export function isStandingWood(g: LotGame, i: number, preview = false) {
   if (!s || s.terrain !== 'woods') return false
   const p = g.plots[i]
   if (p.cleared || p.building) return false
-  if (preview && lotBusy(g, i)?.what === 'Clearing') return false
+  const pending = preview && lotBusy(g, i)
+  if (pending && (pending.what === 'Clearing' || pending.plan === 'yard')) return false
   return true
 }
 
@@ -481,12 +486,14 @@ export function lotGrainYield(at: number, g?: LotGame) {
   return sites[at].fertile ? 14 : 10
 }
 
-export function lotFishYield(g: LotGame, at: number) {
+export function lotFishYield(g: LotGame, at: number, includePending = false) {
   const sites = lotSitesFor(g)
   const base = sites[at].shoal ? 6 : 4
   // Stone wharf boosts an adjacent shoreline pier (+1 food/run); on the two-cove headland, it boosts the twin cove's pier.
   const wharfBoost = g.plots.some(
-    (p, i) => p.building === 'wharf' && (g.map === 'headland' || lotDist(sites[at], sites[i]) <= 4.5)
+    (p, i) =>
+      (p.building === 'wharf' || (includePending && lotBusy(g, i)?.plan === 'wharf')) &&
+      (g.map === 'headland' || lotDist(sites[at], sites[i]) <= 4.5)
   )
     ? 1
     : 0
@@ -654,7 +661,8 @@ export function lotOptions(g: LotGame, at: number): LotAction[] {
       return lotFrozen(g) ? [] : ['tradePlanks', 'tradeStone', 'tradeFood']
     }
     if (p.building === 'pier' && lotFrozen(g)) {
-      return ['ice', 'remove']
+      // A catch landed just before freeze can still be on its way home.
+      return j ? [] : ['ice', 'remove']
     }
     return j ? ['pause'] : ['pause', 'remove']
   }
@@ -687,6 +695,7 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
   }
   if (action === 'charter') {
     if (g.population < 10) return 'Settle 10 neighbors (' + g.population + '/10)'
+    if (lotBeds(g) < 10) return 'House 10 neighbors (' + lotBeds(g) + '/10 beds)'
     if (lotPillarsDone(g) < 2) return 'Complete 2 of 3 Charter pillars (' + lotPillarsDone(g) + '/2)'
     if (g.hunger || g.cold) return 'Meet urgent needs first'
   }
@@ -697,6 +706,7 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
   if (action === 'clear' && lotFrozen(g)) return 'Clear after thaw'
   if (action === 'fish') {
     if (lotFrozen(g)) return 'Shore frozen'
+    if (280 - lotDay(g) < lotWalk(g, at) + 10) return 'Too late to fish before freeze'
     if (!g.catchLeft) return 'Shoals return next season'
   }
   if (action === 'ice' && lotYearLength - lotDay(g) < 2 * lotWalk(g, at) + 14) return 'Thaw approaching'
@@ -707,6 +717,7 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
   }
   if (action === 'tradePlanks' || action === 'tradeStone' || action === 'tradeFood') {
     if (lotFrozen(g)) return 'River frozen until spring'
+    if (280 - lotDay(g) < lotWalk(g, at) + 14) return 'Too late to load before freeze'
     if (g.hunger || g.cold) return 'Meet urgent needs first'
   }
   if (action !== 'invite' && action !== 'inviteBread' && action !== 'charter' && lotAvailable(g) === 0) {
@@ -776,7 +787,8 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     change(g, j.cost, 1)
     if (j.what === 'Auto-sawing') p.autoSaw = false
     if (j.what === 'Cutting') p.stock += j.gain.logs!
-    if (j.what === 'Fishing' && !lotFrozen(g)) g.catchLeft += j.gain.food!
+    // Only the quota that supplied this catch may receive the refund.
+    if (j.what === 'Fishing' && !lotFrozen(g) && j.age <= lotDay(g) % 100) g.catchLeft += j.gain.food!
     g.jobs.splice(g.jobs.indexOf(j), 1)
   } else if (action === 'remove') {
     const b = p.building!
@@ -996,7 +1008,7 @@ export function lotTick(g: LotGame) {
       g.hard++
       note(g, 'Hard winter night · neighbors gathering relief')
     } else {
-      if (g.population >= 10 && lotBeds(g) >= 10) g.parishNights++
+      if (lotHoused(g) >= 10) g.parishNights++
       note(g, 'Everyone slept warm and fed')
     }
   }

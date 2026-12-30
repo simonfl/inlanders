@@ -10,6 +10,7 @@ import {
   lotApply,
   lotAvailable,
   lotBeds,
+  lotHoused,
   lotBuilt,
   lotBusy,
   lotCharterReady,
@@ -461,10 +462,10 @@ export function startLongLots(root: Element, headland = false) {
         ? ' · have ' + game.stock.food + ' food, ' + game.stock.logs + ' logs'
         : ''
     const lines = [
-      (game.population >= 10 ? '✓ ' : '○ ') +
-        'Settle 10 neighbors (' +
+      (lotHoused(game) >= 10 ? '✓ ' : '○ ') +
+        'House 10 neighbors (' +
         game.population +
-        '/10 · capacity 12 · ' +
+        ' settled · ' +
         lotBeds(game) +
         ' beds)',
       (done >= 2 ? '✓ ' : '○ ') +
@@ -496,7 +497,7 @@ export function startLongLots(root: Element, headland = false) {
           select(hallAt)
         })
       )
-    } else if (!ready && game.population >= 10 && done >= 2 && hallAt < 0) {
+    } else if (!ready && lotHoused(game) >= 10 && done >= 2 && hallAt < 0) {
       btns.push(
         button('Choose a lot for Parish hall', '8 planks + 6 logs on any open lot', () => {
           const open = sites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building && !lotBusy(game, idx))
@@ -610,12 +611,13 @@ export function startLongLots(root: Element, headland = false) {
         ? 'The river freezes'
         : d === 200
           ? 'Autumn on the coast'
-          : 'Summer along the lots'
+          : headland ? 'Summer at the point' : 'Summer along the lots'
     const detail = !d
       ? debt
-        ? 'A hard winter. Still owed · ' + debt + '. Fresh fish and timber are open again.'
+        ? 'A hard winter. Still owed · ' + debt + '. Fishing and logging can resume.'
         : (game.lastHard ? lotQty(game.lastHard, 'hard nights') + '. Everyone is fed and warm again.' : 'Everyone ate and slept warm all four nights.') +
-          ' Wheat fields are sprouting and the river is open for fishing, trade barges, and new neighbors.'
+          (lotBuilt(game, 'field') ? ' Wheat is sprouting.' : '') +
+          ' The river is open for fishing, trade barges, and new neighbors.'
       : d === 280
         ? 'Fishing piers, wood yards, and barges pause until spring. Four winter nights need ' +
           (n.winterFood - game.hunger) +
@@ -993,10 +995,11 @@ export function startLongLots(root: Element, headland = false) {
       return sites[i].fertile ? 'Wheat field · Rich loam! Yields 14 grain per harvest' : 'Wheat field · Yields 10 grain per harvest'
     }
     if (b === 'pier') {
-      const otherPier = headland && game.plots.some((pl, idx) => idx !== i && pl.building === 'pier')
+      const otherPier = headland && game.plots.some((pl, idx) =>
+        idx !== i && (pl.building === 'pier' || lotBusy(game, idx)?.plan === 'pier'))
       return (
         'Fishing pier · Auto-catches +' +
-        lotFishYield(game, i) +
+        lotFishYield(game, i, true) +
         ' food/run' +
         (otherPier ? ' · takes last cove (dismantle later for Stone wharf)' : sites[i].shoal ? ' (rich shoal cove!)' : '')
       )
@@ -1030,12 +1033,12 @@ export function startLongLots(root: Element, headland = false) {
         extra = ' · 2× speed'
       } else if (b === 'field' && sites[i].fertile) {
         extra = ' · 14 grain'
-      } else if (b === 'pier' && sites[i].shoal) {
-        extra = ' · +' + lotFishYield(game, i) + ' food'
+      } else if (b === 'pier') {
+        extra = ' · +' + lotFishYield(game, i, true) + ' food'
       }
       const btn = button(
         title,
-        why || costStr + extra,
+        why === 'Everyone is working' ? costStr + ' · no free hands' : why || costStr + extra,
         () => {
           if (needsPreview && !confirming) {
             previewAction = b
@@ -1091,7 +1094,7 @@ export function startLongLots(root: Element, headland = false) {
       sub = why || '+2 logs · 26s (coastal fallback)'
     } else if (a === 'fish') {
       title = 'Fish once'
-      sub = why || '+4 food · ' + (10 + 2 * lotWalk(game, i)) + 's'
+      sub = why || '+' + Math.min(4, game.catchLeft) + ' food · ' + (10 + 2 * lotWalk(game, i)) + 's'
     } else if (a === 'ice') {
       title = 'Ice fish'
       sub = why || '+3 food'
@@ -1202,14 +1205,14 @@ export function startLongLots(root: Element, headland = false) {
               const open = sites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building)
               select(open >= 0 ? open : headland ? 4 : 6)
             }),
-            button('Woods', lotBuilt(game, 'yard') ? 'Wood yard' : needsDriftwoodFallback(game) ? 'Driftwood' : headland ? 'Timber & crag' : 'Timber & bluff', () => {
+            button('Woods', lotBuilt(game, 'yard') ? 'Wood yard' : needsDriftwoodFallback(game) ? 'Driftwood' : headland ? 'Logs & crag' : 'Logs & bluff', () => {
               const target = game.plots.findIndex(p => p.building === 'yard')
               const wood = sites.findIndex((_, idx) => isStandingWood(game, idx))
               select(target >= 0 ? target : wood >= 0 ? wood : needsDriftwoodFallback(game) ? hearthLot : bluff)
             }),
             canSleep
               ? button('To thaw', 'Safe winter sleep', report)
-              : button('Charter', done >= 2 && game.population >= 10 ? 'Goals met!' : done + '/2 pillars', charterSheet),
+              : button('Charter', done >= 2 && lotHoused(game) >= 10 ? 'Goals met!' : done + '/2 pillars', charterSheet),
           ]
         : [
             ...(game.plots[i].building === 'hall' && game.celebrated
@@ -1297,14 +1300,14 @@ export function startLongLots(root: Element, headland = false) {
       ? festival + ' · Revisit ›'
       : charterReady
         ? 'Parish ready · Host ' + festival + ' ›'
-        : g.population >= 10 && done >= 2 && hallAt >= 0
+        : lotHoused(g) >= 10 && done >= 2 && hallAt >= 0
           ? 'Parish hall ready · ' + (debt ? 'Meet urgent needs' : '10 food + 4 logs to host') + ' ›'
-          : g.population >= 10 && done >= 2 && hallAt < 0
+          : lotHoused(g) >= 10 && done >= 2 && hallAt < 0
             ? 'Charter met · Build Parish hall on any open lot ›'
             : 'Charter · ' +
-              (g.population >= 10 ? '✓ ' : '') +
-              g.population +
-              '/10 settled · ' +
+              (lotHoused(g) >= 10 ? '✓ ' : '') +
+              lotHoused(g) +
+              '/10 housed · ' +
               (done >= 2 ? '✓ ' : '') +
               done +
               '/2 pillars ›'

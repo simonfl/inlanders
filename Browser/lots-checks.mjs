@@ -206,24 +206,72 @@ function makeRunner(stockOverride = {}) {
   assert.ok(winterOven.waitUntil(() => winterOven.g.jobs.some(j => j.what === 'Baking'), 20), 'Oven must still bake when food is critically low')
 }
 
-// 4. Shoal cove & Stone wharf fishing boost + River Trade Barge freeze refund
+// 4. Shoal cove, Stone wharf fishing boost and the last possible run before freeze.
 {
-  const { g, act, waitUntil, step, checkReplay } = makeRunner({ stone: 10, planks: 20 })
+  const { g, act, waitUntil, step, checkReplay } = makeRunner({ stone: 10, planks: 20, food: 20 })
   assert.equal(lotFishYield(g, 1), 6) // West cove (shoal)
   assert.equal(lotFishYield(g, 2), 4) // River bend (non-shoal)
   act(2, 'wharf') // River bend (distance 4.4 <= 4.5 from West cove!)
+  assert.equal(lotFishYield(g, 1), 6, 'Pending wharf has no effect yet')
+  assert.equal(lotFishYield(g, 1, true), 7, 'Pier preview includes ordered wharf')
   assert.ok(waitUntil(() => g.plots[2].building === 'wharf', 60))
   assert.equal(lotFishYield(g, 1), 7, 'Adjacent Stone wharf should boost West cove pier +1 fish (6 -> 7)')
 
-  // Advance close to freeze (d = 276) and start loading a trade barge so freeze interrupts it before work finishes
-  step(276 - lotDay(g))
-  const planksBefore = g.stock.planks
+  step(280 - lotWalk(g, 2) - 14 - lotDay(g))
+  const late = structuredClone(g)
+  lotTick(late)
+  const planksBefore = late.stock.planks
+  assert.match(lotIssue(late, { at: 2, action: 'tradePlanks' }), /before freeze/)
+  assert.equal(lotApply(late, { at: 2, action: 'tradePlanks' }), false)
+  assert.equal(late.stock.planks, planksBefore)
   act(2, 'tradePlanks')
-  assert.equal(g.stock.planks, planksBefore - 12)
-  step(6) // crosses d = 280!
+  step(290 - lotDay(g))
   assert.equal(lotFrozen(g), true)
-  assert.equal(g.stock.planks, planksBefore, 'Interrupted river barge at freeze must refund exported planks!')
-  assert.equal(g.tradesDone, 0)
+  assert.equal(g.tradesDone, 1)
+  checkReplay()
+}
+
+{
+  const { g, act, step, checkReplay } = makeRunner()
+  step(99)
+  for (const at of [1, 2, 3, 4]) act(at, 'fish')
+  step(1)
+  for (const at of [1, 2, 3, 4]) act(at, 'cancel')
+  assert.equal(g.catchLeft, 20, 'Last season’s catch cannot inflate this season’s quota')
+  act(1, 'fish')
+  step(1)
+  act(1, 'cancel')
+  assert.equal(g.catchLeft, 20, 'A same-season cancellation does restore fish')
+  step(280 - lotWalk(g, 1) - 10 - lotDay(g))
+  assert.equal(lotIssue(g, { at: 1, action: 'fish' }), null)
+  step(1)
+  assert.match(lotIssue(g, { at: 1, action: 'fish' }), /before freeze/)
+  checkReplay()
+}
+
+{
+  const { g, act, step, checkReplay } = makeRunner()
+  act(1, 'pier')
+  step(50)
+  act(1, 'pause')
+  step(208)
+  act(1, 'pause')
+  step(22)
+  assert.equal(lotBusy(g, 1)?.what, 'Fishing')
+  assert.deepEqual(lotOptions(g, 1), [], 'Wait for returning crew before ice fishing or removal')
+  step(4)
+  assert.deepEqual(lotOptions(g, 1), ['ice', 'remove'])
+  checkReplay()
+}
+
+{
+  const { g, act, step, checkReplay } = makeRunner({ logs: 12 })
+  act(15, 'yard')
+  const forecast = lotYardYield(g, 10, true)
+  act(10, 'yard')
+  step(42)
+  assert.equal(forecast, 2)
+  assert.equal(lotYardYield(g, 10), forecast)
   checkReplay()
 }
 
@@ -333,6 +381,8 @@ function makeRunner(stockOverride = {}) {
   assert.equal(warmPillar.done, false, 'Warm Parish must require sheltering 10+ through 4 warm winter nights!')
   assert.equal(lotPillarsDone(r.g), 1)
   assert.match(lotIssue(r.g, { at: 12, action: 'charter' }), /Complete 2 of 3 Charter pillars/)
+  r.act(6, 'remove')
+  assert.match(lotIssue(r.g, { at: 12, action: 'charter' }), /8\/10 beds/)
   r.checkReplay()
 }
 // Helper for scripted settlement expansion toward distinct Charter routes
