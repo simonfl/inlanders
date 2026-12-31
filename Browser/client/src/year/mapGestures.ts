@@ -77,6 +77,10 @@ export function mapGestures(surface: HTMLElement, actions: MapActions) {
     if (e.type === 'pointerup' && target !== null) actions.select(target)
   }
   surface.onpointerup = surface.onpointercancel = finish
+  // After a pinch and a level change, mobile Chrome emulation can deliver
+  // only a click to the new map. Listening at the window restores the full
+  // touch stream. Clear any mouse hover but leave all gestures to pointers.
+  window.addEventListener('touchstart', () => actions.hover(-1), { capture: true, passive: true })
   // pointerup already selects a lot. A touch browser can then send a click
   // to the button that just appeared under the finger in the new sheet.
   // Keep native clicks for the zoom strip, which uses ordinary buttons.
