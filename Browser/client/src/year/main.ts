@@ -39,8 +39,9 @@ const el=(id:string)=>document.getElementById(id)!
 const modal=document.querySelector('dialog')!
 const levelParam=new URLSearchParams(location.search).get('level')
 if(levelParam==='3'){startWinterRoad(root)}
-else if(levelParam==='4'){startLongLots(root,false)}
-else if(levelParam==='5'){startLongLots(root,true)}
+else if(levelParam==='4'){startLongLots(root,4)}
+else if(levelParam==='5'){startLongLots(root,5)}
+else if(levelParam==='6'){startLongLots(root,6)}
 else{
 const upriver=levelParam==='2'
 const view=new Bend(document.querySelector('canvas')!,upriver)

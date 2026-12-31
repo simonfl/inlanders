@@ -4,6 +4,7 @@ const chapters = [
   [3, 'Winter road', 'Bring the stranded travelers home.'],
   [4, 'The long lots', 'Build and charter a parish.'],
   [5, 'Pointe-aux-Roches', 'Send two boats to the island.'],
+  [6, 'Sault-au-Moulin', 'Harness the falls and send a convoy.'],
 ] as const
 
 type Level = (typeof chapters)[number][0]

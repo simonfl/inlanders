@@ -3,7 +3,7 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {roadReplay} from './client/src/year/winterRoad.ts'
-import {lotPillars,lotReplay,lotYear} from './client/src/year/longLots.ts'
+import {lotPillars,lotReplay,lotYear,lotBridgeBuilt,lotWaterMillType,isRapids} from './client/src/year/longLots.ts'
 import {beds,homes,replay,year} from './client/src/year/game.ts'
 
 const ids=process.argv.slice(2)
@@ -32,15 +32,16 @@ async function summarize(input){
     const describe=g=>({
       year:lotYear(g),population:g.population,stock:g.stock,owed:{food:g.hunger,logs:g.cold},
       winters:g.winters,warmWinters:g.warmWinters,bread:g.totalBread,trades:g.tradesDone,
-      ...(g.boats ? {boats:g.boats} : {pillars:lotPillars(g).filter(p=>p.done).map(p=>p.key)}),
+      ...(isRapids(g) ? {mill:lotWaterMillType(g),bridge:lotBridgeBuilt(g),convoy:g.convoy??null} :
+        g.boats ? {boats:g.boats} : {pillars:lotPillars(g).filter(p=>p.done).map(p=>p.key)}),
       jobs:g.jobs.map(j=>j.what),
     })
     const moments=marks.map(t=>{
       if(t<trace.base.time)return {time:t,detail:'Before the retained checkpoint'}
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
-    console.log(JSON.stringify({id,level:end.map==='headland'?5:4,revision:run.revision,from:trace.base.time,through:time,
-      ...(end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
+    console.log(JSON.stringify({id,level:isRapids(end)?6:end.map==='headland'?5:4,revision:run.revision,from:trace.base.time,through:time,
+      ...(isRapids(end) ? {launched:end.celebrated||null} : end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
       ...describe(end),retainedOrders:trace.orders,moments},null,2))
     return
   }

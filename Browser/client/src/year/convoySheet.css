@@ -1,0 +1,38 @@
+.rapids dialog[data-sheet="Upriver convoy"] {
+  width:min(380px,95vw);padding:15px 16px;overscroll-behavior:contain
+}
+.rapids dialog[data-sheet="Upriver convoy"] h1 {margin:2px 0 6px;font-size:24px}
+.rapids dialog[data-sheet="Upriver convoy"] p {font-size:13px;line-height:1.4;margin:6px 0}
+.rapids dialog[data-sheet="Upriver convoy"] #sheet {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:5px
+}
+.rapids dialog[data-sheet="Upriver convoy"] #sheet>:not([data-stage]) {grid-column:1/-1}
+.rapids #sheet [data-stage] {font-size:14px;padding:6px 2px;min-height:52px;margin:4px 0}
+.rapids #sheet [data-stage] small {font-size:11px;letter-spacing:0}
+.rapids #sheet .home-reserve {grid-row:5;text-align:center;color:#4b5e4e}
+.rapids #sheet [data-stage]:first-of-type {background:#f9f5e6;color:var(--pine)}
+.rapids #sheet [data-stage]:first-of-type small {color:#62573f}
+.rapids #sheet [data-convoy] {
+  padding:9px 10px;margin-top:6px;font-size:14px;text-align:left
+}
+.rapids #sheet [data-convoy]:disabled {opacity:1;background:#f1eddc;color:#464c3f}
+.rapids #sheet .cargo-tallies {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px
+}
+.rapids #sheet .cargo-tallies>span {
+  display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;
+  background:#fff9e8;border-radius:6px;column-gap:4px;padding:4px 0;color:#87441d
+}
+.rapids #sheet .cargo-tallies>span.packed {background:#e3edd7;color:#214837}
+.rapids #sheet .cargo-tallies .engraving {width:18px;height:18px}
+.rapids #sheet .cargo-tallies small {
+  grid-column:1/-1;color:inherit;font-size:12px;letter-spacing:0;line-height:1.25;margin:1px 0 0;text-align:center
+}
+.rapids dialog[data-story] h1 {font-size:clamp(21px,6.2vw,26px);margin:4px 0 8px}
+.rapids dialog[data-story] p {font-size:14px;line-height:1.4;margin:8px 0}
+.rapids dialog[data-story] p.fine {font-size:12px}
+@media(max-height:620px) {
+  .rapids dialog:is([data-sheet="Cast off?"],[data-story]) {padding:13px 14px}
+  .rapids dialog[data-sheet="Cast off?"] .load-forecast :is(th,td) {padding:4px 6px}
+  .rapids dialog[data-sheet="Cast off?"] p {font-size:13px;margin:5px 0}
+}

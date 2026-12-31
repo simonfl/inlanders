@@ -23,6 +23,8 @@ const marks = {
   work: '<path d="M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5"/>',
   route: '<path d="M4 19l5-14 6 6 5-7"/><circle cx="4" cy="19" r="1.5" fill="currentColor"/><circle cx="20" cy="4" r="1.5" fill="currentColor"/>',
   beds: '<path d="M3 18v-7h18v7M3 14h18M6 11V9h5v2"/>',
+  wheel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5"/>',
+  bridge: '<path d="M2 14h20M4 20V6m16 14V6M4 8q8 4 16 0M7 19q5-8 10 0M12 10v4"/>',
 }
 
 export type EngravingKey = keyof typeof marks
@@ -34,11 +36,15 @@ export function engraving(key: EngravingKey) {
 const buildings: Record<LotBuilding, keyof typeof marks> = {
   pier: 'water', wharf: 'anchor', yard: 'pine', field: 'grain', oven: 'oven',
   mill: 'planks', granary: 'home', house: 'home', quarry: 'rock', hall: 'flag',
+  waterMill: 'planks', gristMill: 'grain', bridge: 'bridge',
 }
 
 function siteMark(site: LotSite, plot: LotPlot): keyof typeof marks {
   if (plot.building) return buildings[plot.building]
   if (site.terrain === 'camp') return 'home'
+  if (site.terrain === 'chute') return 'wheel'
+  if (site.terrain === 'span') return 'bridge'
+  if (site.terrain === 'landing') return 'boat'
   if (site.terrain === 'shore') return site.shoal ? 'water' : 'anchor'
   if (site.terrain === 'rock') return 'rock'
   if (site.terrain === 'woods' && !plot.cleared) return 'pine'
@@ -61,8 +67,8 @@ export function decorateCoast(root: Element) {
   root.querySelector('#news')!.setAttribute('role', 'status')
 }
 
-export function markRoutes(buttons: HTMLButtonElement[], headland: boolean, sleep: boolean) {
-  const keys = ['water', 'hill', 'pine', sleep ? 'sun' : headland ? 'boat' : 'paper'] as const
+export function markRoutes(buttons: HTMLButtonElement[], level: 4 | 5 | 6, sleep: boolean) {
+  const keys = ['water', level === 6 ? 'wheel' : 'hill', 'pine', sleep ? 'sun' : level === 4 ? 'paper' : 'boat'] as const
   buttons.forEach((b, i) => b.insertAdjacentHTML('afterbegin', engraving(keys[i])))
 }
 

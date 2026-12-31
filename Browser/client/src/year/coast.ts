@@ -1,4 +1,4 @@
-import { headlandSites, hearthLot, lotDist, type LotPoint, type LotSite } from './longLots.ts'
+import { headlandSites, hearthLot, lotDist, rapidsSites, type LotMap, type LotPoint, type LotSite } from './longLots.ts'
 
 // South is negative Z. The central tongue is broad enough for a gathering on the
 // shingle. The flanks level out before the far edge of the ground mesh.
@@ -14,13 +14,35 @@ export function headlandShoreZ(x: number) {
 export const pointFork = { x: -0.18, z: -3.25 }
 export const terraceShoreZ = (x: number) => -5.3 + 0.45 * Math.sin(x * 0.28)
 export const terraceRoad = (x: number) => ({ x, z: -1.96 + 0.13 * Math.sin(x * 0.72) })
+export const rapidsShoreZ = (x: number) =>
+  -5.6 - 1.9 * Math.exp(-Math.pow(x / 3.4, 2)) + 0.32 * Math.sin(x * 0.42)
 
-export function landingSpot(i: number, headland = true) {
+export function landingSpot(i: number, mode: boolean | LotMap = true) {
   const row = Math.floor(i / 4)
+  const baseZ = mode === 'rapids'
+    ? rapidsSites[hearthLot].z + 1.45
+    : mode === true || mode === 'headland'
+      ? headlandSites[hearthLot].z + 1.65
+      : -3.15
   return {
     x: ((i % 4) - 1.5) * 0.69 + (row % 2 ? 0.19 : 0),
-    z: (headland ? headlandSites[hearthLot].z + 1.65 : -3.15) + row * 0.55 + 0.1 * Math.sin(i * 2),
+    z: baseZ + row * 0.55 + 0.1 * Math.sin(i * 2),
   }
+}
+
+export function rapidsApproach(site: LotSite, bridgeBuilt: boolean): LotPoint[] {
+  const { x, z } = site
+  if (site.terrain === 'camp') return [site]
+  if (site.terrain === 'shore') return [{ x: 0, z: -3.8 }, { x: x * 0.72, z: -3.8 }, site]
+  const door = { x, z: z - 1.15 }
+  if (z < 1) return [{ x: 0, z: -3.4 }, { x: x * 0.75, z: -3.0 }, door]
+  if (z < 3) return [{ x: 0, z: -3.0 }, { x: x * 0.9, z: -0.2 }, { x, z: 0.45 }]
+  // Upper plateau: cross the Portage bridge at x=2.4 once built; otherwise hike the east portage rim!
+  const entry = bridgeBuilt
+    ? [{ x: 0.4, z: -3.0 }, { x: 2.4, z: -0.2 }, { x: 2.4, z: 1.5 }, { x: 2.4, z: 3.1 }]
+    : [{ x: 1.6, z: -3.2 }, { x: 6.4, z: -2.4 }, { x: 8.6, z: 0.2 }, { x: 8.8, z: 2.9 }, { x: 5.2, z: 3.4 }]
+  if (z < 6.5) return [...entry, { x, z: 3.4 }, door]
+  return [...entry, { x: Math.max(-4.5, Math.min(4.8, x * 0.75)), z: 6.3 }, door]
 }
 
 // The road passes between the long lots. On the point the fork runs up

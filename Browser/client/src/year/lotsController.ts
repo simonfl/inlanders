@@ -1,8 +1,16 @@
 import {
-  bluffLot,
   freshLots,
-  headlandBluffLot,
-  headlandSites,
+  lotBluffFor,
+  lotSitesFor,
+  lotBridgeBuilt,
+  lotBridgePreview,
+  lotWaterMillType,
+  isConvoy,
+  rapidsChuteLot,
+  rapidsLandingLot,
+  rapidsSpanLot,
+  rapidsTitle,
+  type ConvoyAction,
   headlandTitle,
   hearthLot,
   isRelief,
@@ -43,7 +51,6 @@ import {
   lotSawReserve,
   lotSeason,
   lotSeasons,
-  lotSites,
   lotTick,
   lotTradeReturn,
   lotWalk,
@@ -67,6 +74,11 @@ import {
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
 import { otherChapters } from './levels.ts'
+import { cargoTallies } from './convoySheet.ts'
+import {
+  convoyChoices, convoyForecast, convoyName, convoyOffer, chuteStatus, rapidsEnding,
+  rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
+} from './rapids.ts'
 import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
 import { frontispiece, soundSwitch } from './coastSheets.ts'
@@ -94,17 +106,22 @@ function checksum(g: LotGame) {
   return h.toString(16)
 }
 
-export function startLongLots(root: Element, headland = false) {
-  const sites = headland ? headlandSites : lotSites
-  const bluff = headland ? headlandBluffLot : bluffLot
-  const storage = headland ? 'inlanders-headland-2' : 'inlanders-lots-2'
-  const pageTitle = headland ? headlandTitle : lotsTitle
-  const festival = headland ? islandEnding : 'La Fête des Côtes'
+export function startLongLots(root: Element, level: 4 | 5 | 6) {
+  const rapids = level === 6
+  const headland = level === 5
+  const mode = rapids ? 'rapids' : headland ? 'headland' : false
+  let game = freshLots(mode)
+  const sites = lotSitesFor(game)
+  const bluff = lotBluffFor(game)
+  const storage = rapids ? 'inlanders-rapids-1' : headland ? 'inlanders-headland-2' : 'inlanders-lots-2'
+  const pageTitle = rapids ? rapidsTitle : headland ? headlandTitle : lotsTitle
+  const festival = rapids ? rapidsEnding : headland ? islandEnding : 'La Fête des Côtes'
   const landingName = sites[hearthLot].name
 
   const el = (id: string) => document.getElementById(id)!
   const modal = document.querySelector('dialog')!
   root.classList.add('lots')
+  if (rapids) root.classList.add('rapids')
   if (headland) root.classList.add('headland')
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   decorateCoast(root)
@@ -114,18 +131,17 @@ export function startLongLots(root: Element, headland = false) {
     .querySelector('canvas')!
     .setAttribute(
       'aria-label',
-      headland
+      rapids ? 'Sault-au-Moulin. A portage links the basin to the plateau above the falls. Drag to explore and pinch to zoom.' : headland
         ? 'Pointe-aux-Roches rocky headland on the St. Lawrence. Drag to explore and pinch to zoom.'
         : 'The long lots along the St. Lawrence. Drag to explore and pinch to zoom.'
     )
   document.title = pageTitle + ' · Les Habitants'
 
-  const view = new LotsView(document.querySelector('canvas')!, headland)
-  let game = freshLots(headland)
+  const view = new LotsView(document.querySelector('canvas')!, mode)
   const newRun = (): LotRecord => ({
     id: crypto.randomUUID(),
     revision: 0,
-    trace: { version: 1, base: freshLots(headland), orders: [] },
+    trace: { version: 1, base: freshLots(mode), orders: [] },
     time: 0,
     events: [],
     marks: [],
@@ -140,7 +156,7 @@ export function startLongLots(root: Element, headland = false) {
     const candidate = lotReplay(saved.trace, saved.time)
     if (
       !candidate.lots ||
-      (candidate.map === 'headland') !== headland ||
+      candidate.map !== (mode || undefined) ||
       checksum(candidate) !== saved.sum ||
       !Array.isArray(saved.marks) ||
       !Array.isArray(saved.events) ||
@@ -286,6 +302,7 @@ export function startLongLots(root: Element, headland = false) {
     record('sheet ' + title)
     modal.dataset.sheet = title
     modal.toggleAttribute('data-opening', title === pageTitle)
+    modal.toggleAttribute('data-story', title === festival)
     modal.scrollTop = 0
     el('sheet').innerHTML = '<small>LES HABITANTS   /   ' + lotSeasons[lotSeason(game)].toUpperCase() + '</small><h1>' + title + '</h1>' + text
     const heading = el('sheet').querySelector('h1')!
@@ -296,7 +313,7 @@ export function startLongLots(root: Element, headland = false) {
     else buttons.find(b => !b.disabled)?.focus({ preventScroll: true })
   }
 
-  const back = () => button(headland ? 'Back to the headland' : 'Back to the coast', '', () => modal.close())
+  const back = () => button(rapids ? 'Back to the falls' : headland ? 'Back to the headland' : 'Back to the coast', '', () => modal.close())
 
   function leaveVillage(link: URL | string) {
     if (run.revision || restored) {
@@ -318,7 +335,7 @@ export function startLongLots(root: Element, headland = false) {
       '<p>' + (savedOk ? 'Each settlement keeps its own save on this device.' : 'Local saving unavailable.') + '</p>',
       [
         button('Back to ' + pageTitle, '', returnTo),
-        ...otherChapters(headland ? 5 : 4, button, leaveVillage, savedOk),
+        ...otherChapters(level, button, leaveVillage, savedOk),
       ]))
   }
 
@@ -422,7 +439,7 @@ export function startLongLots(root: Element, headland = false) {
 
   function confirmReset(fromStory: boolean) {
     const cancel = fromStory ? button('Back to our story', '', story) : back()
-    const start = button('Begin a fresh coast', '', () => {
+    const start = button(rapids ? 'Begin at the falls' : 'Begin a fresh coast', '', () => {
       checkTab()
       if (stale) return
       const result = checkpoint.write(null)
@@ -443,7 +460,7 @@ export function startLongLots(root: Element, headland = false) {
   }
 
   function directory() {
-    sheet(headland ? 'Along Pointe-aux-Roches' : 'Along the long lots', '', [
+    sheet(rapids ? 'Around the falls' : headland ? 'Along Pointe-aux-Roches' : 'Along the long lots', '', [
       back(),
       ...sites.map((s, i) =>
         button(s.name, caption(i), () => {
@@ -459,6 +476,7 @@ export function startLongLots(root: Element, headland = false) {
   }
 
   function goalButton() {
+    if (rapids) return button('Upriver convoy', game.convoy ? 'Revisit' : lotHoused(game) + '/10 housed', convoySheet)
     return headland
       ? button('Island relief', game.boats!.length + '/2 boats sent', aidSheet)
       : button('Parish Charter', lotPillarsDone(game) + '/2 pillars', charterSheet)
@@ -480,8 +498,9 @@ export function startLongLots(root: Element, headland = false) {
       cove.dataset.cove = String(i)
       return cove
     })
-    sheet('Two coves', '<p>' + catchStatus(game) +
-      '</p><p class="fine">Each pier adds 4 fish at refill. A wharf lets you trade. Dismantle either to change plans.</p>',
+    sheet(rapids ? 'Lower basin' : 'Two coves', '<p>' + catchStatus(game) +
+      (rapids ? '</p><p class="fine">The west eddy has more fish. The east quay needs no stone for a wharf.</p>' :
+        '</p><p class="fine">Each pier adds 4 fish at refill. A wharf lets you trade. Dismantle either to change plans.</p>'),
       [...choices, back()])
   }
 
@@ -507,30 +526,76 @@ export function startLongLots(root: Element, headland = false) {
       [...buttons, landing, back()])
   }
 
-  function confirmCargo(action: ReliefAction) {
-    const forecast = loadingForecast(game, action)
-    if (!forecast) return aidSheet()
+  function convoySheet() {
+    if (game.celebrated) return revisit()
+    const stages = rapidsStages(game)
+    const welcome = game.population < 10 && canWelcome(game)
+    const steps = stages.map(stage => {
+      const mill = lotWaterMillType(game)
+      const [at, title, detail] = stage.key === 'mill'
+        ? [rapidsChuteLot, 'Mill', mill ? lotPlans[mill].name : 'Choose wheel'] as const
+        : stage.key === 'bridge'
+          ? [rapidsSpanLot, 'Bridge', stage.done ? 'Open' : 'Gorge span'] as const
+          : [hearthLot, welcome ? 'Welcome 2' : 'Neighbors', lotHoused(game) + '/10 housed'] as const
+      const b = button((stage.done ? '✓ ' : '') + title, detail, () => visit(at))
+      b.dataset.stage = stage.key
+      return b
+    })
+    const offers = convoyChoices.map(action => {
+      const { cargo, issue } = convoyOffer(game, action)
+      const b = button((issue ? '' : 'Load ') + convoyName(action), '', () => confirmCargo(action), !!issue)
+      b.dataset.convoy = action
+      if (!issue) b.className = 'primary'
+      b.append(cargoTallies(game, cargo))
+      return b
+    })
+    const debt = owed(game)
+    const barrier = debt ? 'Owed at home · ' + debt
+      : lotFrozen(game) ? 'Launch at thaw.'
+      : !lotWaterMillType(game) ? 'One wheel can cut planks or grind grain.'
+      : !lotBridgeBuilt(game) ? 'A bridge opens the upper landing.'
+      : lotHoused(game) < 10
+        ? welcome ? 'Welcome two at Basin landing.'
+          : lotBeds(game) < game.population + 2 ? 'Each house adds two beds.' : 'Welcome families at Basin landing.'
+      : game.stock.food < game.population ? 'Keep enough food at home first.'
+      : 'Launch from Upper landing.'
+    sheet('Upriver convoy',
+      '<p>Send <b>one</b> cargo upriver. ' + barrier + '</p>' +
+      '<p class="home-reserve">Food set aside here · ' + Math.min(game.stock.food, game.population) + '/' + game.population +
+      ' · one per neighbor</p>',
+      [...steps, ...offers, back()])
+  }
+
+  function confirmCargo(action: ReliefAction | ConvoyAction) {
+    const convoy = isConvoy(action)
+    const forecast = convoy ? convoyForecast(game, action) : loadingForecast(game, action)
+    const choose = convoy ? convoySheet : aidSheet
+    if (!forecast) return choose()
     const { stock, before, after } = forecast
     const safe = (f: typeof after) => (f.nights - f.hardNights) + '/' + f.nights
-    const cargo = lotPrice(action, game, hearthLot)
+    const at = convoy ? rapidsLandingLot : hearthLot
+    const cargo = lotPrice(action, game, at)
     const rows = (Object.keys(cargo) as LotResource[]).map(k =>
       '<tr><th>' + k[0].toUpperCase() + k.slice(1) + '</th><td>' + game.stock[k] + '</td><td>' + stock[k] + '</td></tr>'
     )
     const note = after.firstShortage !== undefined && after.firstShortage < 280 - lotDay(game)
       ? 'A shortage is likely before freeze.'
       : after.hardNights ? 'Expect ' + lotQty(after.hardNights, 'hard nights') + ' unless plans change.' : 'Everyone should eat and sleep warm.'
-    const send = button('Send ' + cargoName(action).toLowerCase(), resources(cargo), () => {
+    const send = button('Send ' + (convoy ? convoyName(action) : cargoName(action)).toLowerCase(), resources(cargo), () => {
       modal.close()
-      execute({ at: hearthLot, action })
+      execute({ at, action })
     })
     send.dataset.action = action
     send.dataset.confirmPlan = 'true'
-    sheet('Cast off?', '<p>' + (action === 'sendProvisions' ? 'Food and firewood for island families.' : 'Planks and stone to rebuild their homes.') +
+    const purpose = action === 'sendTimberRaft' ? 'Help ' + upriverVillage + ' build a bridge of their own.'
+      : action === 'sendFlourCanoes' ? 'Feed the families of ' + upriverVillage + ' and warm their hearths.'
+      : action === 'sendProvisions' ? 'Food and firewood for island families.' : 'Planks and stone to rebuild their homes.'
+    sheet('Cast off?', '<p>' + purpose +
       '</p><table class="load-forecast"><thead><tr><th>At home</th><th>Now</th><th>After loading</th></tr></thead><tbody>' +
       rows.join('') +
       '<tr><th>Safe winter nights</th><td>' + safe(before) + '</td><td>' + safe(after) + '</td></tr></tbody></table>' +
       '<p class="' + (after.firstShortage !== undefined ? 'caution' : 'outlook') + '">' + note + '</p>',
-      [send, button('Choose another cargo', '', aidSheet), back()])
+      [send, button('Choose another cargo', '', choose), back()])
   }
 
   function charterSheet() {
@@ -667,14 +732,16 @@ export function startLongLots(root: Element, headland = false) {
         '</p>' +
         (lotFrozen(game)
           ? ''
-          : '<p>' + (n.preMeals ? 'Allow ~' + n.preMeals + ' food for meals before freeze. ' : '') + 'Piers, yards, fields, and river barges pause at freeze.</p>') +
+          : '<p>' + (n.preMeals ? 'Allow ~' + n.preMeals + ' food for meals before freeze. ' : '') +
+            (rapids ? 'The wheel, piers, yards, fields and boats pause at freeze.' : 'Piers, yards, fields, and river barges pause at freeze.') + '</p>') +
         '<p><b>' +
         proj +
         '</b><br>' +
         outlookText +
         '</p>' +
         '<details><summary>Coastal notes & recent news</summary><p>Granaries shorten walks. Standing woods feed adjacent wood yards and shelter nearby homes. Ovens bake faster beside wheat. ' +
-        (headland ? 'The west shelf saves stone for a wharf but has the best fishing. ' : 'A wharf adds 1 food per trip to nearby piers. ') +
+        (rapids ? 'The wheel stops when the falls freeze. Land sawmills and ovens work all winter. ' :
+         headland ? 'The west shelf saves stone for a wharf but has the best fishing. ' : 'A wharf adds 1 food per trip to nearby piers. ') +
         'If the woods run out, gather driftwood at ' +
         landingName +
         '.</p><p>' +
@@ -696,8 +763,8 @@ export function startLongLots(root: Element, headland = false) {
       : d === 280
         ? 'The river freezes'
         : d === 200
-          ? 'Autumn on the coast'
-          : headland ? 'Summer at the point' : 'Summer along the lots'
+          ? rapids ? 'Autumn in the gorge' : 'Autumn on the coast'
+          : rapids ? 'Summer at the falls' : headland ? 'Summer at the point' : 'Summer along the lots'
     const detail = !d
       ? debt
         ? 'A hard winter. Still owed · ' + debt + '. Fishing and logging can resume.'
@@ -705,16 +772,17 @@ export function startLongLots(root: Element, headland = false) {
           (lotBuilt(game, 'field') ? ' Wheat is sprouting.' : '') +
           ' The river is open for fishing, trade barges, and new neighbors.'
       : d === 280
-        ? 'Fishing piers, wood yards, and barges pause until spring. Four winter nights need ' +
+        ? (rapids ? 'The wheel, piers, wood yards and boats stop until spring. ' : 'Fishing piers, wood yards, and barges pause until spring. ') +
+          'Four winter nights need ' +
           (n.winterFood - game.hunger) +
           ' food and ' +
           lotQty(n.winterLogs - game.cold, 'logs') +
           '. ' +
           (game.stock.food < n.winterFood
             ? 'Short on food? Ice-fish from a pier or open shore.'
-            : 'Ovens, sawmills, and the quarry keep running.')
+            : rapids ? 'Land sawmills, ovens and the quarry keep running.' : 'Ovens, sawmills, and the quarry keep running.')
         : d === 200
-          ? 'Autumn leaves along the bluffs. Bring in ripe wheat and final river cargoes before freeze in ' + fmt(280 - d) + '.'
+          ? (rapids ? 'The wheel stops and boats dock at freeze in ' : 'Autumn leaves along the bluffs. Bring in ripe wheat and final river cargoes before freeze in ') + fmt(280 - d) + '.'
           : 'Summer shoals have arrived (' + game.catchLeft + ' fish in the river). You have until autumn to plant new wheat fields.'
     sheet(title, '<p>' + detail + '</p>', [
       button('Continue', '', () => {
@@ -732,7 +800,7 @@ export function startLongLots(root: Element, headland = false) {
     unlock()
     if (enabled) sounds?.cue('bell')
     ending(true)
-    record(headland ? 'revisit departure' : 'revisit charter')
+    record(rapids || headland ? 'revisit departure' : 'revisit charter')
     save()
   }
 
@@ -747,10 +815,11 @@ export function startLongLots(root: Element, headland = false) {
     if (hallAt >= 0) view.camera.target.set(sites[hallAt].x, 0, sites[hallAt].z - 0.5)
     const a = game.arrival!
     el('supper').querySelector('h1')!.textContent = festival
-    el('supper').querySelector('p')!.textContent = headland
+    if (rapids && animate && !reducedMotion.matches) view.launch()
+    el('supper').querySelector('p')!.textContent = rapids ? rapidsOutcome(game) : headland
       ? islandOutcome(game)
       : a.population + ' neighbors gathered at ' + sites[a.hallAt].name + ' · ' + a.pillars.length + '/3 Charter pillars'
-    el('supperYear').textContent = (headland ? 'Relief sent' : 'Parish Chartered') + ' · Year ' + a.year + ' ' + a.season
+    el('supperYear').textContent = (rapids ? 'Convoy launched' : headland ? 'Relief sent' : 'Parish Chartered') + ' · Year ' + a.year + ' ' + a.season
     el('supper').querySelector('h1')!.focus({ preventScroll: true })
     render()
   }
@@ -765,7 +834,7 @@ export function startLongLots(root: Element, headland = false) {
     const chosen = a.pillars.map(k => pillarNames[k]).join(' · ')
     sheet(
       festival,
-      headland ? islandStory(game) : '<p>Year ' +
+      rapids ? rapidsStory(game) : headland ? islandStory(game) : '<p>Year ' +
         a.year +
         ' (' +
         a.season +
@@ -790,9 +859,9 @@ export function startLongLots(root: Element, headland = false) {
         resources(a.stores) +
         '</p>',
       [
-        button(headland ? 'Back to the boats' : 'Back to the festival', '', () => modal.close()),
+        button(rapids ? 'Back to the convoy' : headland ? 'Back to the boats' : 'Back to the festival', '', () => modal.close()),
         levelsButton(story),
-        button('Begin a new settlement', headland ? 'Try a different cargo' : 'Try a different pillar route', () => confirmReset(true)),
+        button('Begin a new settlement', rapids ? 'Try the other mill' : headland ? 'Try a different cargo' : 'Try a different pillar route', () => confirmReset(true)),
       ]
     )
     el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   YEAR ' + a.year
@@ -831,7 +900,13 @@ export function startLongLots(root: Element, headland = false) {
       const via = j.hub !== hearthLot ? ' → ' + sites[j.hub].name.split(' ')[0] : ''
       return jobLabel(j) + via + ' · ' + rem + 's'
     }
+    if (s.terrain === 'chute') return p.building ? chuteStatus(game) : 'One wheel · choose planks or food'
+    if (s.terrain === 'span') return lotBridgeBuilt(game) ? 'Upper landing open' : 'Shorten the walk and open the landing'
+    if (s.terrain === 'landing') return game.celebrated ? 'Revisit convoy' : 'Choose supplies for ' + upriverVillage
     if (i === hearthLot) {
+      if (rapids && game.population < 10 && lotBeds(game) < game.population + 2) {
+        return lotBeds(game) + ' beds · Build houses on open lots · 4 planks for 2 beds'
+      }
       return (
         game.population +
         ' settled (max 12) · ' +
@@ -862,7 +937,7 @@ export function startLongLots(root: Element, headland = false) {
       if (p.building === 'wharf') {
         return lotFrozen(game)
           ? 'River frozen until spring · ' + lotQty(game.tradesDone, 'shipments')
-          : 'Barge docked · ' + lotQty(game.tradesDone, 'shipments') + (headland ? '' : ' · +1 fish to nearby piers')
+          : 'Barge docked · ' + lotQty(game.tradesDone, 'shipments') + (headland || rapids ? '' : ' · +1 fish to nearby piers')
       }
       if (p.building === 'field') {
         return p.ripe && !lotFrozen(game)
@@ -887,7 +962,7 @@ export function startLongLots(root: Element, headland = false) {
     }
     if (s.terrain === 'shore') {
       if (lotFrozen(game)) return lotIssue(game, { at: i, action: 'ice' }) || 'Frozen cove · ice fish +3 food'
-      if (headland) return (s.naturalQuay ? 'Natural quay · ' : '') + lotFishYield(game, i) + ' food/pier trip · ' + game.catchLeft + ' fish shared'
+      if (headland || rapids) return (s.naturalQuay ? 'Natural quay · ' : '') + lotFishYield(game, i) + ' food/pier trip · ' + game.catchLeft + ' fish shared'
       return (s.shoal ? 'Sheltered shoal cove (+6 food/pier) · ' : 'Riverfront · ') + game.catchLeft + ' fish left'
     }
     if (s.terrain === 'rock') return s.name + ' · ' + hubTag(i)
@@ -904,6 +979,7 @@ export function startLongLots(root: Element, headland = false) {
 
   function select(i: number, watch?: LotGame['jobs'][number]) {
     islandReply = ''
+    if (rapids && i === rapidsLandingLot && !watch) return convoySheet()
     if (i >= 0 && enabled) {
       unlock()
       sounds?.cue('select')
@@ -934,7 +1010,7 @@ export function startLongLots(root: Element, headland = false) {
     run.trace.orders.push({ ...o, time: game.time })
     if (enabled) {
       unlock()
-      sounds?.cue(o.action === 'charter' || isRelief(o.action) ? 'bell' : 'place')
+      sounds?.cue(o.action === 'charter' || isRelief(o.action) || isConvoy(o.action) ? 'bell' : 'place')
     }
     const assigned = lotBusy(game, o.at)
     say(
@@ -950,7 +1026,7 @@ export function startLongLots(root: Element, headland = false) {
     view.selected = -1
     previewAction = null
     confirmRemove = false
-    if (o.action === 'charter' || (isRelief(o.action) && game.celebrated)) {
+    if (o.action === 'charter' || isConvoy(o.action) || (isRelief(o.action) && game.celebrated)) {
       hideAt = 0
       ending(true)
     } else if (isRelief(o.action)) {
@@ -989,6 +1065,8 @@ export function startLongLots(root: Element, headland = false) {
     } else if (d.building === 'oven') {
       if (d.losesHarvestPillar) impacts.push('loses Granary & Bakery pillar!')
       else if (d.breaksHarvestReq) impacts.push('Granary & Bakery needs 1 oven')
+    } else if (d.waterPowerLost) {
+      impacts.push('wheel slot freed · rebuild a mill to launch')
     } else if (d.building === 'mill') {
       impacts.push('stops Auto-saw')
     } else if (d.building === 'quarry') {
@@ -1029,6 +1107,14 @@ export function startLongLots(root: Element, headland = false) {
       )
     }
     const base = lotPlans[b].name + ' · ' + lotPlans[b].info
+    if (b === 'bridge') {
+      const { lotsShortened, savedPerTrip } = lotBridgePreview(game)
+      return 'Permanent bridge · opens Upper landing' +
+        (lotsShortened ? ' · saves up to ' + savedPerTrip + 's/trip for ' + lotQty(lotsShortened, 'lots') : '')
+    }
+    if (b === 'waterMill') return '2 logs → 6 planks · auto-saws to 16 · stops at freeze'
+    if (b === 'gristMill') return '2 grain → 8 food · no firewood · stops at freeze'
+    if (rapids && b === 'wharf') return 'Trade for supplies · give up ' + lotFishYield(game, i) + ' food/trip here'
     if (headland && b === 'wharf') {
       return 'Trade logs, stone or food · gives up ' + lotFishYield(game, i) + ' food/trip here' +
         (sites[i].naturalQuay ? ' · stone shelf saves 6 stone' : '')
@@ -1112,7 +1198,9 @@ export function startLongLots(root: Element, headland = false) {
       const confirming = previewAction === b
       const title = confirming ? 'Confirm: Build ' + lotPlans[b].name : sites[i].terrain === 'rock' ? 'Build ' + lotPlans[b].name : lotPlans[b].name
       let extra = ''
-      if (b === 'granary') {
+      if (b === 'waterMill') extra = ' · saw 6 planks'
+      else if (b === 'gristMill') extra = ' · grind 8 food'
+      else if (b === 'granary') {
         const imp = granaryImpact(i)
         extra = imp.helped ? ' · helps ' + imp.helped : ''
       } else if (b === 'yard') {
@@ -1190,13 +1278,14 @@ export function startLongLots(root: Element, headland = false) {
       title = 'Ice fish'
       sub = why || '+3 food'
     } else if (a === 'saw') {
-      title = 'Saw 4 planks'
-      sub = why || '2 logs · ' + (14 + 2 * lotWalk(game, i)) + 's'
+      const water = p.building === 'waterMill'
+      title = water ? 'Saw 6 planks' : 'Saw 4 planks'
+      sub = why || '2 logs · ' + ((water ? 10 : 14) + 2 * lotWalk(game, i)) + 's'
     } else if (a === 'autoSaw' || a === 'stopSaw') {
       title = a === 'autoSaw' ? 'Auto-saw ON' : 'Stop auto-saw'
-      sub = a === 'autoSaw' ? 'Keep 12 planks, protect fuel' : 'Manual batches only'
+      sub = a === 'autoSaw' ? 'Keep ' + (p.building === 'waterMill' ? 16 : 12) + ' planks, protect fuel' : 'Manual batches only'
     } else if (a === 'hold' || a === 'release') {
-      title = a === 'hold' ? 'Hold 4 grain' : 'Bake all grain'
+      title = a === 'hold' ? 'Hold 4 grain' : p.building === 'gristMill' ? 'Grind all grain' : 'Bake all grain'
       sub = a === 'hold' ? 'Keep 4 grain reserve' : 'End grain hold'
     } else if (a === 'brace' || a === 'conserve') {
       title = a === 'brace' ? 'Shore up' : 'Save planks'
@@ -1213,10 +1302,10 @@ export function startLongLots(root: Element, headland = false) {
       sub = 'Refund supplies'
     } else if (a === 'invite') {
       title = 'Welcome two'
-      sub = why || '6 food · +2 neighbors'
+      sub = why || (rapids && game.stock.food === 6 ? 'Uses the last 6 food' : '6 food · +2 neighbors')
     } else if (a === 'inviteBread') {
       title = 'Warm bread welcome'
-      sub = why || '2 grain + 1 log · +2 neighbors'
+      sub = why || resources(lotPrice(a, game, i)) + ' · +2 neighbors'
     } else if (isTrade(a)) {
       title = 'Export ' + resources(lotPrice(a, game, i))
       sub = (why ? why + ' · ' : '') + '→ ' + resources(lotTradeReturn(a))
@@ -1271,7 +1360,7 @@ export function startLongLots(root: Element, headland = false) {
       ? lotNames[relief.id] + ' · ' + (game.jobs.includes(relief) ? 'Relief · ' + relief.what : 'Relief delivered')
       : i < 0
         ? game.celebrated
-          ? festival + ' · Keep tending the ' + (headland ? 'headland' : 'coast')
+          ? festival + ' · Keep tending the ' + (rapids ? 'village' : headland ? 'headland' : 'coast')
           : villageCaption()
         : confirmRemove && game.plots[i].building
           ? dismantleInfo(i)
@@ -1284,7 +1373,7 @@ export function startLongLots(root: Element, headland = false) {
       ? [button(sites[i].name, 'Site orders', () => select(i)), button('Back', '', () => select(-1))]
       : i < 0
         ? [
-            headland ? button('Coves', lotFrozen(game) ? 'Ice fish' : game.catchLeft + ' fish left', coveSheet) : button(
+            headland || rapids ? button(rapids ? 'Basin' : 'Coves', lotFrozen(game) ? 'Ice fish' : game.catchLeft + ' fish left', coveSheet) : button(
               'Shore',
               lotFrozen(game)
                 ? 'Ice fish'
@@ -1309,6 +1398,7 @@ export function startLongLots(root: Element, headland = false) {
                 select(target)
               }
             ),
+            rapids ? button('Falls', lotWaterMillType(game) === 'gristMill' ? 'Gristmill' : lotWaterMillType(game) ? 'Sawmill' : 'Choose mill', () => select(rapidsChuteLot)) :
             button(headland ? 'Upland' : 'Terrace', 'Open lots', () => {
               const open = sites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building)
               select(open >= 0 ? open : headland ? 4 : 6)
@@ -1320,6 +1410,8 @@ export function startLongLots(root: Element, headland = false) {
             }),
             canSleep
               ? button('To thaw', 'Safe winter sleep', report)
+              : rapids
+              ? button('Convoy', game.celebrated ? 'Revisit' : game.population < 10 && canWelcome(game) ? 'Welcome 2' : lotHoused(game) + '/10 housed', convoySheet)
               : headland
               ? button('Landing', landingHint(game), () => select(hearthLot))
               : button('Charter', done >= 2 && lotHoused(game) >= 10 ? 'Goals met!' : done + '/2 pillars', charterSheet),
@@ -1327,7 +1419,8 @@ export function startLongLots(root: Element, headland = false) {
         : [
             ...(game.plots[i].building === 'hall' && game.celebrated
               ? [button('Revisit festival', festival, revisit)]
-              : (previewAction ? [previewAction] : lotOptions(game, i)).filter(a => !isRelief(a)).map(a => actionBtn(i, a))),
+              : (previewAction ? [previewAction] : lotOptions(game, i)).filter(a => !isRelief(a) && !isConvoy(a)).map(a => actionBtn(i, a))),
+            ...(rapids && i === rapidsSpanLot && lotBridgeBuilt(game) ? [goalButton()] : []),
             ...(headland && i === hearthLot ? [goalButton()] : []),
             button('Back', '', () => {
               if (confirmRemove) {
@@ -1344,7 +1437,7 @@ export function startLongLots(root: Element, headland = false) {
 
     const stamp = [i, previewAction, confirmRemove, canSleep, actions.map(a => a.outerHTML)].join()
     if (stamp !== key) {
-      if (i < 0 && !relief) markRoutes(actions, headland, canSleep)
+      if (i < 0 && !relief) markRoutes(actions, level, canSleep)
       el('actions').replaceChildren(...actions)
       key = stamp
     }
@@ -1405,7 +1498,7 @@ export function startLongLots(root: Element, headland = false) {
     const done = lotPillarsDone(g)
     const hallAt = lotHallSite(g)
     const charterReady = lotCharterReady(g)
-    const aid = headland ? aidStatus(g) : undefined
+    const aid = rapids ? rapidsStatus(g) : headland ? aidStatus(g) : undefined
     const debt = owed(g)
     el('goal').textContent = aid ? aid.text : g.celebrated
       ? festival + ' · Revisit ›'
@@ -1425,7 +1518,7 @@ export function startLongLots(root: Element, headland = false) {
     el('goal').classList.toggle('ready', aid ? aid.ready : !g.celebrated && charterReady)
     el('date').textContent = 'Year ' + lotYear(g) + '   ·   ' + lotSeasons[k]
 
-    const holding = g.plots.some(p => p.building === 'oven' && p.hold)
+    const holding = g.plots.some(p => (p.building === 'oven' || p.building === 'gristMill') && p.hold)
     updateStores(g, n.winterFood, n.winterLogs, holding, !reducedMotion.matches && !document.hidden && !modal.open)
 
     el('aim').textContent = lotFrozen(g) ? 'Night in ' + fmt(n.until) : 'Freeze in ' + fmt(n.until)
@@ -1543,7 +1636,7 @@ export function startLongLots(root: Element, headland = false) {
   el('hands').onclick = neighbors
   el('menu').onclick = menu
   el('ledger').onclick = report
-  el('goal').onclick = headland ? aidSheet : charterSheet
+  el('goal').onclick = rapids ? convoySheet : headland ? aidSheet : charterSheet
   view.onSelect = select
   el('mark').onclick = () => {
     run.marks.push(game.time)
@@ -1663,14 +1756,17 @@ export function startLongLots(root: Element, headland = false) {
   function opening() {
     sheet(
       pageTitle,
-      frontispiece(headland) + (headland
+      frontispiece(level) + (rapids
+        ? '<p>Families at ' + upriverVillage + ' need help. <b>Send a raft of building supplies or canoes of food.</b></p>' +
+          '<p>Put a mill on the falls, bridge the gorge and house 10 neighbors.</p>'
+        : headland
         ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b></p>' +
           '<p>House 6 neighbors for the first boat and 10 for the second.</p>'
         : '<p><b>House 10 neighbors.</b> Earn two pillars through baking, river trade or a warm winter.</p>' +
           '<p>Host the charter at your Parish hall with 10 food and 4 logs.</p>') +
         (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
       [
-        button(headland ? 'Claim the headland' : 'Claim the coast', 'Start in Spring · 4 neighbors', () => {
+        button(rapids ? 'Settle the falls' : headland ? 'Claim the headland' : 'Claim the coast', 'Start in Spring · 4 neighbors', () => {
           unlock()
           modal.close()
           paused = false
@@ -1680,7 +1776,7 @@ export function startLongLots(root: Element, headland = false) {
         levelsButton(opening),
       ]
     )
-    el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   LEVEL ' + (headland ? 5 : 4)
+    el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   LEVEL ' + level
   }
 
   let lastSave = 0
@@ -1730,7 +1826,7 @@ export function startLongLots(root: Element, headland = false) {
       }
     }
     const listening = !modal.open && (!paused || view.gathering)
-    sounds?.shoreline(enabled && listening, lotFrozen(game))
+    sounds?.shoreline(enabled && listening, lotFrozen(game), rapids)
     music?.update(audible && listening, audible && view.gathering, true, lotSeason(game))
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news

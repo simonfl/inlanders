@@ -111,7 +111,7 @@ export class VillageSound {
   }
   // Reuse the village's river texture. A low band of wind takes over when
   // the river freezes. Release the loop entirely on pause and in menus.
-  shoreline(active:boolean, frozen:boolean){
+  shoreline(active:boolean, frozen:boolean, rapids=false){
     if(this.shore && (!active || this.shore.frozen!==frozen)){
       const {gain,source}=this.shore
       gain.gain.setTargetAtTime(0,this.context.currentTime,.09)
@@ -122,13 +122,13 @@ export class VillageSound {
     const ctx=this.context,source=ctx.createBufferSource(),gain=ctx.createGain()
     source.buffer=this.buffer('water')
     source.loop=true
-    source.playbackRate.value=frozen ? .68 : .93
+    source.playbackRate.value=frozen ? .68 : rapids ? 1.24 : .93
     const filter=ctx.createBiquadFilter()
     filter.type=frozen?'bandpass':'lowpass'
-    filter.frequency.value=frozen?510:1900
+    filter.frequency.value=frozen?510:rapids?3100:1900
     filter.Q.value=frozen?1.6:.4
     gain.gain.value=0
-    gain.gain.setTargetAtTime(frozen ? .46 : .22,ctx.currentTime,.75)
+    gain.gain.setTargetAtTime(frozen ? .46 : rapids ? .28 : .22,ctx.currentTime,.75)
     source.connect(filter).connect(gain).connect(ctx.destination)
     source.start(0,ctx.currentTime%source.buffer.duration)
     this.shore={source,gain,frozen}
