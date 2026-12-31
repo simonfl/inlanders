@@ -2,6 +2,7 @@
 // A mark has second precision, so include all orders at that second.
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {departureReview} from './rapids-review.mjs'
 import {roadReplay} from './client/src/year/winterRoad.ts'
 import {lotPillars,lotReplay,lotYear,lotBridgeBuilt,lotWaterMillType,isRapids} from './client/src/year/longLots.ts'
 import {beds,homes,replay,year} from './client/src/year/game.ts'
@@ -41,7 +42,7 @@ async function summarize(input){
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
     console.log(JSON.stringify({id,level:isRapids(end)?6:end.map==='headland'?5:4,revision:run.revision,from:trace.base.time,through:time,
-      ...(isRapids(end) ? {launched:end.celebrated||null} : end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
+      ...(isRapids(end) ? {launched:end.celebrated||null,departure:departureReview(run)} : end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
       ...describe(end),retainedOrders:trace.orders,moments},null,2))
     return
   }

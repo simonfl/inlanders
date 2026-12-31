@@ -1,10 +1,12 @@
 # Les Habitants browser prototype
 
-## Five seasonal levels
+## Six seasonal levels
 
-Choose a [seasonal level](../README.md#inlanders) or switch in **Village**. On a phone use the private HTTPS host with `/seasons/` for Two shores or `/seasons/?level=2` through `/seasons/?level=5` for the others. The bare host opens an older comparison. Each level saves separately. Babylon.js and the TypeScript simulation run on the device. Time stops when the page is hidden. A reloaded village opens paused.
+Choose a [seasonal level](../README.md#inlanders) or switch in **Village**. On a phone use the private HTTPS host with `/seasons/` for Two shores or `/seasons/?level=2` through `/seasons/?level=6` for the others. The bare host opens an older comparison. Each level saves separately. Babylon.js and the TypeScript simulation run on the device. Time stops when the page is hidden. A reloaded village opens paused.
 
 In [The long lots](http://127.0.0.1:5180/seasons/?level=4), open **Charter** to check the parish requirements. In [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5), open **Coves** to compare fishing and trade. Tap the boat count to inspect the next cargo. The totals include food kept at home. Preview winter before sending. The landing can send aid without a trade wharf.
+
+In [Sault-au-Moulin](http://127.0.0.1:5180/seasons/?level=6), tap **Falls** to compare the two mills and **Convoy** to see what each voyage needs. The portage reaches the far bank from the start. Build a mill, span the gorge, house ten neighbors and send **one** cargo. Compare what stays home before casting off. The first chance to sail pauses the clock. You can keep preparing or tend the village after departure.
 
 On this configured Windows laptop, run `./Browser.ps1 Status` from the repository root. Use `./Browser.ps1 Start` if stopped. For a changed build run Stop, Build and Start in that order. Check **Village** for the build ID. The launcher needs the project-local tools described below.
 
@@ -12,10 +14,12 @@ The first online visit installs an offline copy. Wait for **Ready offline** befo
 
 Use **Mark** to flag a moment. In PowerShell, pass the recording filename without its extension to `node Browser/year-summary.mjs <id>`. Files are in `artifacts/browser/years/`. Pass several IDs to review a batch. A failed replay reports the ID and sets a failing exit code while the other recordings still run. The summary verifies replay and shows stocks, jobs and nearby orders at each mark. It includes every order in the marked second. Once a long recording rolls forward, only the retained interval can be reconstructed. Order counts use simulation time and do not measure player attention.
 
-For isolated review, use a separate browser profile and `/seasons/?test` or append a level number as in `/seasons/?test&level=5`. This suppresses uploads and still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run the rules and local recovery checks from the repository root with Node 24.
+For Level 6, `departure` reconstructs the choice immediately before dispatch, including any trade ordered earlier in the same second. It compares both loads with staying home, reports what blocked an alternative and gives the winter forecasts assuming no further orders. `readyNoticeAt` is null if the recording lacks that event. The time since the previous order can include deliveries, inspection and fast-forwarding.
+
+For isolated review, use a separate browser profile and `/seasons/?test` or append a level number as in `/seasons/?test&level=6`. This suppresses uploads and still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run the rules and local recovery checks from the repository root with Node 24.
 
 ```powershell
-foreach ($suite in 'season','upriver','road','lots','headland','checkpoint') {
+foreach ($suite in 'season','upriver','road','lots','headland','rapids','checkpoint','gesture') {
     node --experimental-strip-types "Browser/$suite-checks.mjs"
     if ($LASTEXITCODE) { throw "$suite checks failed" }
 }

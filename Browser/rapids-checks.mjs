@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { rapidsRoute } from './rapids-routes.mjs'
+import { departureReview } from './rapids-review.mjs'
 import {
   bridgeDeck, castOff, convoyWalk, dockArrival, followApproach, granaryTrip, landingSpot, rapidsApproach, rapidsShoreZ,
 } from './client/src/year/coast.ts'
@@ -467,6 +468,41 @@ assert.equal(retoolWin.convoy?.mill, 'gristMill')
   assert(lotApply(g, { at: 2, action: 'tradeStone' }))
   assert.deepEqual(launchOptions(g), [send])
   assert.equal(check(send, 0).after.firstDeficit, undefined)
+}
+
+// The recording may include orders on either side of launch in the same
+// second. Assess precisely the choice that was available at the dock.
+{
+  const trace = rapidsRoute('spring_raft')
+  trace.orders.pop()
+  const time = 593
+  const run = { trace, time, events: [{ view: 'convoy ready', time: 485 }] }
+  assert.equal(departureReview(run), null)
+  const send = { time, at: rapidsLandingLot, action: 'sendFlourCanoes' }
+  const trade = { time, at: 2, action: 'tradeStone' }
+  trace.orders.push(send, trade)
+  const risky = departureReview(run)
+  assert.equal(risky.readyNoticeAt, 485)
+  assert.equal(risky.secondsSinceLastOrder, 593 - 457)
+  assert.deepEqual(risky.alternatives.map(a => a.forecast.hardNights), [0, 1])
+  assert.equal(lotReplay(trace, time).stock.stone, 6)
+  assert.equal(risky.stock.stone, 16, 'Exclude even same-second orders after dispatch')
+  // A player can also send first, keep tending and avert the shortage
+  // with a single trip on the ice. Preserve the risk they originally saw.
+  trace.orders.splice(-1, 1, { time: 680, at: 1, action: 'ice' })
+  const spring = lotReplay(trace, 800)
+  assert.equal(spring.stock.food, 1)
+  assert.equal(spring.lastHard, 0)
+  assert.deepEqual(departureReview({ ...run, time: 800 }), risky)
+  trace.orders.splice(-2, 2, trade, send)
+  const safe = departureReview(run)
+  assert.equal(safe.secondsSinceLastOrder, 0)
+  assert.equal(safe.lastOrder.action, 'tradeStone')
+  assert.match(safe.alternatives[0].issue, /stone/)
+  assert.equal(safe.alternatives[1].forecast.hardNights, 0)
+  const base = lotReplay(trace, time)
+  assert.deepEqual(safe.alternatives[1].remaining, base.stock)
+  assert.match(departureReview({ trace: { ...trace, base, orders: [] }, time }).detail, /predates/)
 }
 
 // Check presentation helpers
