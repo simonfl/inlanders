@@ -77,6 +77,12 @@ export function mapGestures(surface: HTMLElement, actions: MapActions) {
     if (e.type === 'pointerup' && target !== null) actions.select(target)
   }
   surface.onpointerup = surface.onpointercancel = finish
+  // pointerup already selects a lot. A touch browser can then send a click
+  // to the button that just appeared under the finger in the new sheet.
+  // Keep native clicks for the zoom strip, which uses ordinary buttons.
+  surface.addEventListener('touchend', e => {
+    if (!(e.target as Element).closest('#zoom')) e.preventDefault()
+  }, { passive: false })
   surface.onlostpointercapture = e => {
     // A child's implicit capture can transfer to the map and bubble here.
     if (e.target === surface) finish(e)

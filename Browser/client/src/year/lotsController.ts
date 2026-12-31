@@ -255,6 +255,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
 
   // The replay log uses the same entry for regular meals and relief.
   const newsText = (entry: string) => entry === 'Everyone fed and warm again' ? 'Everyone is fed and warm'
+    : entry.endsWith(' · 1 shipments') ? entry.slice(0, -1)
     : rapids ? entry.replace('settled on the coast', 'settled at the falls') : entry
 
   function say(s: string) {
@@ -920,8 +921,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const via = j.hub !== hearthLot ? ' → ' + sites[j.hub].name.split(' ')[0] : ''
       return jobLabel(j) + via + ' · ' + rem + 's'
     }
-    if (s.terrain === 'chute') return p.building ? chuteStatus(game) : 'One wheel · 6 logs to build'
-    if (s.terrain === 'span') return lotBridgeBuilt(game) ? 'Upper landing open' : 'Shorten the walk and open the landing'
+    if (s.terrain === 'chute') return p.building ? chuteStatus(game)
+      : 'One wheel · ' + resources(lotPlans.waterMill.cost) + ' to build' + (lotAvailable(game) ? '' : ' · no free hands')
+    if (s.terrain === 'span') return lotBridgeBuilt(game) ? 'Upper landing open'
+      : resources(lotPlans.bridge.cost) + ' · opens Upper landing'
     if (s.terrain === 'landing') return game.celebrated ? 'Revisit convoy' : 'Choose supplies for ' + upriverVillage
     if (i === hearthLot) {
       if (rapids && game.population < 10 && lotBeds(game) < game.population + 2) {
@@ -1249,10 +1252,14 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       } else if (b === 'pier') {
         extra = ' · +' + lotFishYield(game, i, true) + ' food'
       }
-      const recipe = b === 'waterMill' ? '2 logs → 6 planks' : b === 'gristMill' ? '2 grain → 8 food' : ''
+      // Keep both recipes visible even when we can't afford the wheel yet.
+      // The construction price is shared and shown above the choices.
+      const recipe = b === 'waterMill' ? '2 logs → 6 planks' : b === 'gristMill' ? '2 grain → 8 food · no fuel' : ''
+      const detail = recipe && !confirming ? recipe
+        : why === 'Everyone is working' ? costStr + ' · no free hands' : why || costStr + extra
       const btn = button(
         title,
-        why === 'Everyone is working' ? costStr + ' · no free hands' : why || (recipe && !confirming ? recipe : costStr + extra),
+        detail,
         () => {
           if (needsPreview && !confirming) {
             previewAction = b

@@ -4,7 +4,7 @@ import { mapGestures } from './client/src/year/mapGestures.ts'
 
 globalThis.window = new EventTarget()
 globalThis.document = new EventTarget()
-const map = { setPointerCapture() {}, closest: () => null }
+const map = Object.assign(new EventTarget(), { setPointerCapture() {}, closest: () => null })
 const selected = [], pans = [], zooms = []
 mapGestures(map, {
   locate: () => 0,
@@ -62,4 +62,9 @@ send('lostpointercapture', 5)
 send('pointerdown', 6, 100, true, { closest: () => true })
 send('pointerup', 6)
 assert.deepEqual(selected, [0])
+// Opening a sheet must not activate a button within it on the same touch.
+const release = () => map.dispatchEvent(new Event('touchend', { cancelable: true }))
+assert.equal(release(), false)
+map.closest = selector => selector === '#zoom' ? map : null
+assert.equal(release(), true)
 console.log('Map gestures passed: interruption recovery, pinch, pan, tap and controls')
