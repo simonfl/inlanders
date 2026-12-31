@@ -1,4 +1,19 @@
 .rapids #stores .target {color:#35556a;margin-left:2px;letter-spacing:0}
+.lots.rapids dialog[data-opening] #sheet>h1 {padding-right:0;margin:1px 0 3px;font-size:27px}
+.rapids .river-print {display:block;width:100%;height:auto;grid-column:1/-1;border-radius:6px}
+.lots.rapids dialog[data-story] .river-letter {font:italic 16px/1.3 Georgia,serif;color:#234637}
+.lots.rapids dialog[data-story] button {min-height:44px;margin-top:6px;padding:8px 6px}
+@media(max-height:650px) {
+  .lots.rapids dialog[data-story] .river-letter {font-size:14px}
+  .lots.rapids dialog[data-story] p {margin:5px 0}
+  .lots.rapids dialog[data-story] button {margin-top:4px;padding:5px}
+}
+@media(max-height:475px) {
+  .rapids .river-print {display:none}
+}
+.rapids #actions [data-falls] small.mill-receipt {
+  color:#194d38;background:#e2edcd;border-radius:5px;font-weight:750;letter-spacing:0
+}
 @media(max-width:350px) {
   .rapids #stores .target {font-size:10px;margin-left:1px}
 }

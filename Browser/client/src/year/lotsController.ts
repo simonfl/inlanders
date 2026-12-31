@@ -79,12 +79,13 @@ import { otherChapters } from './levels.ts'
 import { paddleStroke } from './coast.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
-  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, fallsStage, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
+  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, fallsStage, millReceipt, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
   rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
 import { frontispiece, soundSwitch } from './coastSheets.ts'
+import { riverPrint } from './rapidsPrint.ts'
 import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
 import { openCheckpoint, preference } from './checkpoint.ts'
 import { reviewMirror } from './mirror.ts'
@@ -188,7 +189,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     paused = true
     mirror?.stop()
     void audio?.suspend()
-    sheet('Coast changed in another tab', '<p>This tab has paused to protect the newer save.</p>', [
+    sheet(rapids ? 'Village changed in another tab' : 'Coast changed in another tab', '<p>This tab has paused to protect the newer save.</p>', [
       button('Load latest village', '', () => location.reload()),
     ])
     modal.oncancel = e => e.preventDefault()
@@ -234,6 +235,16 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   let last = performance.now()
   let message = ''
   let hideAt = 0
+  let delivery = ''
+  let clearDelivery: number | undefined
+
+  // Never replace a player's tap target just to show a brief delivery.
+  function showDelivery() {
+    const caption = el('actions').querySelector<HTMLElement>('[data-falls] small')
+    if (!caption) return
+    caption.textContent = delivery || fallsStage(game).detail
+    caption.classList.toggle('mill-receipt', !!delivery)
+  }
   let islandReply = ''
   let audio: AudioContext | undefined
   let sounds: VillageSound | undefined
@@ -864,7 +875,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const chosen = a.pillars.map(k => pillarNames[k]).join(' · ')
     sheet(
       festival,
-      rapids ? rapidsStory(game) : headland ? islandStory(game) : '<p>Year ' +
+      rapids ? riverPrint(game.convoy!.action) + rapidsStory(game) : headland ? islandStory(game) : '<p>Year ' +
         a.year +
         ' (' +
         a.season +
@@ -1501,8 +1512,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const stamp = [i, previewAction, confirmRemove, canSleep, actions.map(a => a.outerHTML)].join()
     if (stamp !== key) {
       if (i < 0 && !relief) markRoutes(actions, level, canSleep)
+      if (rapids && i < 0 && !relief) actions[1].dataset.falls = ''
       el('actions').replaceChildren(...actions)
       key = stamp
+      if (delivery) showDelivery()
     }
   }
 
@@ -1677,7 +1690,19 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const before = game.log[0]
       const neededRelief = game.hunger > 0 || game.cold > 0
       const jobs = game.jobs.length
+      const worker = rapids ? lotBusy(game, rapidsChuteLot) : undefined
       lotTick(game)
+      const receipt = millReceipt(worker)
+      if (worker && receipt) {
+        delivery = receipt.label
+        window.clearTimeout(clearDelivery)
+        clearDelivery = window.setTimeout(() => {
+          delivery = ''
+          showDelivery()
+        }, 2600)
+        showDelivery()
+        if (enabled && !document.hidden) sounds?.cue(receipt.cue, sites[worker.hub].x / 15)
+      }
       if (offerLaunch()) {
         save()
         render()
@@ -1689,7 +1714,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         break
       }
       const meal = !neededRelief && !lotFrozen(game) && lotDay(game) % 40 === 0 && game.log[0] === 'Everyone fed and warm again'
-      if (meal) say('Meal shared · ' + Math.floor(game.population / 2) + ' food')
+      if (receipt && worker && !neededRelief && !game.hunger && !game.cold)
+        say(lotNames[worker.id] + ' · ' + (receipt.cue === 'sack' ? 'Gristmill ' : 'Sawmill ') + receipt.label)
+      else if (meal) say('Meal shared · ' + Math.floor(game.population / 2) + ' food')
       else if (before !== game.log[0]) say(game.log[0])
       if (stop && (before !== game.log[0] || jobs !== game.jobs.length || (lotFrozen(game) && (lotDay(game) - 280) % 30 === 0))) break
     }
@@ -1824,9 +1851,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   function opening() {
     sheet(
       pageTitle,
-      frontispiece(level) + (rapids
-        ? '<p>Families at ' + upriverVillage + ' need help. <b>Send a raft of building supplies or canoes of food.</b></p>' +
-          '<p>Put a mill on the falls, bridge the gorge and house 10 neighbors.</p>'
+      (level === 6 ? riverPrint('falls') : frontispiece(level)) + (rapids
+        ? '<p>There’s room for <b>one wheel</b> at the falls. Saw logs or grind grain?</p>' +
+          '<p>Build your mill, bridge the gorge and house 10 neighbors. Send ' + upriverVillage + ' <b>a raft of supplies or canoes of food.</b></p>'
         : headland
         ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b></p>' +
           '<p>House 6 neighbors for the first boat and 10 for the second.</p>'

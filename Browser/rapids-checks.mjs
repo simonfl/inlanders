@@ -38,6 +38,7 @@ import {
 } from './client/src/year/longLots.ts'
 import {
   chuteStatus,
+  millReceipt,
   convoyChoices,
   convoyForecast,
   convoyOffer,
@@ -248,7 +249,10 @@ for (const mill of ['waterMill', 'gristMill']) {
       assert.match(chuteStatus(late), /Too late/)
       lotAdvance(g, 280 - g.time)
       assert.match(chuteStatus(g), saw ? /Hauling 6 planks/ : /Hauling 8 food/)
+      const load = lotBusy(g, at)
+      assert.equal(millReceipt(load), undefined)
       lotAdvance(g, walk)
+      assert.deepEqual(millReceipt(load), saw ? { label: '+6 planks', cue: 'boards' } : { label: '+8 food', cue: 'sack' })
       lotAdvance(late, g.time - late.time)
       assert.equal(g.stock[saw ? 'planks' : 'food'], saw ? 6 : 20)
       assert.deepEqual(late.stock, { logs: 30, food: 12, grain: 4, stone: 0, planks: 0 })

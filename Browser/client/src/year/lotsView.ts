@@ -962,6 +962,20 @@ export class LotsView {
       this.box(deco, px, py + 0.56, pz, 0.12, 1.12, 0.12, timber)
       this.box(deco, px + 0.28, py + 0.96, pz + 0.08, 0.72, 0.2, 0.08, '#d9b578').rotation.y = -0.38
       this.ball(deco, px, py + 0.06, pz, 0.56, 0.18, 0.52, '#7d8385')
+      // Restrained riverbank reed/rush tufts tucked along wet edges, clear of pins and roads (merged into deco).
+      const reedColor = k === 3 ? '#b8c7cc' : k === 2 ? '#b78f44' : '#4f7748'
+      const reedSpots: [number, number][] = [
+        [-8.15, -4.55], [7.75, -4.35], [5.35, 2.38], [5.35, 0.78], [-7.55, -1.45], [-7.05, 4.15],
+      ]
+      reedSpots.forEach(([rx, rz], n) => {
+        const ry = this.elevation(rz)
+        for (let b = 0; b < 4; b++) {
+          const ang = b * 1.55 + n * 0.7
+          const stalk = this.cone(deco, rx + Math.cos(ang) * 0.18, ry + 0.26, rz + Math.sin(ang) * 0.16, 0.09, 0.54 + (b % 2) * 0.14, reedColor, 0.015)
+          stalk.rotation.z = Math.cos(ang) * 0.22
+          stalk.rotation.x = Math.sin(ang) * 0.18
+        }
+      })
       // Winding eastern portage trail visible from Frame 1 so players see the long climb around the falls!
       this.track(deco, [
         { x: 0, z: -6.4 }, ...portage, { x: -5.6, z: 3.4 }, { x: -5.6, z: 5.5 },
@@ -1221,6 +1235,26 @@ export class LotsView {
       // Riverside millhouse perched on stone piers beside the spinning 3D waterwheel!
       this.box(r, 0, -0.15, 0, 2.35, 0.52, 1.75, '#7c8184')
       this.house(r, -0.22, 0.08, 0.92, b === 'waterMill' ? clay : '#335c68', false)
+      // Distinct architectural silhouette per wheel (keeping front loading bench at z=-1.06 completely clear).
+      if (b === 'waterMill') {
+        // Timber beam overhang toward the wheel shaft + barked spruce log cradle & pale board stack on west side.
+        this.box(r, 0.86, 0.88, -0.16, 0.58, 0.12, 0.16, timber)
+        for (let n = 0; n < 3; n++) {
+          this.cone(r, -1.38, 0.22 + (n === 2 ? 0.2 : 0), 0.18 + (n % 2) * 0.24, 0.22, 0.96, n === 1 ? '#8b5732' : '#714427', 0.22).rotation.x = Math.PI / 2
+        }
+        for (let n = 0; n < 2; n++) {
+          this.box(r, -1.42, 0.16 + n * 0.1, -0.44, 0.44, 0.08, 0.76, n ? '#f0d8a8' : '#dfc088')
+        }
+      } else {
+        // Carved pale limestone millstone leaning against the west wall + warm cream flour sacks behind it.
+        const stone = this.cone(r, -1.34, 0.46, 0.08, 0.78, 0.18, '#c6c5bc', 0.78)
+        stone.rotation.z = 1.28
+        const eye = this.cone(r, -1.39, 0.48, 0.08, 0.22, 0.2, '#5a5f63', 0.22)
+        eye.rotation.z = 1.28
+        for (let n = 0; n < 2; n++) {
+          this.ball(r, -1.24, 0.26, 0.58 + n * 0.3, 0.36, 0.4, 0.34, '#f3e7c9')
+        }
+      }
       // Low loading bench on the basin side, empty between deliveries.
       this.box(r, -0.74, 0.03, -1.06, 1.52, 0.16, 0.54, timber)
       for (const x of [-1.26, -0.22]) this.box(r, x, -0.22, -1.06, 0.13, 0.5, 0.44, '#93613c')
@@ -1228,6 +1262,7 @@ export class LotsView {
       // Arched stone-pier & heavy-timber Portage Bridge spanning the gorge with twin glowing lanterns!
       for (const z of [-1.05, 1.05]) {
         this.box(r, 0, 0.05, z, 2.15, 0.95, 0.72, '#8b8a82')
+        if (this.colors === 3) this.box(r, 0, 0.54, z, 2.18, 0.07, 0.74, '#e6eff2')
       }
       for (let n = -8; n <= 6; n++) {
         const dz = n * 0.28
@@ -1236,11 +1271,17 @@ export class LotsView {
       }
       for (const side of [-0.78, 0.78]) {
         this.box(r, side, 0.88, 0, 0.11, 0.12, 2.52, timber)
+        if (this.colors === 3) this.box(r, side, 0.95, 0, 0.13, 0.05, 2.5, '#e6eff2')
         for (const pz of [-1.05, 0, 1.05]) this.box(r, side, 0.68, pz, 0.12, 0.48, 0.12, timber)
+        // Diagonal timber arch braces beneath the deck framing the gorge channel.
+        for (const dir of [-1, 1]) {
+          this.box(r, side * 0.82, 0.42, dir * 0.56, 0.1, 0.1, 0.92, '#6c4228').rotation.x = dir * 0.42
+        }
       }
       for (const pz of [-1.05, 1.05]) {
         this.box(r, -0.78, 1.15, pz, 0.1, 0.52, 0.1, timber)
         this.ball(r, -0.78, 1.46, pz, 0.28, 0.34, 0.28, amber)
+        this.cone(r, -0.78, 1.67, pz, 0.34, 0.16, '#4a3222')
       }
     } else if (s.terrain === 'chute') {
       // Timber sluice raceway awaiting a Water sawmill or Gristmill.
@@ -1254,8 +1295,11 @@ export class LotsView {
       // Elevated Upper landing voyageur dock jutting west into the calm upper river channel!
       for (let n = 0; n < 5; n++) this.box(r, -0.55 - n * 0.28, 0.08, 0, 0.24, 0.12, 1.48, n % 2 ? '#c0905b' : '#ac7d4c')
       for (const pz of [-0.66, 0.66]) this.cone(r, -1.78, 0.18, pz, 0.16, 0.76, timber, 0.14)
-      this.box(r, 0.55, 0.56, -0.55, 0.12, 1.12, 0.12, timber)
-      this.ball(r, 0.55, 1.18, -0.55, 0.3, 0.38, 0.3, amber)
+      this.box(r, 0.55, 0.78, -0.55, 0.12, 1.56, 0.12, timber)
+      this.ball(r, 0.55, 1.16, -0.55, 0.3, 0.36, 0.3, amber)
+      this.cone(r, 0.55, 1.36, -0.55, 0.34, 0.14, '#4a3222')
+      // Small crimson voyageur pennant marking the upriver landing above the falls.
+      this.box(r, 0.28, 1.5, -0.55, 0.5, 0.18, 0.04, '#c9412e')
       this.box(r, 0.55, 0.24, 0.45, 0.75, 0.42, 0.68, straw)
     } else if (s.terrain === 'rock') {
       this.shadow(r, 0, 0, 2.85, 2.25)
@@ -1567,20 +1611,24 @@ export class LotsView {
     for (let i = bi; i < this.blades.length; i++) this.blades[i].setEnabled(false)
     for (let i = oi; i < this.ovenGlows.length; i++) this.ovenGlows[i].setEnabled(false)
 
-    // Subtle expanding shoreline ripples around built piers, wharves, and Point landing dock in open water.
+    // Subtle expanding shoreline ripples around built piers, wharves, Point landing dock & Upper landing in open water.
     let ri = 0
     if (!lotFrozen(g) && this.motion) {
       const peak = this.gathering ? 0.22 : 0.3
-      const rippleAt = (x: number, z: number, seed: number) => {
+      const rippleAt = (x: number, z: number, seed: number, y = -0.11) => {
         if (ri >= this.ripples.length) return
         const m = this.ripples[ri++]
         const u = (seconds * 0.34 + seed * 0.37) % 1
         m.setEnabled(true)
-        m.position.set(x, -0.11, z)
+        m.position.set(x, y, z)
         m.scaling.set(0.55 + u * 1.08, 1, 0.42 + u * 0.8)
         m.visibility = peak * Math.sin(u * Math.PI)
       }
       if (this.headland) rippleAt(hs.x, hs.z - 2.65, 0.2)
+      if (this.rapids) {
+        const us = this.sites[rapidsLandingLot]
+        rippleAt(us.x - 2.35, us.z + 0.15, 0.45, 0.955)
+      }
       g.plots.forEach((p, i) => {
         if (p.building === 'pier' || p.building === 'wharf') {
           const s = this.sites[i]
@@ -1602,6 +1650,17 @@ export class LotsView {
       m.setEnabled(!lotFrozen(g))
       if (lotFrozen(g)) return
       const t = (seconds * (0.18 + rand(i) * 0.1) + rand(i + 200) * 11) % 1
+      if (this.rapids && i >= 22) {
+        // Calm sunlit glints drifting gently along the elevated upper river channel above the falls.
+        const u = i - 22
+        const z = 11.8 - ((u * 1.45 + t * 3.2) % 8.4)
+        const x = -11.4 + (u % 3) * 1.15 + Math.sin(u * 2.1 + t * 3) * 0.25
+        const gy = z >= 6.8 ? 1.135 : z > 6.1 ? 0.965 + ((z - 6.1) / 0.7) * 0.17 : 0.965
+        m.position.set(x, gy, z)
+        m.scaling.x = 0.35 + 0.95 * Math.sin(t * Math.PI)
+        m.visibility = 0.58 * Math.sin(t * Math.PI)
+        return
+      }
       const x = -14 + ((i * 1.35 + t * 4.5) % 28)
       const z = this.shoreZ(x) - 1.2 - rand(i + 40) * 4.5
       m.position.set(x, -0.1, z)
@@ -1644,6 +1703,7 @@ export class LotsView {
         const s = this.sites[i]
         const y = this.elevation(s.z)
         if (p.building === 'house') plume(s.x + 0.68, y + 2.18, s.z + 0.24)
+        if (p.building === 'waterMill' || p.building === 'gristMill') plume(s.x + 0.4, y + 1.98, s.z + 0.3)
         if (p.building === 'oven' && lotBusy(g, i)?.what === 'Baking') plume(s.x + 0.36, y + 1.92, s.z + 0.13)
         if (p.building === 'hall') plume(s.x + 0.82, y + 2.6, s.z + 0.34)
       })

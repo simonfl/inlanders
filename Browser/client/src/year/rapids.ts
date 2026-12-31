@@ -24,6 +24,7 @@ import {
   wheelWait,
   type ConvoyAction,
   type LotGame,
+  type LotJob,
   type LotGoods,
   type LotResource,
 } from './longLots.ts'
@@ -90,6 +91,14 @@ export function fallsStage(g: LotGame) {
     done: !!mill,
     detail: mill ? (mill === 'waterMill' ? 'Sawmill' : 'Gristmill') : building ? 'Building' : 'Choose mill',
   }
+}
+
+// Read the actual load that reached stores. At dinner the net change in
+// food can be smaller, and another job can finish in the same second.
+export function millReceipt(job: LotJob | undefined) {
+  if (!job || job.at !== rapidsChuteLot || job.plan || job.age < job.walk * 2 + job.work) return
+  if (job.gain.food) return { label: '+' + job.gain.food + ' food', cue: 'sack' as const }
+  if (job.gain.planks) return { label: '+' + job.gain.planks + ' planks', cue: 'boards' as const }
 }
 
 export function rapidsStages(g: LotGame) {
@@ -226,9 +235,9 @@ export function rapidsStory(g: LotGame) {
   const c = g.convoy!
   const millLabel = c.mill === 'gristMill' ? 'Gristmill' : 'Water sawmill'
   const quote = c.action === 'sendTimberRaft'
-    ? '“The first timbers touched our bank before dusk. With stone and planks above the falls, our own bridge rises this spring.”'
-    : '“Your flour sacks and dry wood reached every hearth on the upper shore. The road past the rapids is open for good.”'
-  return '<p>' + quote + '</p><p><b>Sent to ' + upriverVillage + '</b><br>' +
+    ? '“We laid your planks across the new stone piers. This morning the children walked to their cousins’ house with dry feet.”'
+    : '“We lit the oven with your wood. By dusk there was a warm loaf on every table along our shore.”'
+  return '<p class="river-letter">' + quote + '</p><p><b>Sent to ' + upriverVillage + '</b><br>' +
     convoyName(c.action) + ' · ' + goodsText(c.cargo) + '</p>' +
     '<p class="fine">At Sault-au-Moulin · ' + millLabel + ' · ' + a.population + ' neighbors · ' +
     lotQty(a.woodsKept, 'woodlots') + ' kept · ' + lotQty(a.trades, 'barge shipments') +

@@ -1,8 +1,8 @@
 import type { State, View } from './types';
 
-export type WorkSound = 'bell' | 'chisel' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'oar' | 'select' | 'finish' | 'saw' | 'place' | 'snow' | 'sled' | 'millstone';
+export type WorkSound = 'bell' | 'chisel' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'oar' | 'select' | 'finish' | 'saw' | 'place' | 'snow' | 'sled' | 'millstone' | 'sack' | 'boards';
 const durations: Partial<Record<WorkSound, number>> = {
-  bell: 4.5, sled: 1.85, water: 4, finish: .48, oar: .48, millstone: .68, wood: .24, snow: .24,
+  bell: 4.5, sled: 1.85, water: 4, finish: .48, oar: .48, millstone: .68, wood: .24, snow: .24, sack: .39, boards: .34,
 }
 
 // Shared PCM generator: the browser and the developer audition use the same samples.
@@ -66,6 +66,17 @@ export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Ar
       const knock = tooth < 0 ? 0 : Math.min(1,tooth/.004)*Math.exp(-31*tooth)*
         (.094*Math.sin(2*Math.PI*213*tooth) + .038*noise)
       samples[i] = roll*((low-smooth)*.28 + .01*noise) + knock
+    } else if(kind==='sack'){
+      // A soft landing on the storehouse floor, then flour settling inside linen.
+      const impact = Math.min(1,t/.007)*Math.exp(-24*t)
+      const rustle = Math.sin(Math.PI*(t/seconds)**.66)**2
+      samples[i] = impact*(.15*Math.sin(2*Math.PI*t*(164-180*t)) + .26*low)
+        + rustle*(.14*(low-smooth)+.011*noise)
+    } else if(kind==='boards'){
+      // The boards land together, then the top plank drops into place.
+      const hit = (u:number,hz:number) => u<0 ? 0 : Math.min(1,u/.002)*Math.exp(-30*u) *
+        (.113*Math.sin(2*Math.PI*hz*u) + .046*Math.sin(2*Math.PI*hz*2.78*u) + .096*noise)
+      samples[i] = hit(t,248) + .72*hit(t-.084,352)
     } else if(kind==='saw'){
       samples[i]=(noise-low)*(.045+.025*Math.sin(2*Math.PI*t*95))*Math.sin(Math.PI*t/seconds);
     } else {
