@@ -673,6 +673,23 @@ export function lotSawReserve(g: LotGame) {
   return lotSeason(g) < 2 ? 4 : lotNeeds(g).winterLogs
 }
 
+// The selected wheel and the scheduler should agree on why the next batch
+// hasn't started. Work in progress is handled by the caller.
+export function wheelWait(g: LotGame, p: LotPlot) {
+  if (lotFrozen(g)) return 'frozen'
+  if (p.rest) return 'paused'
+  if (p.building === 'waterMill') {
+    if (!p.autoSaw) return 'manual'
+    if (g.stock.planks >= 16) return 'planks'
+    if (g.stock.logs < lotSawReserve(g) + 2) return 'logs'
+  } else if (p.building === 'gristMill') {
+    if (g.stock.food >= lotFoodTarget(g)) return 'food'
+    if (g.stock.grain < (p.hold ? 6 : 2)) return 'grain'
+  } else return 'unbuilt'
+  if (p.next > g.time) return 'between'
+  if (!lotAvailable(g)) return 'hands'
+}
+
 export function lotPillars(g: LotGame): PillarInfo[] {
   const fields = lotBuiltCount(g, 'field')
   const ovens = lotBuiltCount(g, 'oven')
@@ -1143,17 +1160,15 @@ function automateLots(g: LotGame) {
         }
         break
       case 'waterMill':
-        if (!lotFrozen(g) && p.autoSaw && g.stock.planks < 16 && g.stock.logs >= lotSawReserve(g) + 2) {
+        if (!wheelWait(g, p)) {
           startJob(g, i, 'auto', 'Water sawing', 'saw', 10, { logs: 2 }, { planks: 6 })
         }
         break
-      case 'gristMill': {
-        const minGrain = 2 + (p.hold ? 4 : 0)
-        if (!lotFrozen(g) && g.stock.grain >= minGrain && g.stock.food < targetFood) {
+      case 'gristMill':
+        if (!wheelWait(g, p)) {
           startJob(g, i, 'auto', 'Grinding', 'soil', 8, { grain: 2 }, { food: 8 })
         }
         break
-      }
     }
   }
 }

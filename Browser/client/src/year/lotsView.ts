@@ -82,6 +82,7 @@ export class LotsView {
   private skiff?: ReturnType<LotsView['buildSkiff']>
   private convoyRig?: ReturnType<LotsView['buildConvoy']>
   private waterwheel?: TransformNode
+  private lastWheelFrame = 0
   private foam: Mesh[] = []
   private launchedAt = -Infinity
   smoke: Mesh[] = []
@@ -1398,18 +1399,25 @@ export class LotsView {
         glowAt(bs.x - 0.78, by + 1.48, bs.z - 1.05, (evening ? 0.28 : 0.16) + flicker * 0.7, evening ? 1.0 : 0.78)
         glowAt(bs.x - 0.78, by + 1.48, bs.z + 1.05, (evening ? 0.28 : 0.16) + flicker * 0.7, evening ? 1.0 : 0.78)
       }
-      // Animated spinning waterwheel on Mill chute seated into the rushing water!
+      // The wheel engages when the operator reaches the mill. The race
+      // still runs past a stopped mill while its operator is away.
       const hasWheel = lotHasWaterPower(g)
-      const chuteBusy = lotBusy(g, rapidsChuteLot)
+      const operator = lotBusy(g, rapidsChuteLot)
+      const working = operator && operator.age >= operator.walk && operator.age < operator.walk + operator.work
+      const turning = hasWheel && !lotFrozen(g) && (working || this.gathering)
       if (this.waterwheel) {
         this.waterwheel.setEnabled(hasWheel)
         if (hasWheel) {
           const cs = this.sites[rapidsChuteLot]
           this.waterwheel.position.set(cs.x + 1.26, this.elevation(cs.z) + 0.54, cs.z - 0.58)
           const rotor = this.waterwheel.getChildren()[0] as TransformNode | undefined
-          const speed = lotFrozen(g) || !this.motion ? 0 : chuteBusy ? 4.4 : 1.85
-          if (rotor) rotor.rotation.x = speed ? seconds * speed : 0
+          // Integrate instead of snapping back to a fixed spoke each stop.
+          // Less than half a blade spacing per frame avoids backward motion.
+          if (rotor && turning && this.motion) {
+            rotor.rotation.x += Math.min(0.36, (now - this.lastWheelFrame) * (working ? 0.003 : 0.0016))
+          }
         }
+        this.lastWheelFrame = now
       }
       // Tumbling white-water cascade foam, west spillway rapids & spinning waterwheel paddle spray!
       const cs = this.sites[rapidsChuteLot]
@@ -1417,15 +1425,14 @@ export class LotsView {
         const frozen = lotFrozen(g)
         if (i >= 14) {
           // Dedicated frothy spray beneath the rotating mill wheel paddles.
-          const splash = !frozen && hasWheel
-          m.setEnabled(splash)
-          if (!splash) return
-          const rate = chuteBusy ? 1.35 : 0.78
+          m.setEnabled(!!turning)
+          if (!turning) return
+          const rate = working ? 1.35 : 0.78
           const u = this.motion ? (seconds * rate + (i - 14) * 0.5) % 1 : 0.35 + (i - 14) * 0.28
           const fz = cs.z - 0.58 - u * 0.72
           m.position.set(cs.x + 1.26 + (i === 14 ? -0.14 : 0.14), this.elevation(fz) + 0.1 + 0.14 * Math.sin(u * Math.PI), fz)
           m.scaling.set(0.52 + 0.55 * Math.sin(u * Math.PI), 1.4, 0.75 + 0.65 * u)
-          m.visibility = (chuteBusy ? 0.72 : 0.5) * Math.sin(u * Math.PI)
+          m.visibility = (working ? 0.72 : 0.5) * Math.sin(u * Math.PI)
           return
         }
         m.setEnabled(!frozen)

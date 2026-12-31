@@ -4,18 +4,23 @@ import {
   lotApply,
   lotBeds,
   lotBridgeBuilt,
+  lotBuilt,
   lotBusy,
+  lotFoodTarget,
   lotFrozen,
   lotHasWaterPower,
   lotHoused,
   lotIssue,
   lotPrice,
   lotQty,
+  lotSawReserve,
+  lotSeason,
   lotSitesFor,
   lotWaterMillType,
   lotWinterForecast,
   rapidsChuteLot,
   rapidsLandingLot,
+  wheelWait,
   type ConvoyAction,
   type LotGame,
   type LotGoods,
@@ -163,12 +168,22 @@ export function chuteStatus(g: LotGame) {
   if (j) return j.what + ' · ' + (j.walk * 2 + j.work - j.age) + 's left'
   const mill = lotWaterMillType(g)
   if (!mill) return 'Water-power chute · Water sawmill (2 logs → 6 planks) or Gristmill (2 grain → 8 food, 0 logs)'
-  if (lotFrozen(g)) return 'Rapids frozen until spring · dismantle to retool'
   const p = g.plots[rapidsChuteLot]
-  if (mill === 'waterMill') {
-    return p.autoSaw ? 'Auto-sawing · 2 logs → 6 planks (up to 16)' : 'Manual · 2 logs → 6 planks (10s)'
+  switch (wheelWait(g, p)) {
+    case 'frozen': return 'Falls frozen until spring'
+    case 'manual': return 'Manual · 2 logs → 6 planks'
+    case 'paused': return 'Grinding paused'
+    case 'planks': return 'Auto-saw resumes below 16 planks'
+    case 'food': return 'Grinding resumes below ' + lotFoodTarget(g) + ' food'
+    case 'logs': return 'Auto-saw needs 2 logs above the ' + lotSawReserve(g) + '-log reserve'
+    case 'grain':
+      if (p.hold && g.stock.grain >= 2) return 'Holding 4 grain · release to grind'
+      if (lotBuilt(g, 'field') || g.jobs.some(j => j.plan === 'field')) return 'Waiting for wheat · 2 grain → 8 food'
+      return lotSeason(g) === 2 ? 'Plant wheat in spring' : 'Plant a wheat field · 2 grain → 8 food'
+    case 'between': return 'Next batch in ' + (p.next - g.time) + 's'
+    case 'hands': return 'Waiting for a free hand'
   }
-  return p.rest ? 'Paused' : 'Auto-grinding · 2 grain → 8 food (0 firewood)' + (p.hold ? ' · holding 4 grain' : '')
+  return mill === 'waterMill' ? 'Auto-saw · 2 logs → 6 planks' : 'Auto-grind · 2 grain → 8 food'
 }
 
 export function rapidsLandingHint(g: LotGame) {

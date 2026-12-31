@@ -1,9 +1,9 @@
 import type { State, View } from './types';
 
-export type WorkSound = 'bell' | 'chisel' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'select' | 'finish' | 'saw' | 'place' | 'snow' | 'sled';
+export type WorkSound = 'bell' | 'chisel' | 'wood' | 'hammer' | 'soil' | 'step' | 'water' | 'paddle' | 'select' | 'finish' | 'saw' | 'place' | 'snow' | 'sled' | 'millstone';
 // Shared PCM generator: the browser and the developer audition use the same samples.
 export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Array {
-  const seconds = kind === 'bell' ? 4.5 : kind === 'sled' ? 1.85 : kind === 'water' ? 4 : kind==='finish'?.48: kind === 'wood' || kind === 'snow' ? .24 : .17;
+  const seconds = kind === 'bell' ? 4.5 : kind === 'sled' ? 1.85 : kind === 'water' ? 4 : kind==='finish'?.48: kind === 'millstone' ? .68 : kind === 'wood' || kind === 'snow' ? .24 : .17;
   const samples = new Float32Array(Math.ceil(rate * seconds));
   let low = 0, smooth = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -47,6 +47,13 @@ export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Ar
     } else if(kind==='paddle'){
       const u=t/seconds
       samples[i]=(low*.82+noise*.055)*Math.sin(Math.PI*u)**2*(1-u)
+    } else if(kind==='millstone'){
+      // A coarse rolling scrape under two wooden gear teeth, a paddle apart.
+      const roll = Math.sin(Math.PI*t/seconds)**2
+      const tooth = t - .09 - (t >= .35 ? .26 : 0)
+      const knock = tooth < 0 ? 0 : Math.min(1,tooth/.004)*Math.exp(-31*tooth)*
+        (.094*Math.sin(2*Math.PI*213*tooth) + .038*noise)
+      samples[i] = roll*((low-smooth)*.28 + .01*noise) + knock
     } else if(kind==='saw'){
       samples[i]=(noise-low)*(.045+.025*Math.sin(2*Math.PI*t*95))*Math.sin(Math.PI*t/seconds);
     } else {

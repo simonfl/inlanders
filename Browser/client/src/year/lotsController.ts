@@ -1026,7 +1026,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     run.offeredLaunch = true
     paused = true
     say('Convoy ready · Send now or keep preparing')
-    if (enabled && !document.hidden) sounds?.cue('welcome')
+    if (enabled && sounds && !document.hidden && !sounds.cue('welcome')) sounds.cue('finish')
     record('convoy ready')
     return true
   }
@@ -1866,11 +1866,12 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           save()
           lastSave = now
         }
-        if (enabled && !modal.open && game.jobs.length && now - lastCue > 1150) {
+        if (enabled && !paused && !modal.open && game.jobs.length && now - lastCue > 1150) {
           const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
           if (working.length) {
             const j = working.find(w => w.at === selected) || working[nextVoice % working.length]
-            sounds?.cue(j.cue, sites[j.at].x / 15)
+            const millstone = j.what === 'Grinding' && !lotFrozen(game)
+            sounds?.cue(millstone ? 'millstone' : j.cue, sites[j.at].x / 15)
             nextVoice++
             lastCue = now
           }
@@ -1882,7 +1883,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     music?.update(audible && listening, audible && view.gathering, true, lotSeason(game))
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news
-    const active = !modal.open && (!paused || view.gathering || view.departing)
+    // Once the send-off has settled, the end screen only needs ambient
+    // motion. A restored village can stay on this screen indefinitely.
+    const procession = view.gathering && !reducedMotion.matches && now - view.partyStart < 6000
+    const active = !modal.open && (!paused || procession || view.departing)
     if (!active && !frameDirty && now - lastInputAt >= 450) {
       if (modal.open || reducedMotion.matches || now - lastFrameAt < 125) return
     }

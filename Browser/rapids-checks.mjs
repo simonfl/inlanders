@@ -32,6 +32,7 @@ import {
   rapidsSpanLot,
 } from './client/src/year/longLots.ts'
 import {
+  chuteStatus,
   convoyChoices,
   convoyForecast,
   convoyOffer,
@@ -93,6 +94,34 @@ for (const bridge of [false, true]) {
     assert(crossed)
   }
   assert(bridgeDeck(1.5) > bridgeDeck(0.4))
+}
+
+// Both opening choices spend all the starting logs. Explain what the
+// operator is waiting for, then verify the actual next batch.
+for (const action of ['waterMill', 'gristMill']) {
+  const g = freshLots('rapids')
+  assert(lotApply(g, { at: rapidsChuteLot, action }))
+  lotAdvance(g, 35)
+  assert.equal(lotBusy(g, rapidsChuteLot), undefined)
+  if (action === 'waterMill') {
+    assert.match(chuteStatus(g), /2 logs above the 4-log reserve/)
+    g.stock.logs = 5
+    lotAdvance(g, 1)
+    assert.equal(g.stock.logs, 5)
+    g.stock.logs++
+    lotAdvance(g, 1)
+    assert.equal(g.stock.logs, 4)
+    assert.match(chuteStatus(g), /Water sawing/)
+  } else {
+    assert.match(chuteStatus(g), /Plant a wheat field/)
+    g.stock.grain = 4
+    assert(lotApply(g, { at: rapidsChuteLot, action: 'hold' }))
+    lotAdvance(g, 1)
+    assert.match(chuteStatus(g), /release to grind/)
+    assert(lotApply(g, { at: rapidsChuteLot, action: 'release' }))
+    lotAdvance(g, 1)
+    assert.match(chuteStatus(g), /Grinding/)
+  }
 }
 
 // 2. Water sawmill vs Gristmill mechanics, winter freeze pause, 0-log inviteBread, and reversible retooling
