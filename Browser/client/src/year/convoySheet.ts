@@ -12,6 +12,7 @@ export function cargoTallies(game: LotGame, cargo: LotGoods) {
     const available = Math.max(0, game.stock[key] - (key === 'food' ? game.population : 0))
     const item = document.createElement('span')
     item.className = available >= need ? 'packed' : 'short'
+    item.style.setProperty('--loaded', Math.min(100, 100 * available / need) + '%')
     item.innerHTML = engraving(key) + '<b>' + Math.min(need, available) + '/' + need + '</b><small>' + key + '</small>'
     row.append(item)
   }

@@ -386,6 +386,11 @@ dialog[data-sheet="Parish Charter"] p{margin:7px 0}
   :is(.lots,.road,.river) #activity{padding-block:8px}
   .lots #actions .engraving{height:18px;width:18px}
   :is(.lots,.road,.river) #orders{padding:10px}
+  /* Leave space for six pairs without hiding the last row behind orders. */
+  .lots.rapids #activity:has(>button:nth-child(9)){gap:4px;padding-block:5px}
+  .lots.rapids #activity:has(>button:nth-child(9)) button{min-height:44px;padding:4px 8px}
+  .lots.rapids #actions button{padding-block:7px}
+  .lots.rapids #title{margin-bottom:8px}
 }
 @media(max-width:385px){
   :is(.lots,.road,.river) #stores .engraving,.lots #actions .engraving,:is(.lots,.road,.river) #mark .engraving{display:none}

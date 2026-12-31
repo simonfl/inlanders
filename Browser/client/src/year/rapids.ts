@@ -101,6 +101,22 @@ export function millReceipt(job: LotJob | undefined) {
   if (job.gain.planks) return { label: '+' + job.gain.planks + ' planks', cue: 'boards' as const }
 }
 
+// Leave the full recipe and reserve policy in the mill itself. On the map
+// call out a missing input only while it actually holds up the next batch.
+export function fallsCaption(g: LotGame) {
+  const stage = fallsStage(g)
+  if (!stage.done || lotBusy(g, rapidsChuteLot)) return stage.detail
+  const mill = g.plots[rapidsChuteLot]
+  switch (wheelWait(g, mill)) {
+    case 'frozen': return 'Frozen'
+    case 'logs': return 'Needs logs'
+    case 'grain': return mill.hold && g.stock.grain >= 2 ? 'Grain held' : 'Needs grain'
+    case 'paused': return 'Paused'
+    case 'manual': return 'Manual'
+    default: return stage.detail
+  }
+}
+
 export function rapidsStages(g: LotGame) {
   const bridge = lotBridgeBuilt(g)
   const housed = lotHoused(g)
@@ -237,8 +253,9 @@ export function rapidsStory(g: LotGame) {
   const quote = c.action === 'sendTimberRaft'
     ? '“We laid your planks across the new stone piers. This morning the children walked to their cousins’ house with dry feet.”'
     : '“We lit the oven with your wood. By dusk there was a warm loaf on every table along our shore.”'
-  return '<p class="river-letter">' + quote + '</p><p><b>Sent to ' + upriverVillage + '</b><br>' +
-    convoyName(c.action) + ' · ' + goodsText(c.cargo) + '</p>' +
+  const vessel = c.action === 'sendTimberRaft' ? 'Raft' : 'Canoes'
+  return '<p class="river-letter">' + quote + '</p><p class="sender">From ' + upriverVillage + '</p>' +
+    '<p><b>' + vessel + '</b> · ' + goodsText(c.cargo) + '</p>' +
     '<p class="fine">At Sault-au-Moulin · ' + millLabel + ' · ' + a.population + ' neighbors · ' +
     lotQty(a.woodsKept, 'woodlots') + ' kept · ' + lotQty(a.trades, 'barge shipments') +
     ' · ' + a.breadBaked + ' flour &amp; bread · ' + lotQty(a.warmWinters, 'warm winters') + '</p>'

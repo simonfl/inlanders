@@ -867,13 +867,16 @@ export class LotsView {
         [sz, -0.02, sand],
         [Math.max(sz + 0.7, -2.5), 0.0, turf],
       ]
+      const eastSlope = x > 6.2
+      const gorgeLow = eastSlope ? (k === 3 ? '#dde9ef' : k === 2 ? '#b69454' : '#869d5c') : k === 3 ? '#b7cbd6' : '#737b7e'
+      const gorgeHigh = eastSlope ? (k === 3 ? '#e2edf2' : k === 2 ? '#be9b59' : '#8ea661') : k === 3 ? '#c4d6e0' : '#858d8c'
       const row: [number, number, string][] = this.rapids ? [
         ...beach,
         [Math.max(sz + 0.8, -2.6), 0.0, turf],
         [Math.max(sz + 1.0, -2.1), 0.14, turf],
         [0.4, 0.14, turf],
-        [1.1, 0.34, k === 3 ? '#b7cbd6' : '#737b7e'],
-        [2.0, 0.68, k === 3 ? '#c4d6e0' : '#858d8c'],
+        [1.1, 0.34, gorgeLow],
+        [2.0, 0.68, gorgeHigh],
         [2.6, 0.88, k === 3 ? '#e4eff4' : '#96b064'],
         [6.1, 0.88, k === 3 ? '#e2edf2' : '#8ea75f'],
         [6.8, 1.08, k === 3 ? '#dde9ef' : '#839b59'],
@@ -962,32 +965,45 @@ export class LotsView {
       this.box(deco, px, py + 0.56, pz, 0.12, 1.12, 0.12, timber)
       this.box(deco, px + 0.28, py + 0.96, pz + 0.08, 0.72, 0.2, 0.08, '#d9b578').rotation.y = -0.38
       this.ball(deco, px, py + 0.06, pz, 0.56, 0.18, 0.52, '#7d8385')
-      // Restrained riverbank reed/rush tufts tucked along wet edges, clear of pins and roads (merged into deco).
-      const reedColor = k === 3 ? '#b8c7cc' : k === 2 ? '#b78f44' : '#4f7748'
-      const reedSpots: [number, number][] = [
-        [-8.15, -4.55], [7.75, -4.35], [5.35, 2.38], [5.35, 0.78], [-7.55, -1.45], [-7.05, 4.15],
+      // Soft shoreline moss/sedge cushions & subtle upper-plateau meadow stones (merged into deco, zero clutter on lots/docks).
+      const cushionColor = k === 3 ? '#cfdce3' : k === 2 ? '#9c8646' : '#567a48'
+      const shoreCushions: [number, number, number][] = [
+        [-8.3, -4.72, 0.72], [7.82, -4.55, 0.68], [5.38, 2.42, 0.64], [-7.55, -1.55, 0.66],
+        [7.48, 1.78, 0.78], [9.85, 1.65, 0.82],
       ]
-      reedSpots.forEach(([rx, rz], n) => {
-        const ry = this.elevation(rz)
-        for (let b = 0; b < 4; b++) {
-          const ang = b * 1.55 + n * 0.7
-          const stalk = this.cone(deco, rx + Math.cos(ang) * 0.18, ry + 0.26, rz + Math.sin(ang) * 0.16, 0.09, 0.54 + (b % 2) * 0.14, reedColor, 0.015)
-          stalk.rotation.z = Math.cos(ang) * 0.22
-          stalk.rotation.x = Math.sin(ang) * 0.18
+      shoreCushions.forEach(([cx, cz, cw], n) => {
+        const cy = this.elevation(cz)
+        this.ball(deco, cx, cy + 0.12, cz, cw, 0.28, cw * 0.82, cushionColor)
+        this.ball(deco, cx + 0.24, cy + 0.09, cz - 0.14, cw * 0.62, 0.2, cw * 0.58, n % 2 ? rockColor(n) : cushionColor)
+      })
+      // Subtle mossy meadow accents breaking up the open upper-plateau grass between lots.
+      const meadowAccents: [number, number][] = [[0.15, 8.2], [4.55, 7.65], [-4.45, 7.55]]
+      meadowAccents.forEach(([mx, mz], n) => {
+        const my = this.elevation(mz)
+        this.ball(deco, mx, my + 0.08, mz, 0.56, 0.18, 0.44, rockColor(n + 2))
+        this.ball(deco, mx + 0.28, my + 0.06, mz + 0.12, 0.42, 0.14, 0.36, cushionColor)
+      })
+      // Gently organic eastern portage trail visible from Frame 1 (subtle curve keeps villagers squarely on the path!).
+      this.track(deco, [
+        { x: 0, z: -6.4 }, ...portage,
+        { x: 3.8, z: 3.32 }, { x: 1.8, z: 3.48 },
+        { x: -0.8, z: 3.3 }, { x: -3.4, z: 3.52 }, { x: -5.6, z: 3.4 }, { x: -5.6, z: 5.5 },
+      ], 0.22)
+      this.track(deco, [{ x: 5.2, z: 3.4 }, { x: 6.8, z: 3.44 }], 0.15)
+      this.track(deco, [this.sites[1], { x: -3.2, z: -3.8 }, { x: 0, z: -3.8 }, { x: 3.2, z: -3.8 }, this.sites[2]], 0.18)
+      // Layered faceted granite crags behind Granite bluff (site 12 at x = -6.8) matching the gorge stonework.
+      const bluffCrags: [number, number, number, number, boolean][] = [
+        [-7.65, 11.75, 2.1, 1.55, true], [-6.25, 12.15, 2.4, 2.15, true], [-4.85, 11.85, 1.85, 1.65, false],
+        [-3.75, 12.35, 1.7, 1.35, true], [-6.95, 12.95, 2.5, 2.45, false], [-5.45, 13.05, 2.2, 2.05, true],
+        [-8.45, 12.45, 1.8, 1.45, true], [-4.35, 12.95, 1.9, 1.55, false],
+      ]
+      bluffCrags.forEach(([bx, bz, bw, bh, moss], n) => {
+        outcrop(bx, bz, bw, bh, 140 + n, moss)
+        if (k === 3 && n % 2 === 0) {
+          const by = this.elevation(bz)
+          this.ball(deco, bx, by + bh * 0.56 - 0.1, bz, bw * 0.52, 0.22, bw * 0.44, '#e6eff3')
         }
       })
-      // Winding eastern portage trail visible from Frame 1 so players see the long climb around the falls!
-      this.track(deco, [
-        { x: 0, z: -6.4 }, ...portage, { x: -5.6, z: 3.4 }, { x: -5.6, z: 5.5 },
-      ], 0.22)
-      this.track(deco, [{ x: 5.2, z: 3.4 }, { x: 6.8, z: 3.4 }], 0.15)
-      this.track(deco, [this.sites[1], { x: -3.2, z: -3.8 }, { x: 0, z: -3.8 }, { x: 3.2, z: -3.8 }, this.sites[2]], 0.18)
-      // Granite cliff behind Granite bluff (site 12 at x = -6.8).
-      for (let i = 0; i < 10; i++) {
-        const x = -6.85 + rand(140 + i) * 3.5
-        const z = 11.65 + rand(540 + i) * 2.2
-        this.box(deco, x, 1.4, z, 1.2 + rand(i), 1.1 + rand(i + 20) * 1.5, 1.55, k === 3 ? '#c1d2dc' : i % 2 ? '#7b828a' : '#656d76').rotation.z = 0.12
-      }
     } else if (this.headland) {
       this.headlandTracks(deco, k === 3)
       for (const side of [-1, 1]) {
@@ -1235,24 +1251,26 @@ export class LotsView {
       // Riverside millhouse perched on stone piers beside the spinning 3D waterwheel!
       this.box(r, 0, -0.15, 0, 2.35, 0.52, 1.75, '#7c8184')
       this.house(r, -0.22, 0.08, 0.92, b === 'waterMill' ? clay : '#335c68', false)
-      // Distinct architectural silhouette per wheel (keeping front loading bench at z=-1.06 completely clear).
+      // Distinct architectural silhouette per wheel (placed downstage-west so unoccluded on desktop & phone, clear of bench).
       if (b === 'waterMill') {
-        // Timber beam overhang toward the wheel shaft + barked spruce log cradle & pale board stack on west side.
+        // Timber beam overhang toward the wheel shaft + prominent pale board stack & spruce log cradle on west apron.
         this.box(r, 0.86, 0.88, -0.16, 0.58, 0.12, 0.16, timber)
         for (let n = 0; n < 3; n++) {
-          this.cone(r, -1.38, 0.22 + (n === 2 ? 0.2 : 0), 0.18 + (n % 2) * 0.24, 0.22, 0.96, n === 1 ? '#8b5732' : '#714427', 0.22).rotation.x = Math.PI / 2
+          this.cone(r, -1.52, 0.22 + (n === 2 ? 0.2 : 0), 0.18 + (n % 2) * 0.24, 0.24, 0.98, n === 1 ? '#8b5732' : '#714427', 0.24).rotation.x = Math.PI / 2
         }
-        for (let n = 0; n < 2; n++) {
-          this.box(r, -1.42, 0.16 + n * 0.1, -0.44, 0.44, 0.08, 0.76, n ? '#f0d8a8' : '#dfc088')
+        for (let n = 0; n < 3; n++) {
+          this.box(r, -1.56, 0.15 + n * 0.1, -0.52, 0.54, 0.085, 0.86, n % 2 ? '#f0d8a8' : '#dfc088')
         }
       } else {
-        // Carved pale limestone millstone leaning against the west wall + warm cream flour sacks behind it.
-        const stone = this.cone(r, -1.34, 0.46, 0.08, 0.78, 0.18, '#c6c5bc', 0.78)
-        stone.rotation.z = 1.28
-        const eye = this.cone(r, -1.39, 0.48, 0.08, 0.22, 0.2, '#5a5f63', 0.22)
-        eye.rotation.z = 1.28
+        // Carved pale limestone millstone set downstage-west facing the camera + cream flour sacks beside it.
+        const stone = this.cone(r, -1.58, 0.36, -0.56, 0.82, 0.19, '#cfcec4', 0.82)
+        stone.rotation.x = -0.45
+        stone.rotation.z = 0.48
+        const eye = this.cone(r, -1.58, 0.36, -0.56, 0.23, 0.21, '#53585c', 0.23)
+        eye.rotation.x = -0.45
+        eye.rotation.z = 0.48
         for (let n = 0; n < 2; n++) {
-          this.ball(r, -1.24, 0.26, 0.58 + n * 0.3, 0.36, 0.4, 0.34, '#f3e7c9')
+          this.ball(r, -1.44, 0.28, 0.02 + n * 0.34, 0.4, 0.44, 0.38, '#f3e7c9')
         }
       }
       // Low loading bench on the basin side, empty between deliveries.
@@ -1298,8 +1316,9 @@ export class LotsView {
       this.box(r, 0.55, 0.78, -0.55, 0.12, 1.56, 0.12, timber)
       this.ball(r, 0.55, 1.16, -0.55, 0.3, 0.36, 0.3, amber)
       this.cone(r, 0.55, 1.36, -0.55, 0.34, 0.14, '#4a3222')
-      // Small crimson voyageur pennant marking the upriver landing above the falls.
-      this.box(r, 0.28, 1.5, -0.55, 0.5, 0.18, 0.04, '#c9412e')
+      // Small crimson voyageur pennant flying east (clear of the Upper landing pin & dock).
+      this.box(r, 0.77, 1.49, -0.55, 0.42, 0.16, 0.04, '#c9412e')
+      this.box(r, 1.0, 1.48, -0.55, 0.14, 0.1, 0.04, '#c9412e')
       this.box(r, 0.55, 0.24, 0.45, 0.75, 0.42, 0.68, straw)
     } else if (s.terrain === 'rock') {
       this.shadow(r, 0, 0, 2.85, 2.25)
@@ -1703,7 +1722,6 @@ export class LotsView {
         const s = this.sites[i]
         const y = this.elevation(s.z)
         if (p.building === 'house') plume(s.x + 0.68, y + 2.18, s.z + 0.24)
-        if (p.building === 'waterMill' || p.building === 'gristMill') plume(s.x + 0.4, y + 1.98, s.z + 0.3)
         if (p.building === 'oven' && lotBusy(g, i)?.what === 'Baking') plume(s.x + 0.36, y + 1.92, s.z + 0.13)
         if (p.building === 'hall') plume(s.x + 0.82, y + 2.6, s.z + 0.34)
       })

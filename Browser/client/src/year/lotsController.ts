@@ -79,7 +79,7 @@ import { otherChapters } from './levels.ts'
 import { paddleStroke } from './coast.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
-  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, fallsStage, millReceipt, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
+  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, fallsCaption, fallsStage, millReceipt, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
   rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
@@ -239,10 +239,11 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   let clearDelivery: number | undefined
 
   // Never replace a player's tap target just to show a brief delivery.
-  function showDelivery() {
+  function updateFallsCaption() {
     const caption = el('actions').querySelector<HTMLElement>('[data-falls] small')
     if (!caption) return
-    caption.textContent = delivery || fallsStage(game).detail
+    const text = delivery || fallsCaption(game)
+    if (caption.textContent !== text) caption.textContent = text
     caption.classList.toggle('mill-receipt', !!delivery)
   }
   let islandReply = ''
@@ -560,6 +561,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           : [hearthLot, welcome ? 'Welcome 2' : 'Neighbors'] as const
       const b = button((stage.done ? '✓ ' : '') + title, stage.detail, () => visit(at))
       b.dataset.stage = stage.key
+      b.toggleAttribute('data-done', stage.done)
       return b
     })
     const offers = convoyChoices.map(action => {
@@ -571,6 +573,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         : convoyName(action)
       const b = button(label, '', () => confirmCargo(action), !!issue)
       b.dataset.convoy = action
+      b.toggleAttribute('data-lean', !!after?.hardNights)
       if (!issue) b.className = 'primary'
       b.append(cargoTallies(game, cargo))
       return b
@@ -1061,6 +1064,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       render()
       return false
     }
+    if (o.at === rapidsChuteLot && o.action === 'remove') delivery = ''
     view.leaveWatch()
     watchedJob = undefined
     run.trace.orders.push({ ...o, time: game.time })
@@ -1515,8 +1519,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       if (rapids && i < 0 && !relief) actions[1].dataset.falls = ''
       el('actions').replaceChildren(...actions)
       key = stamp
-      if (delivery) showDelivery()
     }
+    if (rapids && i < 0 && !relief) updateFallsCaption()
   }
 
   const pins = sites.map((s, i) => {
@@ -1698,9 +1702,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         window.clearTimeout(clearDelivery)
         clearDelivery = window.setTimeout(() => {
           delivery = ''
-          showDelivery()
+          updateFallsCaption()
         }, 2600)
-        showDelivery()
         if (enabled && !document.hidden) sounds?.cue(receipt.cue, sites[worker.hub].x / 15)
       }
       if (offerLaunch()) {

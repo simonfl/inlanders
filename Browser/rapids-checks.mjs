@@ -38,6 +38,7 @@ import {
 } from './client/src/year/longLots.ts'
 import {
   chuteStatus,
+  fallsCaption,
   millReceipt,
   convoyChoices,
   convoyForecast,
@@ -132,6 +133,7 @@ for (const action of ['waterMill', 'gristMill']) {
   assert.equal(lotBusy(g, rapidsChuteLot), undefined)
   if (action === 'waterMill') {
     assert.match(chuteStatus(g), /2 logs above the 4-log reserve/)
+    assert.equal(fallsCaption(g), 'Needs logs')
     g.stock.logs = 5
     lotAdvance(g, 1)
     assert.equal(g.stock.logs, 5)
@@ -141,17 +143,21 @@ for (const action of ['waterMill', 'gristMill']) {
     assert.match(chuteStatus(g), /To the mill/)
     lotAdvance(g, lotWalk(g, rapidsChuteLot))
     assert.match(chuteStatus(g), /Water sawing/)
+    assert.equal(fallsCaption(g), 'Sawmill')
   } else {
     assert.match(chuteStatus(g), /Plant a wheat field/)
+    assert.equal(fallsCaption(g), 'Needs grain')
     g.stock.grain = 4
     assert(lotApply(g, { at: rapidsChuteLot, action: 'hold' }))
     lotAdvance(g, 1)
     assert.match(chuteStatus(g), /release to grind/)
+    assert.equal(fallsCaption(g), 'Grain held')
     assert(lotApply(g, { at: rapidsChuteLot, action: 'release' }))
     lotAdvance(g, 1)
     assert.match(chuteStatus(g), /To the mill/)
     lotAdvance(g, lotWalk(g, rapidsChuteLot))
     assert.match(chuteStatus(g), /Grinding/)
+    assert.equal(fallsCaption(g), 'Gristmill')
   }
 }
 
