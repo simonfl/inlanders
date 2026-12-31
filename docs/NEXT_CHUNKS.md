@@ -1,6 +1,6 @@
 # Active question — Can you see and hear the village at work?
 
-**Follow-up · Three polish passes from `E63D21126683`.** Follow one neighbor from the landing to a shop and back, then change levels or silence the music on a small phone. A work trip can be hard to follow because the worker disappears inside a roof, or because the interface draws attention away. Improve the paths and workplaces, simplify the sheets and tune the cues, then watch an independent run. Keep the same decisions, order timing and saves. Reject changes that bury the map, make tapping harder or turn 6× into a barrage of cues. Budget one session.
+**Three passes delivered · `4CB29FCD67A7`.** [Outcome275](CHECKPOINTS.md#outcome275--from-the-landing-to-the-doorstep) connects doorsteps to paths, simplifies the coastal menus and brings seasonal cues to the earlier villages. An independent tester followed Jeanne's first cut and caught a misleading meal message. Both recorded settlements still finish identically. Hold further additions until phone play tells us whether a worker is easy to follow in a busy settlement and whether the sound stays comfortable at speed.
 
 **December 31 · [Playable on the headland](http://127.0.0.1:5180/seasons/?level=5).** Simon sent building supplies at 416s and provisions at 584s after one warm winter, two piers, 30 bread baked and no barge trades. Eight orders followed the first boat. Replaying the orders on the new presentation still yields the same village as `EE89FA51EC0C`.
 

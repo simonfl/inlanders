@@ -1,3 +1,11 @@
+# Outcome275 — From the landing to the doorstep
+
+December 31 · [The long lots](http://127.0.0.1:5180/seasons/?level=4) and [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5) · `b58aded` · browser `4CB29FCD67A7`. Footpaths grow with the village. Workers stand at the shop door and gather on land. Wheat changes with growth and snow. Coastal openings explain the goal, routine controls stay together, and restart sits behind a separate disclosure and confirmation. Levels 1–3 share more of the illustrated stock, work progress and seasonal sound cues.
+
+**Keep and revise.** Independent Chrome touch play on `1f64b47` / `0D2BBB0DC58E` followed Jeanne's cut through a menu visit and delivery of four logs. A routine meal sounded like relief from a crisis, and the introduction left “pillars” unexplained. Revised both messages and the muted music switch.
+
+**Verification.** The combined build showed all targets at 402×681 across five levels. On the final build, canceled a restart, checked both coastal layouts on phone and desktop, replayed 60 and 34 recorded orders to the original endings at 842s (`f94096a7`) and 584s (`afa300ee`), and restored both saves exactly from the offline cache. TypeScript and six check suites passed. No simulation or save format changes. Physical iPhone readability, sound balance and player preference are still open.
+
 # Outcome274 — Watch the village work
 
 December 31 · [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5) and [The long lots](http://127.0.0.1:5180/seasons/?level=4) · `829212c` · browser `8B72C287DF94`. Working lots show progress. Villagers carry recognizable loads, the tray names incoming deliveries, and the destination stock lights up. The coast has seasonal lighting, distinct tools, workshop details, shore ambience and seasonal arrangements of the existing score. Winter road gained hearth and pass fires, cabin detail and dusk lighting. No changes to orders, economy or saves.
