@@ -111,8 +111,13 @@ export class RiverMusic {
     this.next=start+beat*3
     if(++this.bar===32){
       this.bar=0
-      this.next+=22+this.theme*4
-      this.theme=(this.theme+1)%3
+      // Let the shore breathe between phrases, then stay in this season's
+      // key. Earlier villages still play the original three-piece cycle.
+      if(this.season>=0)this.next+=this.celebrating?12:8
+      else {
+        this.next+=22+this.theme*4
+        this.theme=(this.theme+1)%3
+      }
     }
   }
   update(active:boolean,party:boolean,bell=false,season=-1){

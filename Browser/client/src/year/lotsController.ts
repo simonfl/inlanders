@@ -67,7 +67,7 @@ import {
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
 import { LotsView } from './lotsView.ts'
-import { decorateCoast, markRoutes, stockDisplay, workProgress } from './coastHud.ts'
+import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
 import { openCheckpoint, preference } from './checkpoint.ts'
 import { reviewMirror } from './mirror.ts'
 import { RiverMusic } from './riverMusic.ts'
@@ -1246,6 +1246,25 @@ export function startLongLots(root: Element, headland = false) {
   }
 
   let key = ''
+  function villageCaption() {
+    if (islandReply) return islandReply
+    // Only announce goods already on the way. Freeze can still cancel
+    // fishing, a harvest or a barge before the return leg.
+    let next: LotGame['jobs'][number] | undefined
+    let soonest = Infinity
+    for (const j of game.jobs) {
+      if (j.plan || j.age < j.walk + j.work) continue
+      const remaining = 2 * j.walk + j.work - j.age
+      if (remaining < soonest) {
+        next = j
+        soonest = remaining
+      }
+    }
+    if (!next) return 'Tap any lot to build or gather'
+    const who = next.kind === 'trade' ? 'Barge' : lotNames[next.id]
+    return who + ' bringing ' + resources(next.gain) + ' · ' + soonest + 's'
+  }
+
   function orders(canSleep: boolean) {
     const i = selected
     const relief = watchedJob?.kind === 'rescue' && watchedJob.at === i ? watchedJob : undefined
@@ -1255,7 +1274,7 @@ export function startLongLots(root: Element, headland = false) {
       : i < 0
         ? game.celebrated
           ? festival + ' · Keep tending the ' + (headland ? 'headland' : 'coast')
-          : islandReply || 'Tap any lot to build or gather · ' + lotAvailable(game) + ' free'
+          : villageCaption()
         : confirmRemove && game.plots[i].building
           ? dismantleInfo(i)
           : previewAction
@@ -1441,7 +1460,8 @@ export function startLongLots(root: Element, headland = false) {
     const free = lotAvailable(g)
     const hands = el('hands')
     const summary = g.population + ' hands · ' + free + ' free'
-    const detail = job ? (job.plan ? 'Building' : job.kind === 'trade' ? 'Barge' : job.what) + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
+    const task = job?.plan ? 'Building' : job?.kind === 'trade' ? 'Barge' : job?.what.replace('Gathering ', '').replace('Shored quarrying', 'Quarrying')
+    const detail = job ? task + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
     hands.firstElementChild!.innerHTML = summary + (detail ? '<small>' + detail + '</small>' : '')
     hands.setAttribute('aria-label', summary + (job ? ' · ' + lotNames[job.id] + ' · ' + detail : ''))
 
@@ -1486,35 +1506,7 @@ export function startLongLots(root: Element, headland = false) {
         (quiet ? 'quiet ' : '') +
         (selected === i ? 'active ' : '') +
         (j ? 'working ' : '')
-      const symbol = j
-        ? '•'
-        : b
-          ? {
-              pier: '≈',
-              wharf: '⚓',
-              yard: '♠',
-              field: 'W',
-              oven: '♨',
-              mill: '▤',
-              granary: '▣',
-              house: '⌂',
-              quarry: '◆',
-              hall: '★',
-            }[b]
-          : s.terrain === 'camp'
-            ? '⌂'
-            : s.terrain === 'shore'
-              ? s.shoal
-                ? '≈'
-                : '⚓'
-              : s.terrain === 'rock'
-                ? '◆'
-                : s.terrain === 'woods' && !p.cleared
-                  ? '♠'
-                  : s.fertile
-                    ? '✦'
-                    : '+'
-      if (pin.textContent !== symbol) pin.textContent = symbol
+      markSite(pin, s, p, !!j)
       pin.setAttribute('aria-label', s.name + ' · ' + (b ? lotPlans[b].name + ' · ' : '') + caption(i))
       pin.title = pin.ariaLabel || s.name
     })
@@ -1728,8 +1720,8 @@ export function startLongLots(root: Element, headland = false) {
         }
         if (enabled && !modal.open && game.jobs.length && now - lastCue > 1150) {
           const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
-          const j = working.find(w => w.at === selected) || working[nextVoice % working.length]
-          if (j) {
+          if (working.length) {
+            const j = working.find(w => w.at === selected) || working[nextVoice % working.length]
             sounds?.cue(j.cue, sites[j.at].x / 15)
             nextVoice++
             lastCue = now

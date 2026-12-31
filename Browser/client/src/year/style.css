@@ -103,8 +103,30 @@ dialog summary{cursor:pointer;line-height:44px;color:var(--pine);text-decoration
 .fine{font-size:12px;color:#636853}
 dialog button{display:block;width:100%;margin-top:6px}
 dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:var(--pine);color:var(--linen)}
-[data-season=Winter] #snow{background-image:radial-gradient(#ffffffed 1px,transparent 2px),radial-gradient(#fff8 1.6px,transparent 2px);background-size:53px 73px,119px 107px;animation:snow 6s linear infinite}
-@keyframes snow{to{background-position:53px 146px,-119px 107px}}
+/* Drift two irregular fields by exactly one tile. Avoid repainting the
+   whole map every frame or sending a straight row across the frozen river. */
+[data-season=Winter] #snow::before,[data-season=Winter] #snow::after{
+  --fall:227px;--gust:37px;
+  content:"";position:absolute;inset:calc(-1 * var(--fall)) -42px 0;
+  background-image:
+    radial-gradient(at 8% 15%,#fff9 .9px,transparent 1.7px),
+    radial-gradient(at 31% 47%,#fffd 1.1px,transparent 1.9px),
+    radial-gradient(at 56% 90%,#fffb .8px,transparent 1.6px),
+    radial-gradient(at 79% 37%,#fffc 1px,transparent 1.7px),
+    radial-gradient(at 13% 71%,#fffa 1.1px,transparent 1.8px),
+    radial-gradient(at 95% 57%,#fffb 1px,transparent 2px),
+    radial-gradient(at 63% 8%,#fffe .9px,transparent 1.7px),
+    radial-gradient(at 46% 26%,#fffe 1.1px,transparent 1.9px),
+    radial-gradient(at 77% 82%,#fffb 1.2px,transparent 2px);
+  background-size:253px var(--fall);
+  animation:snow 10s linear infinite;
+}
+[data-season=Winter] #snow::after{
+  --fall:173px;--gust:-29px;opacity:.67;background-position:57px 37px;
+  background-size:197px var(--fall);animation-duration:13s;
+}
+@keyframes snow{50%{transform:translate(var(--gust),calc(var(--fall) / 2))}to{transform:translateY(var(--fall))}}
+#app:has(dialog[open]) #snow::before,#app:has(dialog[open]) #snow::after{animation-play-state:paused}
 @media(min-width:960px) and (min-height:580px){
   #app{background:#1d4139}
   #app main{position:absolute;inset:0 0 0 300px}
@@ -217,7 +239,7 @@ dialog button:first-of-type.secondary{color:var(--pine);background:transparent;b
   #supper h1{font-size:22px}
   #supper p{display:none}
 }
-@media(prefers-reduced-motion:reduce){#snow{animation:none!important}}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
 
 .upriver #stores{font-size:10px;letter-spacing:0;padding-inline:6px}
 .upriver #stores b{font-size:14px}
@@ -329,6 +351,8 @@ dialog[data-sheet="Parish Charter"] p{margin:7px 0}
 .lots #news{box-shadow:0 2px 7px #153d3026;background:#16382eef;color:#fff7df;line-height:1.25;border-radius:8px}
 .lots #zoom button{background:var(--paper);box-shadow:0 1px 4px #183b3040}
 .lots #zoom .engraving{width:20px;height:20px}
+.lots #pins .engraving{display:block;margin:auto;stroke-width:2.25}
+.lots #pins [data-symbol=grain] path,.lots #pins [data-symbol=planks] path{fill:none}
 .lots #pins button.working:not(:focus-visible){background:none}
 .lots #pins button.working:not(:focus-visible)::after{
   content:"";position:absolute;left:4px;top:1px;width:15px;height:15px;box-sizing:border-box;border:1.5px solid #173d34;border-radius:50%;
@@ -361,9 +385,8 @@ dialog[data-sheet="Parish Charter"] p{margin:7px 0}
 }
 @media(prefers-reduced-motion:no-preference){
   .lots dialog[open]{animation:coast-sheet .16s ease-out}
-  .lots #track i,.lots #activity button::after{transition:width .2s linear}
+  .lots #track i{transition:width .2s linear}
   .lots #goal{transition:background-color .25s}
-  .lots header{transition:background-color .6s}
   @keyframes coast-sheet{from{opacity:.5;transform:translateY(6px)}}
 }
 

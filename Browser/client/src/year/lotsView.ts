@@ -35,8 +35,14 @@ const terraceShoreZ = (x: number) => -5.3 + 0.45 * Math.sin(x * 0.28)
 const leaf = ['#7fa860', '#709040', '#cf7735', '#95b2ae']
 const grass = ['#a7bc76', '#b0b565', '#c8a35e', '#ebf2f5']
 const spruce = ['#316552', '#2a5c4c', '#3c634f', '#426e72']
-const shadowTone = ['#556a3f', '#5e6a37', '#735a32', '#9db3c2']
-const seasonSky = ['#70a6abff', '#5898aaff', '#8998a2ff', '#93b2c4ff']
+const shadowTone = ['#7c6842', '#7c6842', '#78623d', '#9bb0be']
+const seasonSky = [
+  Color4.FromHexString('#70a6abff'),
+  Color4.FromHexString('#5898aaff'),
+  Color4.FromHexString('#8998a2ff'),
+  Color4.FromHexString('#93b2c4ff'),
+]
+const gatheringSky = Color4.FromHexString('#2f4d5bff')
 const cargoColor: Record<LotResource, string> = {
   food: '#8ecac1',
   logs: '#7c4f2d',
@@ -71,7 +77,6 @@ export class LotsView {
   private ovenGlows: Mesh[] = []
   private hearthFlame!: Mesh
   private tackle: { root: TransformNode; rod: Mesh; line: Mesh }[] = []
-  private gulls: { root: TransformNode; left: Mesh; right: Mesh }[] = []
   private cargoMats = new Map<LotResource, StandardMaterial>()
   private ringMat!: StandardMaterial
   marker: Mesh
@@ -170,9 +175,12 @@ export class LotsView {
     const air = new TransformNode('River air', this.scene)
     for (let i = 0; i < 12 * 5; i++) this.smoke.push(this.ball(air, 0, 0, 0, 0.28, 0.26, 0.24, '#fff6e4'))
     for (let i = 0; i < 28; i++) this.glints.push(this.box(air, 0, 0, 0, 0.72, 0.024, 0.09, '#b8ede7'))
-    for (let i = 0; i < 8; i++) this.lights.push(this.ball(air, 0, 0, 0, 1.4, 0.74, 1.4, amber))
+    for (let i = 0; i < 8; i++) {
+      const halo = MeshBuilder.CreateSphere('Glow', { diameterX: 1.45, diameterY: 0.72, diameterZ: 1.45, segments: 10 }, this.scene)
+      this.lights.push(this.paint(halo, air, 0, 0, 0, amber))
+    }
 
-    // Animated campfire flame, spinning sawmill blades, pulsing oven fireboxes, water ripples, fishing rods & river gulls.
+    // Animated campfire flame, tucked spinning sawmill blades, pulsing oven fireboxes, water ripples & fishing rods.
     this.hearthFlame = this.cone(air, 0, 0, 0, 0.62, 0.84, '#ff8936', 0.04)
     this.hearthFlame.setEnabled(false)
     for (let i = 0; i < 4; i++) {
@@ -181,10 +189,9 @@ export class LotsView {
       const rotor = new TransformNode('Saw blade rotor', this.scene)
       rotor.parent = mount
       mount.rotation.x = Math.PI / 2
-      this.cone(rotor, 0, 0, 0, 0.92, 0.08, '#cfd6d2', 0.92)
-      this.box(rotor, 0, 0, 0, 0.86, 0.1, 0.12, '#646e70')
-      this.box(rotor, 0, 0, 0, 0.12, 0.1, 0.86, '#646e70')
-      this.cone(rotor, 0, 0, 0, 0.24, 0.12, '#454a4d', 0.24)
+      this.cone(rotor, 0, 0, 0, 0.58, 0.06, '#a5afb1', 0.58)
+      this.box(rotor, 0, 0, 0, 0.54, 0.075, 0.07, '#5c666a')
+      this.cone(rotor, 0, 0, 0, 0.16, 0.09, '#444a4d', 0.16)
       this.merge(rotor)
       mount.setEnabled(false)
       this.blades.push(mount)
@@ -193,11 +200,11 @@ export class LotsView {
       this.ovenGlows.push(glow)
     }
     const rippleMat = new StandardMaterial('WaterRipple', this.scene)
-    rippleMat.diffuseColor = Color3.FromHexString('#dff7f1')
-    rippleMat.emissiveColor = Color3.FromHexString('#9cdcd3')
+    rippleMat.diffuseColor = Color3.FromHexString('#bce8e2')
+    rippleMat.emissiveColor = Color3.FromHexString('#7bc5be')
     rippleMat.specularColor.set(0, 0, 0)
     for (let i = 0; i < 6; i++) {
-      const ring = MeshBuilder.CreateTorus('Shore ripple', { diameter: 2.2, thickness: 0.055, tessellation: 32 }, this.scene)
+      const ring = MeshBuilder.CreateTorus('Shore ripple', { diameter: 2.15, thickness: 0.045, tessellation: 32 }, this.scene)
       ring.material = rippleMat
       ring.parent = air
       ring.isPickable = false
@@ -211,15 +218,6 @@ export class LotsView {
       const line = this.box(root, 0, 0.6, 1.42, 0.024, 1.2, 0.024, '#e6f7f4')
       root.setEnabled(false)
       this.tackle.push({ root, rod, line })
-    }
-    for (let i = 0; i < 3; i++) {
-      const root = new TransformNode('River gull', this.scene)
-      root.parent = air
-      const left = this.box(root, -0.22, 0, 0, 0.44, 0.035, 0.14, '#f8faf8')
-      const right = this.box(root, 0.22, 0, 0, 0.44, 0.035, 0.14, '#f8faf8')
-      this.box(root, 0, 0, 0.06, 0.12, 0.06, 0.28, '#e8eceb')
-      root.setEnabled(false)
-      this.gulls.push({ root, left, right })
     }
 
     this.resize()
@@ -435,7 +433,10 @@ export class LotsView {
 
   private shadow(r: TransformNode, x: number, z: number, w: number, d: number) {
     const shade = shadowTone[Math.max(0, this.colors)] ?? shadowTone[0]
-    return this.ball(r, x - 0.16, 0.056, z + 0.18, w, 0.018, d, shade)
+    const disc = MeshBuilder.CreateCylinder('sh', { diameter: 1, height: 0.012, tessellation: 16 }, this.scene)
+    this.paint(disc, r, x - 0.1, 0.056, z + 0.12, shade)
+    disc.scaling.set(w * 0.88, 1, d * 0.84)
+    return disc
   }
 
   private merge(r: TransformNode) {
@@ -950,7 +951,7 @@ export class LotsView {
     const evening = this.gathering || k === 3
     const flicker = this.motion ? 0.06 * Math.sin(seconds * 5.2) + 0.025 * Math.sin(seconds * 13.4) : 0
     // Distinct seasonal sky, sun angle, and daylight warmth across Spring, Summer, Autumn, Winter, and Gathering.
-    this.scene.clearColor = Color4.FromHexString(this.gathering ? '#2f4d5bff' : seasonSky[k])
+    this.scene.clearColor = this.gathering ? gatheringSky : seasonSky[k]
     if (this.gathering) {
       this.sun.direction.set(-0.7, -0.72, 0.65)
       this.sun.diffuse.set(0.92, 0.85, 0.78)
@@ -1011,12 +1012,12 @@ export class LotsView {
       m.scaling.setAll(scale)
       m.visibility = vis
     }
-    if (!g.cold) glowAt(hs.x, this.elevation(hs.z) + 0.42, hs.z - 0.5, (evening ? 0.3 : 0.22) + flicker, 1.05)
-    if (this.headland) glowAt(hs.x - 1.9, this.elevation(hs.z) + 1.94, hs.z - 0.66, (evening ? 0.36 : 0.2) + flicker, evening ? 1.15 : 0.85)
+    if (!g.cold) glowAt(hs.x, this.elevation(hs.z) + 0.42, hs.z - 0.5, (evening ? 0.24 : 0.17) + flicker * 0.7, 1.0)
+    if (this.headland) glowAt(hs.x - 1.9, this.elevation(hs.z) + 1.94, hs.z - 0.66, (evening ? 0.26 : 0.15) + flicker * 0.7, evening ? 1.02 : 0.82)
     if (this.gathering && hallAt >= 0) {
       const s = this.sites[hallAt]
-      glowAt(s.x - 1.6, this.elevation(s.z) + 2.0, s.z - 0.95, 0.34 + flicker, 1.15)
-      glowAt(s.x + 1.6, this.elevation(s.z) + 2.0, s.z - 0.95, 0.34 + flicker, 1.15)
+      glowAt(s.x - 1.6, this.elevation(s.z) + 2.0, s.z - 0.95, 0.26 + flicker * 0.7, 1.08)
+      glowAt(s.x + 1.6, this.elevation(s.z) + 2.0, s.z - 0.95, 0.26 + flicker * 0.7, 1.08)
     }
     // Spinning sawmill blades & glowing active oven fireboxes!
     let bi = 0
@@ -1029,8 +1030,8 @@ export class LotsView {
         const blade = this.blades[bi++]
         blade.setEnabled(true)
         const sawing = !!busy && (busy.what === 'Sawing' || busy.what === 'Auto-sawing')
-        const jitter = sawing && this.motion ? 0.02 * Math.sin(seconds * 42) : 0
-        blade.position.set(s.x + 0.56, y + 0.68 + jitter, s.z - 0.56)
+        const jitter = sawing && this.motion ? 0.015 * Math.sin(seconds * 42) : 0
+        blade.position.set(s.x + 0.42, y + 0.56 + jitter, s.z - 0.3)
         const rotor = blade.getChildren()[0] as TransformNode | undefined
         if (rotor) rotor.rotation.y = sawing && this.motion ? seconds * 12 : 0
       }
@@ -1039,15 +1040,15 @@ export class LotsView {
         const glow = this.ovenGlows[oi++]
         glow.setEnabled(baking)
         if (baking) {
-          const pulse = this.motion ? 0.14 * Math.sin(seconds * 8.5 + i) : 0
+          const pulse = this.motion ? 0.12 * Math.sin(seconds * 8.5 + i) : 0
           glow.position.set(s.x, y + 0.39, s.z - 1.02)
           glow.scaling.set(1 + pulse, 1 + pulse * 1.2, 1)
-          glow.visibility = 0.72 + pulse
-          glowAt(s.x, y + 0.45, s.z - 1.08, 0.24 + flicker, 0.72)
+          glow.visibility = 0.68 + pulse
+          glowAt(s.x, y + 0.45, s.z - 1.08, 0.2 + flicker * 0.6, 0.68)
         }
       }
       if (p.building === 'granary' && evening) {
-        glowAt(s.x - 0.98, y + 1.32, s.z - 0.95, 0.26 + flicker, 0.76)
+        glowAt(s.x - 0.98, y + 1.32, s.z - 0.95, 0.21 + flicker * 0.6, 0.72)
       }
     })
     for (let i = li; i < this.lights.length; i++) this.lights[i].setEnabled(false)
@@ -1057,14 +1058,15 @@ export class LotsView {
     // Subtle expanding shoreline ripples around built piers, wharves, and Point landing dock in open water.
     let ri = 0
     if (!lotFrozen(g) && this.motion) {
+      const peak = this.gathering ? 0.22 : 0.3
       const rippleAt = (x: number, z: number, seed: number) => {
         if (ri >= this.ripples.length) return
         const m = this.ripples[ri++]
-        const u = (seconds * 0.36 + seed * 0.37) % 1
+        const u = (seconds * 0.34 + seed * 0.37) % 1
         m.setEnabled(true)
         m.position.set(x, -0.11, z)
-        m.scaling.set(0.55 + u * 1.15, 1, 0.42 + u * 0.85)
-        m.visibility = 0.38 * Math.sin(u * Math.PI)
+        m.scaling.set(0.55 + u * 1.08, 1, 0.42 + u * 0.8)
+        m.visibility = peak * Math.sin(u * Math.PI)
       }
       if (this.headland) rippleAt(hs.x, hs.z - 2.65, 0.2)
       g.plots.forEach((p, i) => {
@@ -1075,24 +1077,6 @@ export class LotsView {
       })
     }
     for (let i = ri; i < this.ripples.length; i++) this.ripples[i].setEnabled(false)
-
-    // High gliding St. Lawrence gulls over open water (Spring–Autumn, motion enabled).
-    this.gulls.forEach((gull, i) => {
-      const show = !lotFrozen(g) && this.motion && !this.gathering
-      gull.root.setEnabled(show)
-      if (!show) return
-      const orbit = seconds * (0.14 + i * 0.03) + i * 2.15
-      const x = Math.sin(orbit) * (9.5 + i * 1.8) + (i - 1) * 2.2
-      const z = (this.headland ? -11.2 : -8.2) + Math.cos(orbit * 1.3) * 2.2 - i * 0.9
-      const y = 3.8 + i * 0.45 + Math.sin(seconds * 1.6 + i) * 0.25
-      const dx = Math.cos(orbit) * (9.5 + i * 1.8)
-      const dz = -Math.sin(orbit * 1.3) * 2.2 * 1.3
-      gull.root.position.set(x, y, z)
-      gull.root.rotation.y = Math.atan2(dx, dz)
-      const flap = 0.26 * Math.sin(seconds * (4.4 + i * 0.6) + i * 1.7)
-      gull.left.rotation.z = flap
-      gull.right.rotation.z = -flap
-    })
 
     for (const [stand, crown] of this.crowns) {
       const phase = seconds * 1.45 - stand.position.x * 0.22 + stand.position.z * 0.12

@@ -1,4 +1,4 @@
-import type { LotGame, LotJob, LotResource } from './longLots.ts'
+import type { LotBuilding, LotGame, LotJob, LotPlot, LotResource, LotSite } from './longLots.ts'
 
 // A small illustrated key for the coast. Keep the words beside the drawings.
 const marks = {
@@ -15,10 +15,39 @@ const marks = {
   sun: '<circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
   home: '<path d="M2 11l10-9 10 9M5 9v12h5v-7h4v7h5V9"/>',
   flag: '<path d="M5 22V3c4-4 8 4 15 0v10c-7 4-11-4-15 0"/>',
+  anchor: '<circle cx="12" cy="5" r="3"/><path d="M12 8v13M7 10h10M2 14q10 14 20 0M2 18v-5l5 1m15 4v-5l-5 1"/>',
+  fertile: '<path d="M12 2q2 8 10 10-8 2-10 10-2-8-10-10Q10 10 12 2Z" fill="currentColor"/>',
+  rock: '<path d="M2 17l4-9 8-4 8 9-3 6H5zM6 8l7 4 5-3m-5 3-2 7"/>',
+  open: '<path d="M12 4v16M4 12h16" stroke-width="2.6"/>',
+  oven: '<path d="M2 20v-6a10 10 0 0 1 20 0v6zM8 20v-5a4 4 0 0 1 8 0v5"/>',
+  work: '<path d="M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5"/>',
 }
 
 function icon(key: keyof typeof marks) {
   return '<svg class="engraving" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">' + marks[key] + '</svg>'
+}
+
+const buildings: Record<LotBuilding, keyof typeof marks> = {
+  pier: 'water', wharf: 'anchor', yard: 'pine', field: 'grain', oven: 'oven',
+  mill: 'planks', granary: 'home', house: 'home', quarry: 'rock', hall: 'flag',
+}
+
+function siteMark(site: LotSite, plot: LotPlot): keyof typeof marks {
+  if (plot.building) return buildings[plot.building]
+  if (site.terrain === 'camp') return 'home'
+  if (site.terrain === 'shore') return site.shoal ? 'water' : 'anchor'
+  if (site.terrain === 'rock') return 'rock'
+  if (site.terrain === 'woods' && !plot.cleared) return 'pine'
+  return site.fertile ? 'fertile' : 'open'
+}
+
+// Quiet pins are still keyboard targets. Keep ink monochrome so they
+// disappear with currentColor and reappear on focus, even on iOS.
+export function markSite(pin: HTMLButtonElement, site: LotSite, plot: LotPlot, busy: boolean) {
+  const symbol = busy ? 'work' : siteMark(site, plot)
+  if (pin.dataset.symbol === symbol) return
+  pin.innerHTML = icon(symbol)
+  pin.dataset.symbol = symbol
 }
 
 export function decorateCoast(root: Element) {

@@ -36,6 +36,8 @@ const clay = '#a84d35'
 const straw = '#e8c179'
 const snow = '#eef5f8'
 const amber = '#ffc455'
+const winterDaySky = Color4.FromHexString('#c3d8e3ff')
+const winterDuskSky = Color4.FromHexString('#7c9cb2ff')
 
 export class RoadView {
   engine: Engine
@@ -119,7 +121,10 @@ export class RoadView {
 
     const air = new TransformNode('Winter air', this.scene)
     for (let i = 0; i < 10 * 5; i++) this.smoke.push(this.ball(air, 0, 0, 0, 0.28, 0.26, 0.24, '#fff8eb'))
-    for (let i = 0; i < 6; i++) this.lights.push(this.ball(air, 0, 0, 0, 1.5, 0.75, 1.5, amber))
+    for (let i = 0; i < 6; i++) {
+      const halo = MeshBuilder.CreateSphere('Glow', { diameterX: 1.5, diameterY: 0.75, diameterZ: 1.5, segments: 10 }, this.scene)
+      this.lights.push(this.paint(halo, air, 0, 0, 0, amber))
+    }
     this.hearthFlame = this.cone(air, 0, 0, 0, 0.64, 0.86, '#ff8936', 0.05)
     this.passFlame = this.cone(air, 0, 0, 0, 0.62, 0.88, '#ff8936', 0.06)
     this.hearthFlame.setEnabled(false)
@@ -336,7 +341,9 @@ export class RoadView {
   }
 
   private cabin(r: TransformNode, x: number, z: number, s: number, roof: string, lit: boolean) {
-    this.ball(r, x - 0.16 * s, 0.052, z + 0.18 * s, 2.52 * s, 0.02, 1.9 * s, '#a7becd')
+    const sh = MeshBuilder.CreateCylinder('sh', { diameter: 1, height: 0.012, tessellation: 16 }, this.scene)
+    this.paint(sh, r, x - 0.1 * s, 0.052, z + 0.12 * s, '#aec2d0')
+    sh.scaling.set(2.24 * s, 1, 1.66 * s)
     this.box(r, x, 0.52 * s, z, 2.08 * s, 1.04 * s, 1.44 * s, '#e8cfa4')
     this.box(r, x, 0.12 * s, z, 2.18 * s, 0.2 * s, 1.54 * s, '#857d76')
     const win = lit ? amber : '#5b7285'
@@ -657,7 +664,7 @@ export class RoadView {
       node.position.y = (lift - 1) * 0.5
     }
     const flicker = this.motion ? 0.06 * Math.sin(seconds * 5.2) + 0.025 * Math.sin(seconds * 13.4) : 0
-    this.scene.clearColor = Color4.FromHexString(this.gathering ? '#7c9cb2ff' : '#c3d8e3ff')
+    this.scene.clearColor = this.gathering ? winterDuskSky : winterDaySky
     this.sun.intensity = this.gathering ? 0.34 : 0.54
     this.sky.intensity = this.gathering ? 0.62 : 0.78
     this.mats.get(amber)?.emissiveColor.set((this.gathering ? 1.02 : 0.72) + flicker, 0.36 + flicker, 0.05)
