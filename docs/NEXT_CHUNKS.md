@@ -1,5 +1,7 @@
 # Active question — Can you see and hear the village at work?
 
+**Camera follow-up · `0C26356EE457`.** [Outcome276](CHECKPOINTS.md#outcome276--recover-panning-after-a-pinch) resolves a reproducible blocker to following a worker. After a missed release, a new swipe pans at constant zoom on all five maps in Chrome. Confirm on iPhone during ordinary play. No new controls or simulation changes.
+
 **Three passes delivered · `4CB29FCD67A7`.** [Outcome275](CHECKPOINTS.md#outcome275--from-the-landing-to-the-doorstep) connects doorsteps to paths, simplifies the coastal menus and brings seasonal cues to the earlier villages. An independent tester followed Jeanne's first cut and caught a misleading meal message. Both recorded settlements still finish identically. Hold further additions until phone play tells us whether a worker is easy to follow in a busy settlement and whether the sound stays comfortable at speed.
 
 **December 31 · [Playable on the headland](http://127.0.0.1:5180/seasons/?level=5).** Simon sent building supplies at 416s and provisions at 584s after one warm winter, two piers, 30 bread baked and no barge trades. Eight orders followed the first boat. Replaying the orders on the new presentation still yields the same village as `EE89FA51EC0C`.

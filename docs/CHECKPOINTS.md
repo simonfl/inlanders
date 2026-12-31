@@ -1,3 +1,9 @@
+# Outcome276 — Recover panning after a pinch
+
+December 31 · [Two shores](http://127.0.0.1:5180/seasons/?level=1) · `8052521` · browser `0C26356EE457`. Simon marked 621s when dragging zoomed the map. The trace shows zoom changes but cannot identify the fingers down. In isolated mobile Chrome on `4CB29FCD67A7`, suppressing one release converted the next swipe into a zoom from 1× to 1.58× with no pan.
+
+**Keep.** All maps now discard stale contacts on capture loss, backgrounding and a fresh primary gesture. Slight two-finger drift no longer changes zoom. The same swipe panned at 1× on all five maps. Two cross-level test runs lacked camera events after navigation, so Levels 2 and 4 were verified from fresh page loads. Independent Level 1 play held 1.67× through a drag and missed release, then opened Birch grove. Added `Browser/gesture-checks.mjs` for lost touches, cancellation, pinch, drag and tap handling. The original iPhone trigger remains unconfirmed.
+
 # Outcome275 — From the landing to the doorstep
 
 December 31 · [The long lots](http://127.0.0.1:5180/seasons/?level=4) and [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5) · `b58aded` · browser `4CB29FCD67A7`. Footpaths grow with the village. Workers stand at the shop door and gather on land. Wheat changes with growth and snow. Coastal openings explain the goal, routine controls stay together, and restart sits behind a separate disclosure and confirmation. Levels 1–3 share more of the illustrated stock, work progress and seasonal sound cues.
