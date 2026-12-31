@@ -76,7 +76,7 @@ import {
 import { otherChapters } from './levels.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
-  convoyChoices, convoyForecast, convoyName, convoyOffer, chuteStatus, rapidsEnding,
+  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, chuteStatus, rapidsEnding,
   rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
@@ -578,9 +578,11 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const rows = (Object.keys(cargo) as LotResource[]).map(k =>
       '<tr><th>' + k[0].toUpperCase() + k.slice(1) + '</th><td>' + game.stock[k] + '</td><td>' + stock[k] + '</td></tr>'
     )
+    const risk = convoy ? convoyRisk(before, after, 280 - lotDay(game)) : undefined
     const note = after.firstShortage !== undefined && after.firstShortage < 280 - lotDay(game)
       ? 'A shortage is likely before freeze.'
       : after.hardNights ? 'Expect ' + lotQty(after.hardNights, 'hard nights') + ' unless plans change.' : 'Everyone should eat and sleep warm.'
+    const tone = risk?.tone ?? (after.firstShortage !== undefined ? 'caution' : 'outlook')
     const send = button('Send ' + (convoy ? convoyName(action) : cargoName(action)).toLowerCase(), resources(cargo), () => {
       modal.close()
       execute({ at, action })
@@ -594,7 +596,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       '</p><table class="load-forecast"><thead><tr><th>At home</th><th>Now</th><th>After loading</th></tr></thead><tbody>' +
       rows.join('') +
       '<tr><th>Safe winter nights</th><td>' + safe(before) + '</td><td>' + safe(after) + '</td></tr></tbody></table>' +
-      '<p class="' + (after.firstShortage !== undefined ? 'caution' : 'outlook') + '">' + note + '</p>',
+      '<p class="' + tone + '">' + (risk?.text ?? note) + '</p>',
       [send, button('Choose another cargo', '', choose), back()])
   }
 
@@ -712,7 +714,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       : 'Forecast · Fed and warm through remaining ' + lotQty(forecast.nights, 'nights') + pastNote
     sheet(
       'Winter plan',
-      '<p><b>Food ' +
+      '<p>' + (rapids ? 'In store / ❄︎ winter target<br>' : '') + '<b>Food ' +
         game.stock.food +
         ' / ' +
         n.winterFood +
@@ -739,7 +741,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         '</b><br>' +
         outlookText +
         '</p>' +
-        '<details><summary>Coastal notes & recent news</summary><p>Granaries shorten walks. Standing woods feed adjacent wood yards and shelter nearby homes. Ovens bake faster beside wheat. ' +
+        '<details><summary>' + (rapids ? 'Village' : 'Coastal') + ' notes & recent news</summary><p>Granaries shorten walks. Standing woods feed adjacent wood yards and shelter nearby homes. Ovens bake faster beside wheat. ' +
         (rapids ? 'The wheel stops when the falls freeze. Land sawmills and ovens work all winter. ' :
          headland ? 'The west shelf saves stone for a wharf but has the best fishing. ' : 'A wharf adds 1 food per trip to nearby piers. ') +
         'If the woods run out, gather driftwood at ' +
@@ -900,7 +902,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const via = j.hub !== hearthLot ? ' → ' + sites[j.hub].name.split(' ')[0] : ''
       return jobLabel(j) + via + ' · ' + rem + 's'
     }
-    if (s.terrain === 'chute') return p.building ? chuteStatus(game) : 'One wheel · choose planks or food'
+    if (s.terrain === 'chute') return p.building ? chuteStatus(game) : 'One wheel · 6 logs to build'
     if (s.terrain === 'span') return lotBridgeBuilt(game) ? 'Upper landing open' : 'Shorten the walk and open the landing'
     if (s.terrain === 'landing') return game.celebrated ? 'Revisit convoy' : 'Choose supplies for ' + upriverVillage
     if (i === hearthLot) {
@@ -1112,8 +1114,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return 'Permanent bridge · opens Upper landing' +
         (lotsShortened ? ' · saves up to ' + savedPerTrip + 's/trip for ' + lotQty(lotsShortened, 'lots') : '')
     }
-    if (b === 'waterMill') return '2 logs → 6 planks · auto-saws to 16 · stops at freeze'
-    if (b === 'gristMill') return '2 grain → 8 food · no firewood · stops at freeze'
+    if (b === 'waterMill') return 'Saw planks for houses and the raft. The wheel stops at freeze.'
+    if (b === 'gristMill') return 'Grow wheat for the canoes. Build a sawmill on land for planks.'
     if (rapids && b === 'wharf') return 'Trade for supplies · give up ' + lotFishYield(game, i) + ' food/trip here'
     if (headland && b === 'wharf') {
       return 'Trade logs, stone or food · gives up ' + lotFishYield(game, i) + ' food/trip here' +
@@ -1198,9 +1200,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const confirming = previewAction === b
       const title = confirming ? 'Confirm: Build ' + lotPlans[b].name : sites[i].terrain === 'rock' ? 'Build ' + lotPlans[b].name : lotPlans[b].name
       let extra = ''
-      if (b === 'waterMill') extra = ' · saw 6 planks'
-      else if (b === 'gristMill') extra = ' · grind 8 food'
-      else if (b === 'granary') {
+      if (b === 'granary') {
         const imp = granaryImpact(i)
         extra = imp.helped ? ' · helps ' + imp.helped : ''
       } else if (b === 'yard') {
@@ -1215,9 +1215,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       } else if (b === 'pier') {
         extra = ' · +' + lotFishYield(game, i, true) + ' food'
       }
+      const recipe = b === 'waterMill' ? '2 logs → 6 planks' : b === 'gristMill' ? '2 grain → 8 food' : ''
       const btn = button(
         title,
-        why === 'Everyone is working' ? costStr + ' · no free hands' : why || costStr + extra,
+        why === 'Everyone is working' ? costStr + ' · no free hands' : why || (recipe && !confirming ? recipe : costStr + extra),
         () => {
           if (needsPreview && !confirming) {
             previewAction = b
@@ -1300,9 +1301,14 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     } else if (a === 'cancel') {
       title = 'Cancel order'
       sub = 'Refund supplies'
+    } else if (rapids && (a === 'invite' || a === 'inviteBread')) {
+      const price = lotPrice(a, game, i)
+      const reserve = lotNeeds({ ...game, population: game.population + 2 }).winterFood
+      title = a === 'invite' ? 'Welcome two' : 'Welcome with bread'
+      sub = why || resources(price) + ' · leaves ' + (game.stock.food - (price.food ?? 0)) + '/' + reserve + ' for winter'
     } else if (a === 'invite') {
       title = 'Welcome two'
-      sub = why || (rapids && game.stock.food === 6 ? 'Uses the last 6 food' : '6 food · +2 neighbors')
+      sub = why || '6 food · +2 neighbors'
     } else if (a === 'inviteBread') {
       title = 'Warm bread welcome'
       sub = why || resources(lotPrice(a, game, i)) + ' · +2 neighbors'

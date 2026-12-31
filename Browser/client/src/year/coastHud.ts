@@ -87,7 +87,9 @@ export function stockDisplay(stores: HTMLElement) {
       const { key, amount, cell } = entry
       const value = game.stock[key]
       const target = key === 'food' ? food : key === 'logs' ? logs : 0
-      const reserve = target ? '<span class="target">/' + target + '</span>' : ''
+      const reserve = !target ? '' : game.map === 'rapids'
+        ? '<span class="target" aria-label="Winter target ' + target + '">❄︎' + target + '</span>'
+        : '<span class="target">/' + target + '</span>'
       const held = holding && key === 'grain' ? '<span class="held" aria-label="Hold four grain"> · hold 4</span>' : ''
       const label = value + reserve + held
       if (amount.innerHTML !== label) amount.innerHTML = label

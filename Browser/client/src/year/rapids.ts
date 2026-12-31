@@ -48,6 +48,23 @@ export function convoyForecast(g: LotGame, action: ConvoyAction) {
   return { stock: loaded.stock, before, after }
 }
 
+type Outlook = Pick<ReturnType<typeof lotWinterForecast>, 'firstShortage' | 'hardNights'>
+
+export function convoyRisk(before: Outlook, after: Outlook, untilFreeze: number) {
+  const loss = after.hardNights - before.hardNights
+  if (loss > 0) {
+    return { tone: 'caution', text: 'Sending this cargo adds ' + lotQty(loss, 'hard nights') + ' at home.' }
+  }
+  if (after.firstShortage !== undefined && after.firstShortage < untilFreeze) {
+    return after.firstShortage < (before.firstShortage ?? Infinity)
+      ? { tone: 'caution', text: 'Sending this cargo brings a shortage before freeze.' }
+      : { tone: 'unchanged', text: 'A shortage is likely before freeze either way.' }
+  }
+  if (loss < 0) return { tone: 'outlook', text: 'Home supplies should stretch further after loading.' }
+  if (after.hardNights) return { tone: 'unchanged', text: 'Expect ' + lotQty(after.hardNights, 'hard nights') + ' either way.' }
+  return { tone: 'outlook', text: 'Everyone should eat and sleep warm.' }
+}
+
 export function rapidsStages(g: LotGame) {
   const mill = lotWaterMillType(g)
   const bridge = lotBridgeBuilt(g)

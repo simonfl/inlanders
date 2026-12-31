@@ -30,19 +30,50 @@ export function landingSpot(i: number, mode: boolean | LotMap = true) {
   }
 }
 
+// Both routes start just uphill of the camp. The bridge is in the gap
+// between Mill green and East pine. The portage goes around the entire rim.
+const lowerFork = { x: 0, z: -3.4 }
+const southTurn = { x: 2.4, z: -3.1 }
+const northTurn = { x: 2.4, z: 3.4 }
+export const portage = [lowerFork, southTurn, { x: 6.4, z: -2.55 },
+  { x: 8.6, z: 0.2 }, { x: 8.8, z: 2.9 }, { x: 5.2, z: 3.4 }]
+const crossing = [lowerFork, southTurn, northTurn]
+
+// Height above the bridge's center support, including the approach steps.
+export function bridgeDeck(z: number) {
+  const u = z - 1.5
+  if (u < -1.12) return 0.53 + (u + 1.12) * 0.8
+  if (u > 1.12) return 0.53 - (u - 1.12) * 0.3
+  return 0.53 + 0.24 * Math.cos(u * Math.PI / 2.24)
+}
+
 export function rapidsApproach(site: LotSite, bridgeBuilt: boolean): LotPoint[] {
   const { x, z } = site
   if (site.terrain === 'camp') return [site]
   if (site.terrain === 'shore') return [{ x: 0, z: -3.8 }, { x: x * 0.72, z: -3.8 }, site]
   const door = { x, z: z - 1.15 }
-  if (z < 1) return [{ x: 0, z: -3.4 }, { x: x * 0.75, z: -3.0 }, door]
-  if (z < 3) return [{ x: 0, z: -3.0 }, { x: x * 0.9, z: -0.2 }, { x, z: 0.45 }]
-  // Upper plateau: cross the Portage bridge at x=2.4 once built; otherwise hike the east portage rim!
-  const entry = bridgeBuilt
-    ? [{ x: 0.4, z: -3.0 }, { x: 2.4, z: -0.2 }, { x: 2.4, z: 1.5 }, { x: 2.4, z: 3.1 }]
-    : [{ x: 1.6, z: -3.2 }, { x: 6.4, z: -2.4 }, { x: 8.6, z: 0.2 }, { x: 8.8, z: 2.9 }, { x: 5.2, z: 3.4 }]
+  if (z < 1) return [lowerFork, { x: x * 0.75, z: -3.0 }, door]
+  if (z < 3) return [lowerFork, { x, z: -3.1 }, { x, z: 0.32 }]
+  const entry = bridgeBuilt ? crossing : portage
   if (z < 6.5) return [...entry, { x, z: 3.4 }, door]
-  return [...entry, { x: Math.max(-4.5, Math.min(4.8, x * 0.75)), z: 6.3 }, door]
+  const lane = x < 0 ? -3.5 : 4.8
+  return [...entry, { x: lane, z: 3.4 }, { x: lane, z: 7.45 }, { x, z: 7.65 }, door]
+}
+
+// Granary shortcuts can join the road from either side. A straight line
+// through the mill would put the carrier in the river before the bridge opens.
+export function granaryTrip(hub: LotSite, site: LotSite, bridge: boolean) {
+  const from = rapidsApproach(hub, bridge)
+  const to = rapidsApproach(site, bridge)
+  const start = from.pop()!
+  const hubUp = hub.z > 3, siteUp = site.z > 3
+  if (hubUp === siteUp) {
+    if (!hubUp && site.z < 1) return [start, to.at(-1)!]
+    if (hubUp && hub.z > 7 && site.z > 7) return [start, from.at(-1)!, ...to.slice(-2)]
+    const branch = hubUp ? (bridge ? crossing : portage).length : 1
+    return [start, ...from.slice(branch).reverse(), ...to.slice(branch)]
+  }
+  return [start, ...from.reverse(), ...to.slice(1)]
 }
 
 // The road passes between the long lots. On the point the fork runs up

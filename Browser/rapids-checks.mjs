@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { bridgeDeck, followApproach, granaryTrip, rapidsApproach } from './client/src/year/coast.ts'
 import {
   freshLots,
   hearthLot,
@@ -37,6 +38,7 @@ import {
   convoyChoices,
   convoyForecast,
   convoyOffer,
+  convoyRisk,
   rapidsOutcome,
   rapidsStages,
   rapidsStatus,
@@ -70,6 +72,28 @@ import {
   // Building bridge cuts walk by 7s each way
   g.plots[rapidsSpanLot].building = 'bridge'
   assert.equal(lotWalk(g, 9), walkBefore - 7, 'Bridge removes exact 7s one-way detour')
+}
+
+// The people should follow the same crossing that the trip time is paying for.
+for (const bridge of [false, true]) {
+  const paths = [
+    ...rapidsSites.slice(8).map(site => [rapidsSites[0], ...rapidsApproach(site, bridge)]),
+    granaryTrip(rapidsSites[4], rapidsSites[9], bridge),
+    granaryTrip(rapidsSites[9], rapidsSites[3], bridge),
+  ]
+  for (const [start, ...path] of paths) {
+    let crossed = false
+    for (let i = 0; i <= 100; i++) {
+      const { x, z, yaw } = followApproach(start, path, i / 100)
+      assert(Number.isFinite(x + z + yaw))
+      if (z < 0.4 || z > 2.6) continue
+      crossed = true
+      if (bridge) assert.equal(x, rapidsSites[rapidsSpanLot].x)
+      else assert(x > 8, 'Walk the portage before the bridge opens')
+    }
+    assert(crossed)
+  }
+  assert(bridgeDeck(1.5) > bridgeDeck(0.4))
 }
 
 // 2. Water sawmill vs Gristmill mechanics, winter freeze pause, 0-log inviteBread, and reversible retooling
@@ -183,7 +207,7 @@ import {
 }
 
 // 5. Three distinct full winning routes from fresh t=0 (verified with exact lotReplay!)
-function runStrategy(mode) {
+function runStrategy(mode, { sharedOpening = false, tradeSurplus = false } = {}) {
   const g = freshLots('rapids')
   const trace = { version: 1, base: structuredClone(g), orders: [] }
   const act = (at, action) => {
@@ -191,6 +215,15 @@ function runStrategy(mode) {
     assert(lotApply(g, { at, action }))
     trace.orders.push({ at, action, time: g.time })
     return true
+  }
+
+  if (sharedOpening) {
+    assert(act(1, 'pier') && act(5, 'cut'))
+    lotAdvance(g, 1)
+    assert(act(11, 'cut'))
+    lotAdvance(g, 1)
+    assert(act(14, 'cut'))
+    lotAdvance(g, 20)
   }
 
   let switched = false
@@ -235,6 +268,11 @@ function runStrategy(mode) {
       if (!lotBuilt(g, 'wharf') && !lotBusy(g, 2) && lotBuilt(g, 'mill')) act(2, 'wharf')
       // Export food at East quay natural wharf for the 4 stone needed for Portage bridge (ZERO quarry!)
       if (lotBuilt(g, 'wharf') && !lotBridgeBuilt(g) && g.stock.stone < 4 && g.stock.food >= 20) act(2, 'tradeFood')
+      // Selling spare planks helps only if the mill leaves logs for the canoes.
+      if (tradeSurplus && lotHoused(g) >= 10 && g.tradesDone === 1 && !lotBusy(g, 2)) {
+        if (g.plots[4].autoSaw) act(4, 'stopSaw')
+        act(2, 'tradePlanks')
+      }
       if (!lotBridgeBuilt(g) && !lotBusy(g, rapidsSpanLot) && g.stock.stone >= 4) act(rapidsSpanLot, 'bridge')
       // Plant rich upland wheat fields once bridge is open
       if (lotBridgeBuilt(g)) {
@@ -320,12 +358,30 @@ assert.equal(lotBuiltCount(canoeWin, 'quarry'), 0, 'Flour canoe route won with 0
 assert(canoeWin.tradesDone >= 1, 'Flour canoe route traded via natural East quay for bridge stone')
 assert(rapidsStory(canoeWin).includes('Gristmill'))
 
+// Fork the very same 22-second village and check that this choice affects
+// the actual landscape, rather than only the final cargo button.
+const sawVillage = runStrategy('watermill_raft', { sharedOpening: true })
+const flourVillage = runStrategy('gristmill_canoes', { sharedOpening: true })
+assert(sawVillage.arrival.woodsKept > flourVillage.arrival.woodsKept)
+assert.equal(lotBuiltCount(sawVillage, 'field'), 0)
+assert(lotBuiltCount(flourVillage, 'field') >= 2)
+assert.equal(lotBuiltCount(flourVillage, 'quarry'), 0)
+const traded = runStrategy('gristmill_canoes', { sharedOpening: true, tradeSurplus: true })
+assert(traded.tradesDone > flourVillage.tradesDone)
+assert(traded.time < flourVillage.time, 'The late barge can bring launch forward')
+
 const retoolWin = runStrategy('retool_switch')
 assert.equal(retoolWin.convoy?.action, 'sendFlourCanoes')
 assert.equal(retoolWin.convoy?.mill, 'gristMill')
 
 // Check presentation helpers
 {
+  const cold = { hardNights: 2, firstShortage: 200 }
+  const warm = { hardNights: 0, firstShortage: undefined }
+  assert.equal(convoyRisk(cold, cold, 100).tone, 'unchanged')
+  assert.equal(convoyRisk(warm, cold, 100).tone, 'caution')
+  assert.equal(convoyRisk(warm, { ...warm, firstShortage: 10 }, 100).tone, 'caution')
+  assert.equal(convoyRisk(warm, warm, 100).tone, 'outlook')
   const g = freshLots('rapids')
   assert.equal(rapidsStages(g).length, 3)
   assert.equal(rapidsStatus(g).ready, false)
