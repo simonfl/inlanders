@@ -1,3 +1,11 @@
+# Outcome277 — Sault-au-Moulin
+
+December 31 · [Level 6](http://127.0.0.1:5180/seasons/?level=6) · `97ac3a0` · browser `46C0A033CDE2`. Choose a sawmill or gristmill for the falls, bridge the portage, house ten neighbors and send a timber raft or provision canoes to Saint-Roch-d'en-Haut. See the winter cost before departure. Each of the six villages saves separately.
+
+**Keep for owner play.** Independent agent runs on successive builds took different routes. [Five reviewers](SAULT_REVIEW.md) assessed `e81f1c9` / `4EDE2ECEC4B0`. They found a late mill batch that could avert a hard night while the falls were frozen. Corrected that boundary, clarified standing orders and made the load visible from bench to boat. The remaining risk is a routine final welcome and departure.
+
+**Verification.** TypeScript and eight seasonal suites passed. Five older recordings and two earlier Sault saves replayed exactly. In isolated Chrome we restored construction and a completed voyage offline, rejected a conflicting shipment from a second tab and rescued a forecast shortfall with one trip on the ice. The [recording summary](../Browser/README.md) now shows the choice before the order even when a trade and a shipment share a second. Physical iPhone and owner reactions remain open.
+
 # Outcome276 — Recover panning after a pinch
 
 December 31 · [Two shores](http://127.0.0.1:5180/seasons/?level=1) · `8052521` · browser `0C26356EE457`. Simon marked 621s when dragging zoomed the map. The trace shows zoom changes but cannot identify the fingers down. In isolated mobile Chrome on `4CB29FCD67A7`, suppressing one release converted the next swipe into a zoom from 1× to 1.58× with no pan.

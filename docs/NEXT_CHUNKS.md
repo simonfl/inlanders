@@ -1,10 +1,12 @@
 # Active question — Would the other mill change the village?
 
-**Sault-au-Moulin · Level 6 · December 31.** Simon wants a new level. On his return to The long lots he chartered at 802s. Removing the last six ice-fishing orders still left him ready at 800s. He said it felt fine. An active ending is a design opportunity, not a report of dissatisfaction.
+**Ready for owner play · [Sault-au-Moulin](http://127.0.0.1:5180/seasons/?level=6) · December 31.** On his return to The long lots Simon chartered at 802s. Removing the last six ice-fishing orders still left him ready at 800s. He said it felt fine. The question here is whether giving the falls to a sawmill or a gristmill makes him want to design a different village.
 
-Give the falls one wheel. Use it for lumber or flour while making room for ten neighbors and supplying a settlement upriver. The winding portage is usable from the start. A bridge visibly shortens the work. Both cargo prices must be visible early enough to inform what the player builds. Keep a way to recover from an exhausted wood supply and allow a change of plan.
+**Keep the comparison.** Two independent agents on successive builds chose different wheels and sent different cargoes. From a common opening, scripted villages kept different woods, built different workplaces and used different trades. The [integrated review](SAULT_REVIEW.md) also found a way to welcome six people in one pause. The choice of cargo can be settled long before departure.
 
-**Test in one three-hour session.** Branch from the same village before choosing the mill. Compare which lots, trades, woodlands and cargo each plan needs. If only the last button differs or one mill always wins, revise the costs or the map. A player should recognize the falls on a phone, see what the wheel does, and launch when ready without waiting for a calendar gate. Preserve earlier villages and test resume during construction and after the voyage. Compare scripted results with direct touch play and keep human preference open.
+**Hold expansion.** Let Simon settle the falls without prescribing a route. Look for a place or a trade he would change if he returned. The strongest competing explanation is that the fun comes from arranging homes on scarce land, regardless of the wheel. If he understood the choice and still built the same village as on the coast, revisit the repeated housing requirement. Read the departure comparison alongside his reaction. Time between orders alone cannot tell us how the ending felt.
+
+**Scope of the three-hour test.** Branch from the same opening. Compare lots, trades, woodlands and cargo. If only the last button changes or one mill always wins, revise the costs or the map. Check that the falls read on a phone, the wheel shows what it makes and a prepared village can launch without waiting on the calendar. Resume during construction and after the voyage.
 
 ## Previous question — Can you see and hear the village at work?
 
