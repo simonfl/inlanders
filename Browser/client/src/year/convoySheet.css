@@ -11,6 +11,8 @@
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:5px
 }
 .rapids dialog[data-sheet="Upriver convoy"] #sheet>:not([data-stage]) {grid-column:1/-1}
+.rapids dialog[data-sheet="Upriver convoy"] #sheet button[data-workplace] {grid-column:1/3}
+.rapids dialog[data-sheet="Upriver convoy"] #sheet button[data-workplace]+button {grid-column:3}
 .rapids #sheet [data-stage] {font-size:14px;padding:6px 2px;min-height:52px;margin:4px 0}
 .rapids #sheet [data-stage] small {font-size:11px;letter-spacing:0}
 .rapids #sheet .home-reserve {grid-row:5;text-align:center;color:#4b5e4e}

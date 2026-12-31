@@ -1,4 +1,4 @@
-// Pure integer-clock rules for The long lots and Pointe-aux-Roches.
+// Pure integer-clock rules for The long lots, Pointe-aux-Roches and Sault-au-Moulin.
 // Open river-terrace settlement: spatial placement, local Granaries, woodlot-fed yards,
 // earned standing automation, river trade barges, and open-ended Parish Charter pillars.
 export type LotResource = 'food' | 'logs' | 'grain' | 'planks' | 'stone'
@@ -235,6 +235,7 @@ export type LotArrival = {
 export type LotGame = {
   lots: true
   map?: LotMap
+  logQuay?: true
   boats?: ReliefBoat[]
   convoy?: ConvoyLaunch
   time: number
@@ -291,6 +292,9 @@ export function freshLots(mode: boolean | LotMap = false): LotGame {
     g.boats = []
   } else if (map === 'rapids') {
     g.map = 'rapids'
+    // Set the terms in the opening village, so replay always pays the same
+    // price. The east bank can import the very first planks by barge.
+    g.logQuay = true
   }
   return g
 }
@@ -727,8 +731,14 @@ export function isRelief(action: LotAction): action is ReliefAction {
   return action === 'sendProvisions' || action === 'sendRepairs'
 }
 
+export function lotBuildingName(g: LotGame, at: number, b: LotBuilding) {
+  return b === 'wharf' && lotPrice(b, g, at).logs ? 'Log wharf' : lotPlans[b].name
+}
+
 export function lotPrice(action: LotAction, g: LotGame, at: number): LotGoods {
-  if (action === 'wharf' && lotSitesFor(g)[at].naturalQuay) return { planks: 4 }
+  if (action === 'wharf' && lotSitesFor(g)[at].naturalQuay) {
+    return isRapids(g) && g.logQuay ? { logs: 5 } : { planks: 4 }
+  }
   if (action === 'sendProvisions') return g.boats?.length ? { food: 32, logs: 12 } : { food: 16, logs: 6 }
   if (action === 'sendRepairs') return g.boats?.length ? { planks: 12, stone: 15 } : { planks: 8, stone: 6 }
   if (action === 'sendTimberRaft') return { planks: 16, stone: 12, logs: 10 }
@@ -964,7 +974,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     p.rest = false
     p.ripe = 0
     if (lotSitesFor(g)[at].terrain === 'woods' && !p.cleared && !p.stock) p.next = g.time + 90
-    note(g, 'Dismantled ' + lotPlans[b].name.toLowerCase())
+    note(g, 'Dismantled ' + lotBuildingName(g, at, b).toLowerCase())
   } else if (action === 'invite' || action === 'inviteBread') {
     const pair = lotNames.slice(g.population, g.population + 2).join(' & ')
     change(g, lotPrice(action, g, at), -1)
@@ -1020,7 +1030,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     if (!g.boats && !isRapids(g)) note(g, 'La Fête des Côtes · Parish chartered!')
   } else {
     const b = action as LotBuilding
-    startJob(g, at, 'build', 'Building ' + lotPlans[b].name.toLowerCase(), 'hammer', b === 'bridge' ? 16 : 14, lotPrice(b, g, at), {}, b)
+    startJob(g, at, 'build', 'Building ' + lotBuildingName(g, at, b).toLowerCase(), 'hammer', b === 'bridge' ? 16 : 14, lotPrice(b, g, at), {}, b)
   }
   return true
 }
@@ -1035,7 +1045,7 @@ function finishJob(g: LotGame, j: LotJob) {
     if (j.plan === 'field') p.ripe = g.time + 55
     if (j.plan === 'mill' || j.plan === 'waterMill') p.autoSaw = true // Standing Auto-saw ON by default when earned!
     if (j.plan === 'yard') p.stock = 0
-    note(g, lotPlans[j.plan].name + ' ready at ' + sites[j.at].name)
+    note(g, lotBuildingName(g, j.at, j.plan) + ' ready at ' + sites[j.at].name)
     return
   }
   if (j.kind === 'trade') {

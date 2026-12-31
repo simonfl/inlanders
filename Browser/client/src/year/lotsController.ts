@@ -21,6 +21,7 @@ import {
   lotAvailable,
   lotBeds,
   lotHoused,
+  lotBuildingName,
   lotBuilt,
   lotBusy,
   lotCharterReady,
@@ -76,7 +77,7 @@ import {
 import { otherChapters } from './levels.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
-  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, chuteStatus, rapidsEnding,
+  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, launchOptions, chuteStatus, rapidsEnding,
   rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
@@ -98,6 +99,7 @@ type LotRecord = {
   marks: number[]
   sum: string
   gathering?: boolean
+  offeredLaunch?: boolean
 }
 
 function checksum(g: LotGame) {
@@ -252,7 +254,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   // The replay log uses the same entry for regular meals and relief.
-  const newsText = (entry: string) => entry === 'Everyone fed and warm again' ? 'Everyone is fed and warm' : entry
+  const newsText = (entry: string) => entry === 'Everyone fed and warm again' ? 'Everyone is fed and warm'
+    : rapids ? entry.replace('settled on the coast', 'settled at the falls') : entry
 
   function say(s: string) {
     message = newsText(s)
@@ -487,11 +490,16 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     select(at)
   }
 
+  function bargeDeal() {
+    return resources(lotPrice('tradeFood', game, 2)) + ' for ' + resources(lotTradeReturn('tradeFood'))
+  }
+
   function coveSheet() {
     const choices = [1, 2].map(i => {
       const job = lotBusy(game, i)
       const building = game.plots[i].building
-      const title = sites[i].name + (building ? ' · ' + lotPlans[building].name : job?.plan ? ' · ' + lotPlans[job.plan].name + ' ordered' : '')
+      const title = sites[i].name + (building ? ' · ' + lotBuildingName(game, i, building)
+        : job?.plan ? ' · ' + lotBuildingName(game, i, job.plan) + ' ordered' : '')
       const detail = job || building || lotFrozen(game) ? caption(i) :
         lotFishYield(game, i) + ' food/trip or wharf for ' + resources(lotPrice('wharf', game, i))
       const cove = button(title, detail, () => visit(i))
@@ -499,7 +507,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return cove
     })
     sheet(rapids ? 'Lower basin' : 'Two coves', '<p>' + catchStatus(game) +
-      (rapids ? '</p><p class="fine">The west eddy has more fish. The east quay needs no stone for a wharf.</p>' :
+      (rapids ? '</p><p class="fine">The west eddy has more fish. At a wharf, trade ' + bargeDeal() + '.</p>' :
         '</p><p class="fine">Each pier adds 4 fish at refill. A wharf lets you trade. Dismantle either to change plans.</p>'),
       [...choices, back()])
   }
@@ -550,8 +558,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return b
     })
     const debt = owed(game)
+    const work = convoyWork(game)
     const barrier = debt ? 'Owed at home · ' + debt
       : lotFrozen(game) ? 'Launch at thaw.'
+      : work ? work.detail
       : !lotWaterMillType(game) ? 'One wheel can cut planks or grind grain.'
       : !lotBridgeBuilt(game) ? 'A bridge opens the upper landing.'
       : lotHoused(game) < 10
@@ -559,11 +569,19 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           : lotBeds(game) < game.population + 2 ? 'Each house adds two beds.' : 'Welcome families at Basin landing.'
       : game.stock.food < game.population ? 'Keep enough food at home first.'
       : 'Launch from Upper landing.'
+    const links = []
+    if (work) {
+      const site = button(work.label + ' ›', '', () => visit(work.at))
+      site.dataset.workplace = String(work.at)
+      links.push(site, button('Back', '', () => modal.close()))
+    } else {
+      links.push(back())
+    }
     sheet('Upriver convoy',
       '<p>Send <b>one</b> cargo upriver. ' + barrier + '</p>' +
       '<p class="home-reserve">Food set aside here · ' + Math.min(game.stock.food, game.population) + '/' + game.population +
       ' · one per neighbor</p>',
-      [...steps, ...offers, back()])
+      [...steps, ...offers, ...links])
   }
 
   function confirmCargo(action: ReliefAction | ConvoyAction) {
@@ -998,6 +1016,18 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     render()
   }
 
+  // Catch the first chance to sail, even between two ticks at 6×. If
+  // the player elects to stay, don't stop again after every meal.
+  function offerLaunch() {
+    if (!rapids || run.offeredLaunch || !launchOptions(game).length) return false
+    run.offeredLaunch = true
+    paused = true
+    say('Convoy ready · Send now or keep preparing')
+    if (enabled && !document.hidden) sounds?.cue('welcome')
+    record('convoy ready')
+    return true
+  }
+
   function execute(o: LotOrder) {
     if (stale || modal.open) return false
     leaveParty()
@@ -1036,6 +1066,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       islandReply = firstLetter(o.action) + ' — ' + island
       say(lotHoused(game) < 10 ? 'First boat away · House 10 for the last boat' : 'First boat away · One more cargo')
     }
+    offerLaunch()
     save()
     render()
     return true
@@ -1043,7 +1074,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
 
   function dismantleInfo(i: number) {
     const d = lotDismantlePreview(game, i)
-    const name = lotPlans[d.building].name
+    const name = lotBuildingName(game, i, d.building)
     const refund = resources(d.salvage)
     const impacts: string[] = []
     if (d.building === 'house') {
@@ -1115,8 +1146,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         (lotsShortened ? ' · saves up to ' + savedPerTrip + 's/trip for ' + lotQty(lotsShortened, 'lots') : '')
     }
     if (b === 'waterMill') return 'Saw planks for houses and the raft. The wheel stops at freeze.'
-    if (b === 'gristMill') return 'Grow wheat for the canoes. Build a sawmill on land for planks.'
-    if (rapids && b === 'wharf') return 'Trade for supplies · give up ' + lotFishYield(game, i) + ' food/trip here'
+    if (b === 'gristMill') return game.logQuay && !game.plots[2].building
+      ? 'Grind wheat into food. Trade food for planks at East quay.'
+      : 'Grow wheat for the canoes. A land sawmill or wharf supplies planks.'
+    if (rapids && b === 'wharf') return 'Trade ' + bargeDeal() + ' · replaces fishing here'
     if (headland && b === 'wharf') {
       return 'Trade logs, stone or food · gives up ' + lotFishYield(game, i) + ' food/trip here' +
         (sites[i].naturalQuay ? ' · stone shelf saves 6 stone' : '')
@@ -1172,9 +1205,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return sites[i].fertile ? 'Wheat field · Rich loam! Yields 14 grain per harvest' : 'Wheat field · Yields 10 grain per harvest'
     }
     if (b === 'pier') {
-      const otherPier = headland && game.plots.some((pl, idx) =>
+      const otherPier = (headland || rapids) && game.plots.some((pl, idx) =>
         idx !== i && (pl.building === 'pier' || lotBusy(game, idx)?.plan === 'pier'))
-      if (headland) return lotFishYield(game, i) + ' food/trip · +4 fish next refill' +
+      if (headland || rapids) return lotFishYield(game, i) + ' food/trip · +4 fish next refill' +
         (otherPier ? ' · last cove, dismantle a pier to trade' : sites[i].naturalQuay ? ' · uses the natural quay' : '')
       return (
         'Fishing pier · Auto-catches +' +
@@ -1198,7 +1231,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const b = a as LotBuilding
       const costStr = resources(lotPrice(b, game, i))
       const confirming = previewAction === b
-      const title = confirming ? 'Confirm: Build ' + lotPlans[b].name : sites[i].terrain === 'rock' ? 'Build ' + lotPlans[b].name : lotPlans[b].name
+      const name = lotBuildingName(game, i, b)
+      const title = confirming ? 'Confirm: Build ' + name : sites[i].terrain === 'rock' ? 'Build ' + name : name
       let extra = ''
       if (b === 'granary') {
         const imp = granaryImpact(i)
@@ -1372,7 +1406,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           ? dismantleInfo(i)
           : previewAction
             ? previewInfo(i, previewAction)
-            : (game.plots[i].building ? lotPlans[game.plots[i].building!].name + ' · ' : '') + sites[i].name + ' · ' + caption(i)
+            : (game.plots[i].building ? lotBuildingName(game, i, game.plots[i].building!) + ' · ' : '') + sites[i].name + ' · ' + caption(i)
 
     const done = lotPillarsDone(game)
     const actions: HTMLButtonElement[] = relief
@@ -1604,7 +1638,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         (selected === i ? 'active ' : '') +
         (j ? 'working ' : '')
       markSite(pin, s, p, !!j)
-      pin.setAttribute('aria-label', s.name + ' · ' + (b ? lotPlans[b].name + ' · ' : '') + caption(i))
+      pin.setAttribute('aria-label', s.name + ' · ' + (b ? lotBuildingName(game, i, b) + ' · ' : '') + caption(i))
       pin.title = pin.ariaLabel || s.name
     })
 
@@ -1621,6 +1655,11 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const neededRelief = game.hunger > 0 || game.cold > 0
       const jobs = game.jobs.length
       lotTick(game)
+      if (offerLaunch()) {
+        save()
+        render()
+        return
+      }
       if ([0, 100, 200, 280].includes(lotDay(game))) {
         save()
         milestone()

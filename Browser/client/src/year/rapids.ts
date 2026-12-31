@@ -11,6 +11,7 @@ import {
   lotIssue,
   lotPrice,
   lotQty,
+  lotSitesFor,
   lotWaterMillType,
   lotWinterForecast,
   rapidsChuteLot,
@@ -101,21 +102,60 @@ export function rapidsStages(g: LotGame) {
 
 export function rapidsStatus(g: LotGame) {
   if (g.celebrated) return { ready: false, text: 'Convoy launched · Revisit ›' }
-  const ready = convoyChoices.some(action => !lotIssue(g, { at: rapidsLandingLot, action }))
+  const ready = launchOptions(g)
   const stages = rapidsStages(g)
   const doneCount = stages.filter(s => s.done).length
-  if (ready) return { ready: true, text: 'Portage open · Launch convoy at Upper landing ›' }
+  if (ready.length) return { ready: true, text: ready.length === 2 ? 'Choose a convoy to launch ›'
+    : ready[0] === 'sendFlourCanoes' ? 'Launch the canoes ›' : 'Launch the raft ›' }
   if (doneCount < 3) {
     const missing = stages.find(s => !s.done)!
     const tag = missing.key === 'mill'
       ? 'Harness the falls'
       : missing.key === 'bridge'
         ? 'Span the gorge'
-        : lotHoused(g) + '/10 housed'
+        : canWelcome(g) ? 'Welcome two at Basin landing' : lotHoused(g) + '/10 housed'
     return { ready: false, text: doneCount + '/3 steps · ' + tag + ' ›' }
   }
-  const detail = lotFrozen(g) ? 'Launch at thaw' : g.hunger || g.cold ? 'Meet urgent needs' : 'Gather convoy cargo'
-  return { ready: false, text: '3/3 open · ' + detail + ' ›' }
+  const detail = lotFrozen(g) ? 'River frozen' : g.hunger || g.cold ? 'Meet urgent needs' : 'Gather cargo'
+  return { ready: false, text: 'Convoy · ' + detail + ' ›' }
+}
+
+export function launchOptions(g: LotGame) {
+  if (g.celebrated || g.population < 10) return []
+  return convoyChoices.filter(action => !lotIssue(g, { at: rapidsLandingLot, action }))
+}
+
+// Link back to the real workplace. A shortcut never places an order or
+// changes the mill's standing instructions on the player's behalf.
+export function convoyWork(g: LotGame) {
+  if (g.celebrated || lotFrozen(g) || g.hunger || g.cold) return
+  const wharf = g.plots.findIndex(p => p.building === 'wharf')
+  if (!lotBridgeBuilt(g)) {
+    if (lotWaterMillType(g) !== 'gristMill' || g.stock.stone >= 4) return
+    if (wharf !== -1) return { at: wharf, label: 'Wharf trades', detail: 'Trade food for bridge supplies.' }
+    const quay = lotSitesFor(g).findIndex(s => s.naturalQuay)
+    if (g.logQuay && quay !== -1 && !g.plots[quay].building && !lotBusy(g, quay)) {
+      return { at: quay, label: 'East quay', detail: 'A log wharf can supply the bridge.' }
+    }
+    return
+  }
+  if (lotHoused(g) < 10 || !lotHasWaterPower(g) || launchOptions(g).length) return
+  const raft = lotPrice('sendTimberRaft', g, rapidsLandingLot)
+  const quarry = g.plots.findIndex(p => p.building === 'quarry' && p.brace && !p.rest)
+  if (quarry !== -1 && g.stock.planks < raft.planks! && g.stock.stone >= raft.stone!) {
+    return { at: quarry, label: 'Quarry orders', detail: 'Shoring can use 4 planks per trip.' }
+  }
+  const saw = g.plots.findIndex(p => p.autoSaw && (p.building === 'mill' || p.building === 'waterMill'))
+  const auto = saw !== -1 && !lotIssue(g, { at: saw, action: 'stopSaw' })
+  if (auto && g.stock.logs < raft.logs! && g.stock.planks >= raft.planks!) {
+    return { at: saw, label: 'Sawmill orders', detail: 'Auto-saw spends 2 logs per batch.' }
+  }
+  if (wharf !== -1 && !lotBusy(g, wharf)) {
+    const replacing = auto && !lotIssue(g, { at: wharf, action: 'tradePlanks' })
+    return { at: wharf, label: 'Wharf trades', detail: replacing
+      ? 'Auto-saw uses logs to replace traded planks.'
+      : 'Trade logs for food or food for planks and stone.' }
+  }
 }
 
 export function chuteStatus(g: LotGame) {

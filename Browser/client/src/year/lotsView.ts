@@ -28,6 +28,7 @@ import {
   lotFrozen,
   lotHallSite,
   lotHasWaterPower,
+  lotPrice,
   lotSeason,
   lotSites,
   rapidsChuteLot,
@@ -619,10 +620,16 @@ export class LotsView {
     this.mats.get('#f0d8a8')?.emissiveColor.set(0.16, 0.13, 0.08)
     this.mats.get('#f1ca78')?.emissiveColor.set(0.14, 0.11, 0.05)
 
-    // Warm round twilight lantern glow shared on the convoy bow.
-    const bowGlow = MeshBuilder.CreateSphere('Convoy glow', { diameterX: 1.5, diameterY: 0.75, diameterZ: 1.5, segments: 10 }, this.scene)
-    this.paint(bowGlow, root, 0, 0.96, 1.15, amber)
-    bowGlow.visibility = 0.24
+    // Warm round twilight lantern halos mounted directly on each vessel's bow lantern.
+    const raftGlow = MeshBuilder.CreateSphere('Raft lantern glow', { diameterX: 1.5, diameterY: 0.75, diameterZ: 1.5, segments: 10 }, this.scene)
+    this.paint(raftGlow, root, 0, 1.04, 1.18, amber)
+    raftGlow.visibility = 0.24
+    const canoeGlows = crewSpecs.map(([side], idx) => {
+      const glow = MeshBuilder.CreateSphere('Canoe lantern glow ' + idx, { diameterX: 1.05, diameterY: 0.56, diameterZ: 1.05, segments: 10 }, this.scene)
+      this.paint(glow, root, side, 0.54, side * 0.34 + 1.06, amber)
+      glow.visibility = 0.22
+      return glow
+    })
 
     for (const side of [-1, 1]) {
       this.box(wake, side * 0.95, 0.04, -1.55, 0.09, 0.025, 2.3, '#d0f5ee').rotation.y = side * 0.2
@@ -644,7 +651,7 @@ export class LotsView {
       group.parent = root
     }
     root.setEnabled(false)
-    return { root, moored, raft, canoes, wake, raftSweep, canoePaddles, bowGlow }
+    return { root, moored, raft, canoes, wake, raftSweep, canoePaddles, raftGlow, canoeGlows }
   }
 
   launch() {
@@ -979,12 +986,14 @@ export class LotsView {
     const b = p.building
     const stage = j?.plan ? Math.floor((j.age * 3) / (j.work + 2 * j.walk)) : -1
     const crop = !p.ripe || lotFrozen(g) ? 0 : p.ripe <= g.time ? 3 : p.ripe - g.time <= 25 ? 2 : 1
+    const logWharf = b === 'wharf' && !!lotPrice('wharf', g, i).logs
     const key = [
       this.colors,
       p.stock,
       p.cleared,
       stage,
       b,
+      logWharf,
       crop,
       !!p.brace,
       i === hearthLot ? lotBeds(g) - g.population : 0,
@@ -1102,12 +1111,32 @@ export class LotsView {
       this.ball(r, 0.35, 0.61, -0.94, 0.4, 0.11, 0.37, '#c7e4d8')
       this.box(r, -0.34, 0.26, -1.52, 0.38, 0.22, 0.34, '#8ecac1')
     } else if (b === 'wharf') {
-      for (let n = -2; n <= 2; n++) this.box(r, n * 0.5, 0.08, -0.45, 0.46, 0.48, 2.4, n % 2 ? '#867c72' : '#aca197')
-      this.box(r, 0, 0.22, -1.68, 2.52, 0.16, 0.14, timber)
-      for (const bx of [-0.98, 0.98]) this.cone(r, bx, 0.38, -1.46, 0.2, 0.36, '#484c50', 0.16)
-      this.house(r, -0.65, 0.55, 0.68, '#315861')
-      this.box(r, 0.85, 0.44, -0.7, 0.68, 0.44, 0.58, straw)
-      this.box(r, 0.85, 0.74, -0.7, 0.52, 0.22, 0.42, '#c58a4c')
+      if (logWharf) {
+        // Rustic log-crib river quay (built from timber logs rather than dressed stone).
+        for (const side of [-1.06, 1.06]) {
+          for (let tier = 0; tier < 2; tier++) {
+            this.cone(r, side, -0.02 + tier * 0.22, -0.52, 0.24, 2.35, tier ? '#8d5b37' : '#6c4228', 0.24).rotation.x = Math.PI / 2
+          }
+        }
+        for (let n = 0; n < 9; n++) {
+          this.box(r, 0, 0.24, 0.56 - n * 0.27, 2.28, 0.12, 0.23, n % 2 ? '#b88450' : '#a47040')
+        }
+        for (const bx of [-0.96, 0.96]) {
+          this.cone(r, bx, 0.28, -1.62, 0.22, 0.84, timber, 0.2)
+          this.cone(r, bx, 0.22, -0.6, 0.2, 0.68, timber, 0.18)
+        }
+        this.box(r, -0.62, 0.58, 0.42, 1.18, 0.72, 0.96, '#a97444')
+        this.box(r, -0.62, 1.02, 0.42, 1.38, 0.12, 1.18, this.colors === 3 ? '#ecf1ed' : '#4a6b5e').rotation.x = -0.18
+        for (let n = 0; n < 2; n++) this.ball(r, 0.68 + n * 0.34, 0.44, -0.62, 0.38, 0.36, 0.36, straw)
+        this.cone(r, 0.78, 0.48, -1.16, 0.34, 0.44, '#7d4d2e', 0.36)
+      } else {
+        for (let n = -2; n <= 2; n++) this.box(r, n * 0.5, 0.08, -0.45, 0.46, 0.48, 2.4, n % 2 ? '#867c72' : '#aca197')
+        this.box(r, 0, 0.22, -1.68, 2.52, 0.16, 0.14, timber)
+        for (const bx of [-0.98, 0.98]) this.cone(r, bx, 0.38, -1.46, 0.2, 0.36, '#484c50', 0.16)
+        this.house(r, -0.65, 0.55, 0.68, '#315861')
+        this.box(r, 0.85, 0.44, -0.7, 0.68, 0.44, 0.58, straw)
+        this.box(r, 0.85, 0.74, -0.7, 0.52, 0.22, 0.42, '#c58a4c')
+      }
     } else if (b === 'quarry') {
       this.shadow(r, 0, 0, 2.9, 2.3)
       for (let n = 0; n < 6; n++) this.box(r, Math.sin(n * 1.4), 0.25 + n * 0.06, Math.cos(n * 1.4) * 0.7, 0.85, 0.65 + n * 0.14, 0.72, n % 2 ? '#747985' : '#afb2ae')
@@ -1243,7 +1272,7 @@ export class LotsView {
 
   private rapidsVoyage(g: LotGame, seconds: number, elapsed: number) {
     if (!this.convoyRig) return
-    const { root, moored, raft, canoes, wake, raftSweep, canoePaddles, bowGlow } = this.convoyRig
+    const { root, moored, raft, canoes, wake, raftSweep, canoePaddles, raftGlow, canoeGlows } = this.convoyRig
     const final = this.gathering
     const leaving = final || this.departing
     const choice = g.convoy?.action
@@ -1261,7 +1290,8 @@ export class LotsView {
     moored.setEnabled(!leaving && !choice)
     raft.setEnabled(leaving && choice === 'sendTimberRaft')
     canoes.setEnabled(leaving && choice === 'sendFlourCanoes')
-    bowGlow.setEnabled(leaving)
+    raftGlow.setEnabled(leaving && choice === 'sendTimberRaft')
+    canoeGlows.forEach(glow => glow.setEnabled(leaving && choice === 'sendFlourCanoes'))
     if (leaving) {
       const stroke = this.motion ? Math.sin(seconds * 3.8) : 0
       const dip = this.motion ? Math.cos(seconds * 3.8) : 0
@@ -1273,8 +1303,10 @@ export class LotsView {
         paddle.rotation.x = -0.35 + 0.58 * s
         paddle.rotation.z = (idx === 0 ? -1 : 1) * (0.24 + 0.12 * d)
       })
-      bowGlow.position.set(0, choice === 'sendTimberRaft' ? 1.04 : 0.62, 1.12)
-      bowGlow.visibility = 0.24 + (this.motion ? 0.04 * Math.sin(seconds * 5.2) : 0)
+      raftGlow.visibility = 0.24 + (this.motion ? 0.04 * Math.sin(seconds * 5.2) : 0)
+      canoeGlows.forEach((glow, idx) => {
+        glow.visibility = 0.22 + (this.motion ? 0.035 * Math.sin(seconds * 5.2 + idx * 1.7) : 0)
+      })
     }
     wake.setEnabled(t > 0.04 && t < 0.96)
     wake.scaling.z = 0.25 + Math.sin(t * Math.PI)

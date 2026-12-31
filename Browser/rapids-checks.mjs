@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
+import { rapidsRoute } from './rapids-routes.mjs'
 import { bridgeDeck, followApproach, granaryTrip, rapidsApproach } from './client/src/year/coast.ts'
 import {
   freshLots,
   hearthLot,
-  isStandingWood,
   lotAdvance,
   lotApply,
-  lotBeds,
-  lotBridgeBuilt,
   lotBridgePreview,
+  lotBuildingName,
   lotBuilt,
   lotBuiltCount,
   lotBusy,
@@ -16,13 +15,11 @@ import {
   lotDismantlePreview,
   lotFrozen,
   lotHasWaterPower,
-  lotHoused,
   lotIssue,
-  lotNeeds,
   lotOptions,
   lotPrice,
   lotReplay,
-  lotSeason,
+  lotSalvage,
   lotSitesFor,
   lotWalk,
   lotWaterMillType,
@@ -39,6 +36,8 @@ import {
   convoyForecast,
   convoyOffer,
   convoyRisk,
+  convoyWork,
+  launchOptions,
   rapidsOutcome,
   rapidsStages,
   rapidsStatus,
@@ -105,7 +104,13 @@ for (const bridge of [false, true]) {
   assert.deepEqual(lotPrice('waterMill', g, rapidsChuteLot), { logs: 6 })
   assert.deepEqual(lotPrice('gristMill', g, rapidsChuteLot), { logs: 6 })
   assert.deepEqual(lotPrice('bridge', g, rapidsSpanLot), { planks: 6, stone: 4 })
-  assert.deepEqual(lotPrice('wharf', g, 2), { planks: 4 }, 'East quay is natural quay')
+  assert.deepEqual(lotPrice('wharf', g, 2), { logs: 5 })
+  assert.equal(lotBuildingName(g, 2, 'wharf'), 'Log wharf')
+  assert.deepEqual(lotSalvage('wharf', g, 2), { logs: 2 })
+  assert.deepEqual(lotPrice('wharf', g, 1), { stone: 6, planks: 6 }, 'Only East quay gets the log wharf')
+  const original = structuredClone(g)
+  delete original.logQuay
+  assert.deepEqual(lotPrice('wharf', original, 2), { planks: 4 }, 'Existing logbooks keep the original terms')
 
   // Build Water sawmill -> produces 6 planks per 2 logs in 10s work, pauses when frozen
   assert(lotApply(g, { at: rapidsChuteLot, action: 'waterMill' }))
@@ -206,140 +211,10 @@ for (const bridge of [false, true]) {
   assert.equal(g.stock.logs, 2, 'Driftwood recovers logs at Basin landing')
 }
 
-// 5. Three distinct full winning routes from fresh t=0 (verified with exact lotReplay!)
-function runStrategy(mode, { sharedOpening = false, tradeSurplus = false } = {}) {
-  const g = freshLots('rapids')
-  const trace = { version: 1, base: structuredClone(g), orders: [] }
-  const act = (at, action) => {
-    if (lotIssue(g, { at, action })) return false
-    assert(lotApply(g, { at, action }))
-    trace.orders.push({ at, action, time: g.time })
-    return true
-  }
-
-  if (sharedOpening) {
-    assert(act(1, 'pier') && act(5, 'cut'))
-    lotAdvance(g, 1)
-    assert(act(11, 'cut'))
-    lotAdvance(g, 1)
-    assert(act(14, 'cut'))
-    lotAdvance(g, 20)
-  }
-
-  let switched = false
-  for (let t = 0; t < 1600 && !g.celebrated; t++) {
-    // Welcome neighbors as soon as beds & food/flour allow
-    if (g.population < 10 && lotBeds(g) >= g.population + 2) {
-      act(hearthLot, 'inviteBread') || act(hearthLot, 'invite')
-    }
-    // Try launching target convoy once ready
-    if (mode === 'watermill_raft') {
-      if (act(rapidsLandingLot, 'sendTimberRaft')) break
-    } else {
-      if (act(rapidsLandingLot, 'sendFlourCanoes')) break
-    }
-
-    if (mode === 'watermill_raft') {
-      // Water sawmill + shored Quarry + West eddy pier + Wood yard -> Timber & stone raft (0 fields, 0 ovens, 0 wharves!)
-      if (!lotBuilt(g, 'pier') && !lotBusy(g, 1)) act(1, 'pier')
-      if (!lotBuilt(g, 'waterMill') && !lotBusy(g, rapidsChuteLot)) act(rapidsChuteLot, 'waterMill')
-      if (!lotBuilt(g, 'yard') && !lotBusy(g, 14) && lotBuilt(g, 'waterMill')) act(14, 'yard')
-      if (!lotBuilt(g, 'quarry') && !lotBusy(g, rapidsBluffLot) && lotBuilt(g, 'waterMill')) act(rapidsBluffLot, 'quarry')
-      if (lotBuilt(g, 'quarry') && !g.plots[rapidsBluffLot].brace && g.stock.planks >= 10) act(rapidsBluffLot, 'brace')
-      if (!lotBridgeBuilt(g) && !lotBusy(g, rapidsSpanLot) && lotBuilt(g, 'quarry')) act(rapidsSpanLot, 'bridge')
-      if (lotBeds(g) < 10) {
-        for (const at of [4, 3, 10, 9]) {
-          if (!g.plots[at].building && !lotBusy(g, at) && g.stock.planks >= 4 && (lotBridgeBuilt(g) || at < 8)) {
-            if (act(at, 'house')) break
-          }
-        }
-      }
-      if (!lotFrozen(g) && g.stock.logs < 16) {
-        for (const w of [5, 11, 15]) if (act(w, 'cut')) break
-      }
-      if (lotFrozen(g) && g.stock.food < lotNeeds(g).winterFood) act(1, 'ice') || act(2, 'ice')
-      if (!lotFrozen(g) && g.stock.food < 14 && g.catchLeft > 0) act(2, 'fish')
-    } else if (mode === 'gristmill_canoes') {
-      // Gristmill + 3 fertile wheat fields + East quay natural wharf (tradeFood for 4 stone!) -> Flour & provision canoes (0 quarries!)
-      if (!lotBuilt(g, 'pier') && !lotBusy(g, 1)) act(1, 'pier')
-      if (!lotBuilt(g, 'field') && !lotBusy(g, 3)) act(3, 'field')
-      if (!lotBuilt(g, 'gristMill') && !lotBusy(g, rapidsChuteLot)) act(rapidsChuteLot, 'gristMill')
-      if (!lotBuilt(g, 'mill') && !lotBusy(g, 4) && lotBuilt(g, 'gristMill')) act(4, 'mill')
-      if (!lotBuilt(g, 'wharf') && !lotBusy(g, 2) && lotBuilt(g, 'mill')) act(2, 'wharf')
-      // Export food at East quay natural wharf for the 4 stone needed for Portage bridge (ZERO quarry!)
-      if (lotBuilt(g, 'wharf') && !lotBridgeBuilt(g) && g.stock.stone < 4 && g.stock.food >= 20) act(2, 'tradeFood')
-      // Selling spare planks helps only if the mill leaves logs for the canoes.
-      if (tradeSurplus && lotHoused(g) >= 10 && g.tradesDone === 1 && !lotBusy(g, 2)) {
-        if (g.plots[4].autoSaw) act(4, 'stopSaw')
-        act(2, 'tradePlanks')
-      }
-      if (!lotBridgeBuilt(g) && !lotBusy(g, rapidsSpanLot) && g.stock.stone >= 4) act(rapidsSpanLot, 'bridge')
-      // Plant rich upland wheat fields once bridge is open
-      if (lotBridgeBuilt(g)) {
-        if (!g.plots[9].building && !lotBusy(g, 9)) act(9, 'field')
-        if (!g.plots[13].building && !lotBusy(g, 13)) act(13, 'field')
-        if (!lotBuilt(g, 'yard') && !lotBusy(g, 14)) act(14, 'yard')
-      }
-      if (lotBeds(g) < 10 && lotBridgeBuilt(g)) {
-        // Clear East pine or build on Bridge head & cleared woodlots so all 3 fertile fields stay wheat!
-        for (const at of [10, 5, 11, 15]) {
-          const s = rapidsSites[at]
-          if (s.terrain === 'woods' && !g.plots[at].cleared && !g.plots[at].building && !lotBusy(g, at) && lotBeds(g) < 10) {
-            if (act(at, 'clear')) break
-          } else if ((s.terrain === 'land' || g.plots[at].cleared) && !g.plots[at].building && !lotBusy(g, at)) {
-            if (act(at, 'house')) break
-          }
-        }
-      }
-      // Pause gristMill once food is plentiful so 16 grain accumulates cleanly for Flour & provision canoes!
-      if (lotBuilt(g, 'gristMill') && !g.plots[rapidsChuteLot].rest && g.stock.food >= 52 && g.stock.grain < 18) {
-        act(rapidsChuteLot, 'pause')
-      } else if (lotBuilt(g, 'gristMill') && g.plots[rapidsChuteLot].rest && g.stock.food < 46) {
-        act(rapidsChuteLot, 'pause')
-      }
-      if (!lotFrozen(g) && g.stock.logs < 14) {
-        for (const w of [5, 11, 14, 15]) if (act(w, 'cut')) break
-      }
-      if (lotFrozen(g) && g.stock.food < lotNeeds(g).winterFood) act(1, 'ice')
-    } else if (mode === 'retool_switch') {
-      // Open with Water sawmill to boom planks & build Portage bridge + 4 houses, then RETOOL Mill chute -> Gristmill -> Flour canoes!
-      if (!lotBuilt(g, 'pier') && !lotBusy(g, 1)) act(1, 'pier')
-      if (!switched && !lotHasWaterPower(g) && !lotBusy(g, rapidsChuteLot)) act(rapidsChuteLot, 'waterMill')
-      if (!lotBuilt(g, 'wharf') && !lotBusy(g, 2) && lotBuilt(g, 'waterMill')) act(2, 'wharf')
-      if (lotBuilt(g, 'wharf') && !lotBridgeBuilt(g) && g.stock.stone < 4 && g.stock.food >= 20) act(2, 'tradeFood')
-      if (!lotBridgeBuilt(g) && !lotBusy(g, rapidsSpanLot) && g.stock.stone >= 4) act(rapidsSpanLot, 'bridge')
-      if (lotBeds(g) < 10 && lotBridgeBuilt(g)) {
-        for (const at of [4, 10, 5, 11]) {
-          const s = rapidsSites[at]
-          if (s.terrain === 'woods' && !g.plots[at].cleared && !g.plots[at].building && !lotBusy(g, at)) {
-            if (act(at, 'clear')) break
-          } else if ((s.terrain === 'land' || g.plots[at].cleared) && !g.plots[at].building && !lotBusy(g, at)) {
-            if (act(at, 'house')) break
-          }
-        }
-      }
-      if (!g.plots[3].building && !lotBusy(g, 3) && lotBuilt(g, 'waterMill')) act(3, 'field')
-      if (lotBridgeBuilt(g) && !g.plots[9].building && !lotBusy(g, 9)) act(9, 'field')
-      if (lotBridgeBuilt(g) && !g.plots[13].building && !lotBusy(g, 13)) act(13, 'field')
-      // Retool Water sawmill -> Gristmill once bridge & 10 beds are built!
-      if (!switched && lotBridgeBuilt(g) && lotBeds(g) >= 10 && lotWaterMillType(g) === 'waterMill' && !lotBusy(g, rapidsChuteLot)) {
-        if (act(rapidsChuteLot, 'remove')) switched = true
-      }
-      if (switched && !lotHasWaterPower(g) && !lotBusy(g, rapidsChuteLot)) act(rapidsChuteLot, 'gristMill')
-      if (switched && lotBuilt(g, 'gristMill') && !g.plots[rapidsChuteLot].rest && g.stock.food >= 52 && g.stock.grain < 18) {
-        act(rapidsChuteLot, 'pause')
-      }
-      if (!lotFrozen(g) && g.stock.logs < 14) {
-        for (const w of [5, 11, 14, 15]) if (act(w, 'cut')) break
-      }
-      if (lotFrozen(g) && g.stock.food < lotNeeds(g).winterFood) act(1, 'ice')
-    }
-    lotAdvance(g, 1)
-  }
-
-  assert(g.celebrated > 0, `Route ${mode} did not win within 1600s (pop=${g.population}/${lotBeds(g)}, bridge=${lotBridgeBuilt(g)}, mill=${lotWaterMillType(g)}, stock=${JSON.stringify(g.stock)})`)
-  assert.deepEqual(lotReplay(trace, g.time), g, `Exact replay failed for ${mode}`)
-  return g
+// 5. Six winning routes from fresh t=0 with exact order replay.
+function runStrategy(mode, options) {
+  const trace = rapidsRoute(mode, options)
+  return lotReplay(trace, trace.orders.at(-1).time)
 }
 
 const raftWin = runStrategy('watermill_raft')
@@ -370,9 +245,47 @@ const traded = runStrategy('gristmill_canoes', { sharedOpening: true, tradeSurpl
 assert(traded.tradesDone > flourVillage.tradesDone)
 assert(traded.time < flourVillage.time, 'The late barge can bring launch forward')
 
+// The gristmill can supply either expedition without ever needing a saw.
+for (const [mode, shipment, trips] of [
+  ['flour_trade', 'sendFlourCanoes', 3], ['import_raft', 'sendTimberRaft', 5],
+]) {
+  const imported = runStrategy(mode, { sharedOpening: true })
+  assert.equal(imported.tradesDone, trips)
+  assert.equal(imported.convoy.action, shipment)
+  assert.equal(imported.convoy.mill, 'gristMill')
+  for (const b of ['mill', 'quarry', 'waterMill']) assert(!lotBuilt(imported, b))
+  assert.equal(imported.lastHard, 0)
+  assert.equal(imported.arrival.woodsKept, 1)
+  assert.equal(lotYear(imported), 2)
+}
+
 const retoolWin = runStrategy('retool_switch')
 assert.equal(retoolWin.convoy?.action, 'sendFlourCanoes')
 assert.equal(retoolWin.convoy?.mill, 'gristMill')
+
+// The same ten neighbors can still change course after the thaw. Two
+// additional flour barges cost food and bring the raft forward.
+{
+  const canoes = rapidsRoute('flour_trade')
+  const pivot = rapidsRoute('spring_raft')
+  const fork = canoes.orders.at(-2).time
+  const atFork = lotReplay(canoes, fork)
+  assert.deepEqual(lotReplay(pivot, fork), atFork)
+  assert.equal(atFork.population, 10)
+  assert.equal(convoyWork(atFork)?.at, 2)
+  assert.deepEqual(launchOptions(atFork), [])
+  const send = pivot.orders.at(-1)
+  assert.equal(send.action, 'sendTimberRaft')
+  const ready = lotReplay({ ...pivot, orders: pivot.orders.slice(0, -1) }, send.time)
+  assert.deepEqual(launchOptions(ready), ['sendTimberRaft'])
+  assert.equal(convoyWork(ready), undefined)
+  assert.deepEqual(pivot.orders.filter(o => o.time > fork).map(o => o.action), ['tradeFood', 'tradeFood', send.action])
+  const raft = lotReplay(pivot, send.time)
+  const flour = lotReplay(canoes, canoes.orders.at(-1).time)
+  assert.equal(flour.convoy.action, 'sendFlourCanoes')
+  assert(raft.time < flour.time)
+  assert(raft.stock.food < flour.stock.food)
+}
 
 // Check presentation helpers
 {
