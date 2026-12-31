@@ -1,8 +1,8 @@
 # Active question — Can you see and hear the village at work?
 
-**December 31 · A few presentation passes.** The latest recorded headland sent building supplies at 416s and provisions at 584s after one warm winter, two piers, 30 bread and no barge trades. Eight orders followed the first boat. The recording shows decisions, not how they felt. Keep the rules and compare with the same village on `EE89FA51EC0C`.
+**December 31 · [Playable on the headland](http://127.0.0.1:5180/seasons/?level=5).** Simon sent building supplies at 416s and provisions at 584s after one warm winter, two piers, 30 bread baked and no barge trades. Eight orders followed the first boat. Replaying the orders on the new presentation still yields the same village as `EE89FA51EC0C`.
 
-Can the player pick out a working shop, tell when a delivery is close and recognize the change of season without opening a sheet? Try readable work progress, distinctive movement and an arrangement of the existing score that follows village life. Preserve the map and generous touch targets. Reject effects that compete with orders or make 6× play noisy. Check an ordinary phone-sized run, desktop, mute and reduced motion. If the second sailing still feels like waiting, presentation alone cannot settle that question.
+Can the player pick out a working shop, tell when a delivery is close and recognize the change of season without opening a sheet? Follow a first cut, then try to spot a returning worker in a busy village. Keep the delivery highlight and named receipt. Independent play at 6× caught the receipt but the dark ring vanished into the spruce. The revised ring has a pale rim. Check whether the movement and music stay comfortable over a whole season. If preparing the second boat still feels like waiting, presentation alone cannot settle that question.
 
 ## Previous comparison — Would a different coast change the village?
 

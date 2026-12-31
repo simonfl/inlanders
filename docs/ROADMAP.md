@@ -1,6 +1,6 @@
 # Les Habitants — roadmap
 
-**December 30 · [Pointe-aux-Roches is playable](POINTE_REVIEW.md).** The richest fishing and cheapest wharf compete for the same cove. Two boats carry aid to island families. Players can choose different cargoes or skip trade altogether. Independent play showed real winter recovery and a weaker reason to rethink the second sailing. Hold further expansion until Simon plays. If the first boat leaves little to decide, test a second need that depends on what the island received.
+**December 31 · Make work visible on the coast.** Simon's [Pointe-aux-Roches](POINTE_REVIEW.md) village kept two fishing piers and sent two different cargoes without a wharf. Eight more orders followed the first sailing. Keep the freedom to trade or feed the village locally. The presentation pass makes the work behind each delivery easier to follow. The trace alone can't tell us if preparing the second boat was fun. Hold expansion until we know more. If the second voyage felt repetitive, try a remaining need that depends on what the island received.
 
 **December 30 · Keep the land decisions in The long lots.** Simon enjoyed filling the village and then making room, weighing woodland against log production, and trading by barge. Preserve the freedom to repurpose a working lot and the chance to trade a surplus for something needed locally. Retire the rule that free land should always last through the first winter. See the [playthrough and comparison](NEXT_CHUNKS.md).
 

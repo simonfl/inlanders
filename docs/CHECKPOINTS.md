@@ -1,3 +1,11 @@
+# Outcome274 — Watch the village work
+
+December 31 · [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5) and [The long lots](http://127.0.0.1:5180/seasons/?level=4) · `829212c` · browser `8B72C287DF94`. Working lots show progress. Villagers carry recognizable loads, the tray names incoming deliveries, and the destination stock lights up. The coast has seasonal lighting, distinct tools, workshop details, shore ambience and seasonal arrangements of the existing score. Winter road gained hearth and pass fires, cabin detail and dusk lighting. No changes to orders, economy or saves.
+
+**Keep and revise.** Independent touch play on `29aa60a` / `7458A794B6EF` followed Jeanne's cut at Spruce bluff through a 6× delivery. The message and stock change from 6 to 10 logs read clearly. The empty progress ring blended into foliage. Added an ivory rim and checked the revised marker. Removed the gulls after they read as white lines. Moved the blade to the front edge of the bench after the roof hid it at desktop zoom.
+
+**Evidence.** Scripted replays of Simon's 60 Level 4 orders and 34 Level 5 orders matched the original endings at 842s (`f94096a7`) and 584s (`afa300ee`). Checked isolated Chrome with phone and desktop layouts, all five offline entries, reduced motion, mute, effects only and tab suspension. Audio output was measured in the browser. Physical iPhone presentation, speaker balance and player preference remain unverified.
+
 # Outcome273 — Pointe-aux-Roches
 
 December 30 · [Level 5](http://127.0.0.1:5180/seasons/?level=5) · `fe2129d` · browser `EE89FA51EC0C`. Six housed neighbors can launch the first boat to Île aux Pommiers and ten can launch the last. Send provisions or building supplies from Point landing. Compare what remains at home and how many winter nights look safe. West cove offers seven food per pier trip or a wharf for four planks. East offers four food or a wharf for six planks and six stone. Neither is compulsory. The story records both cargoes.
