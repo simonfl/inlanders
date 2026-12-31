@@ -1,5 +1,7 @@
 # Active question — Can you see and hear the village at work?
 
+**Follow-up · Three polish passes from `E63D21126683`.** Follow one neighbor from the landing to a shop and back, then change levels or silence the music on a small phone. A work trip can be hard to follow because the worker disappears inside a roof, or because the interface draws attention away. Improve the paths and workplaces, simplify the sheets and tune the cues, then watch an independent run. Keep the same decisions, order timing and saves. Reject changes that bury the map, make tapping harder or turn 6× into a barrage of cues. Budget one session.
+
 **December 31 · [Playable on the headland](http://127.0.0.1:5180/seasons/?level=5).** Simon sent building supplies at 416s and provisions at 584s after one warm winter, two piers, 30 bread baked and no barge trades. Eight orders followed the first boat. Replaying the orders on the new presentation still yields the same village as `EE89FA51EC0C`.
 
 Can the player pick out a working shop, tell when a delivery is close and recognize the change of season without opening a sheet? Follow a first cut, then try to spot a returning worker in a busy village. Keep the delivery highlight and named receipt. Independent play at 6× caught the receipt but the dark ring vanished into the spruce. The revised ring has a pale rim. Check whether the movement and music stay comfortable over a whole season. If preparing the second boat still feels like waiting, presentation alone cannot settle that question.

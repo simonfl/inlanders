@@ -11,7 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { coastWalk, headlandShoreZ, landingSpot, pointFork } from './coast.ts'
+import { approach, coastWalk, followApproach, headlandShoreZ, landingSpot, pointFork, terraceRoad, terraceShoreZ } from './coast.ts'
 import {
   headlandSites,
   hearthLot,
@@ -31,7 +31,6 @@ import {
 } from './longLots.ts'
 
 const rand = (i: number) => Math.abs(Math.sin(i * 478.13 + 16.7) * 1943.88) % 1
-const terraceShoreZ = (x: number) => -5.3 + 0.45 * Math.sin(x * 0.28)
 const leaf = ['#7fa860', '#709040', '#cf7735', '#95b2ae']
 const grass = ['#a7bc76', '#b0b565', '#c8a35e', '#ebf2f5']
 const spruce = ['#316552', '#2a5c4c', '#3c634f', '#426e72']
@@ -102,6 +101,9 @@ export class LotsView {
   private overview?: { target: Vector3; zoom: number }
   zoom = 1
   private readonly sites: LotSite[]
+  private readonly paths: LotPoint[][]
+  private lanes?: TransformNode
+  private laneKey = -1
 
   private shoreZ(x: number) {
     return this.headland ? headlandShoreZ(x) : terraceShoreZ(x)
@@ -112,6 +114,7 @@ export class LotsView {
     public readonly headland = false
   ) {
     this.sites = headland ? headlandSites : lotSites
+    this.paths = this.sites.map(site => approach(site, headland))
     this.engine = new Engine(canvas, true, { stencil: true }, true)
     this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75))
     this.scene = new Scene(this.engine)
@@ -386,13 +389,10 @@ export class LotsView {
   }
 
   private elevation(z: number) {
-    if (this.headland) {
-      if (z <= -2.2) return 0
-      if (z < -1.7) return (z + 2.2) * 0.28
-      if (z > 5.8 && z < 6.6) return 0.14 + (z - 5.8) * 0.25
-    }
-    if (z < -2.4) return 0
-    if (z < 6.0) return 0.14
+    if (z <= -2.2) return 0
+    if (z < -1.7) return (z + 2.2) * 0.28
+    if (z <= 5.8) return 0.14
+    if (z < 6.6) return 0.14 + (z - 5.8) * 0.25
     return 0.34
   }
 
@@ -536,14 +536,29 @@ export class LotsView {
     }
   }
 
-  private house(r: TransformNode, x: number, z: number, s: number, roof: string) {
+  private house(r: TransformNode, x: number, z: number, s: number, roof: string, cottage = false) {
     this.shadow(r, x, z, 2.55 * s, 1.92 * s)
     this.box(r, x, 0.52 * s, z, 2.1 * s, 1.04 * s, 1.46 * s, '#efd6aa')
     this.box(r, x, 0.12 * s, z, 2.2 * s, 0.21 * s, 1.56 * s, '#94836e')
     for (const side of [-1, 1]) {
-      this.box(r, x, 1.31 * s, z + side * 0.44 * s, 2.45 * s, 0.13 * s, 1.24 * s, this.colors === 3 ? '#ecf1ed' : roof).rotation.x = side * 0.75
+      const shingles = this.colors === 3 ? '#ecf1ed' : roof
+      this.box(r, x, 1.31 * s, z + side * 0.44 * s, 2.45 * s, 0.13 * s, 1.24 * s, shingles).rotation.x = side * 0.75
+      if (cottage) {
+        // Stepped shingle courses and a shutter flank each lit casement.
+        this.box(r, x, 1.48, z + side * 0.34, 2.47, 0.1, 0.83, shingles).rotation.x = side * 0.75
+        this.box(r, x + side * 0.42, 0.61, z - 0.8, 0.12, 0.51, 0.09, '#335c54')
+      }
       this.box(r, x + side * 0.66 * s, 0.62 * s, z - 0.75 * s, 0.39 * s, 0.43 * s, 0.08 * s, amber)
       this.box(r, x + side * 1.0 * s, 0.62 * s, z - 0.74 * s, 0.11 * s, 1.08 * s, 0.09 * s, timber)
+    }
+    if (cottage) {
+      // A single small dormer breaks the expanse of roof at phone scale.
+      this.box(r, x - 0.37, 1.42, z - 0.59, 0.51, 0.47, 0.53, '#f3dfb0')
+      this.box(r, x - 0.37, 1.42, z - 0.87, 0.29, 0.29, 0.04, '#3b5449')
+      for (const sign of [-1, 1]) {
+        this.box(r, x - 0.37 + sign * 0.17, 1.71, z - 0.58, 0.46, 0.11, 0.75,
+          this.colors === 3 ? '#dee8ee' : '#634235').rotation.z = -sign * 0.65
+      }
     }
     // Roof ridge beam, stone doorstep slab, and neatly stacked firewood rack beside the gable.
     this.box(r, x, 1.71 * s, z, 2.48 * s, 0.1 * s, 0.12 * s, '#5b3a26')
@@ -555,24 +570,37 @@ export class LotsView {
     for (let i = 0; i < 5; i++) this.box(r, x, (1.05 + 0.13 * i) * s, z, 2.08 * s, 0.14 * s, (1.38 - i * 0.27) * s, '#c29765')
   }
 
+  private track(parent: TransformNode, path: LotPoint[], width: number, lane = false) {
+    const edges = [-1, 1].map(side => path.map((p, i) => {
+      const a = path[Math.max(0, i - 1)]
+      const b = path[Math.min(i + 1, path.length - 1)]
+      const d = side * (width + 0.024 * Math.sin(i * 2)) / lotDist(a, b)
+      const z = p.z - (b.x - a.x) * d
+      return new Vector3(p.x + (b.z - a.z) * d, this.elevation(z) + (lane ? 0.024 : 0.034), z)
+    }))
+    this.paint(MeshBuilder.CreateRibbon('Footpath', { pathArray: edges, sideOrientation: Mesh.DOUBLESIDE }, this.scene),
+      parent, 0, 0, 0, this.colors === 3 ? '#acbcc6' : lane ? '#b49565' : '#bb986a')
+  }
+
+  private footpaths(g: LotGame) {
+    const key = g.plots.reduce((mask, p, i) => p.building ? mask | (1 << i) : mask, this.colors << 20)
+    if (key === this.laneKey) return
+    this.laneKey = key
+    this.lanes?.dispose()
+    const lanes = this.lanes = new TransformNode('Worn paths', this.scene)
+    g.plots.forEach((p, i) => {
+      if (!p.building || (this.headland && this.sites[i].terrain === 'shore')) return
+      this.track(lanes, this.paths[i], 0.145, true)
+    })
+    this.merge(lanes)
+  }
+
   private headlandTracks(parent: TransformNode, snow: boolean) {
-    // A narrow packed path follows the elevation breaks instead of floating over the beach.
-    const track = (path: LotPoint[], width: number) => {
-      const edges = [-1, 1].map(side => path.map((p, i) => {
-        const a = path[Math.max(0, i - 1)]
-        const b = path[Math.min(i + 1, path.length - 1)]
-        const d = side * (width + 0.04 * Math.sin(i * 2)) / lotDist(a, b)
-        const z = p.z - (b.x - a.x) * d
-        return new Vector3(p.x + (b.z - a.z) * d, this.elevation(z) + 0.021, z)
-      }))
-      this.paint(MeshBuilder.CreateRibbon('Footpath', { pathArray: edges, sideOrientation: Mesh.DOUBLESIDE }, this.scene),
-        parent, 0, 0, 0, snow ? '#c2d3db' : '#d9b882')
-    }
-    track([
+    this.track(parent, [
       this.sites[1], { x: -5.1, z: -3.38 }, { x: -3.3, z: -3.03 }, pointFork,
       { x: 2.8, z: -3.15 }, { x: 4.2, z: -3.63 }, this.sites[2],
     ], 0.19)
-    track([
+    this.track(parent, [
       { x: -0.32, z: -7.1 }, { x: -0.52, z: -6.1 }, { x: -0.24, z: -4.9 }, pointFork,
       { x: 0, z: -2.2 }, { x: 0, z: -1.7 }, { x: 0.16, z: -0.3 }, { x: 0.13, z: 0.7 },
       { x: -0.25, z: 2.3 }, { x: 0, z: 3.28 },
@@ -682,8 +710,8 @@ export class LotsView {
         this.box(deco, x, 0.62, z, 1.2 + rand(i), 1.1 + rand(i + 20) * 1.5, 1.55, k === 3 ? '#c1d2dc' : i % 2 ? '#7b828a' : '#656d76').rotation.z = 0.12
       }
     } else {
-      // Classic New France long-lot visual cues: a valley coastal road (Chemin du Roy) + subtle parcel hedgerows!
-      this.box(deco, 0, 0.16, -2.0, 23, 0.025, 0.72, k === 3 ? '#cad9e2' : '#d2b682')
+      this.track(deco, Array.from({length: 35}, (_, i) => terraceRoad((i - 17) * 0.82)), 0.24)
+      this.track(deco, [{x: 0, z: -4.35}, {x: -0.21, z: -3.2}, {x: -0.08, z: -2.2}, terraceRoad(0)], 0.21)
       // Subtle north–south ribbon-lot dividers between the five long-lot columns.
       for (const x of [-6.6, -2.2, 2.2, 6.6]) {
         this.box(deco, x, 0.17, 1.9, 0.1, 0.06, 7.2, k === 3 ? '#c0d2db' : '#7f9354')
@@ -718,14 +746,14 @@ export class LotsView {
     const j = lotBusy(g, i)
     const b = p.building
     const stage = j?.plan ? Math.floor((j.age * 3) / (j.work + 2 * j.walk)) : -1
-    const ripe = p.ripe && p.ripe <= g.time
+    const crop = !p.ripe || lotFrozen(g) ? 0 : p.ripe <= g.time ? 3 : p.ripe - g.time <= 25 ? 2 : 1
     const key = [
       this.colors,
       p.stock,
       p.cleared,
       stage,
       b,
-      ripe,
+      crop,
       !!p.brace,
       i === hearthLot ? lotBeds(g) - g.population : 0,
       i === hearthLot ? g.cold : 0,
@@ -757,7 +785,7 @@ export class LotsView {
       }
       if (lotBeds(g) < g.population) {
         for (const side of g.population - lotBeds(g) <= 2 ? [-1] : [-1, 1]) {
-          const x = side * 1.05
+          const x = side < 0 ? -1.05 : 2.43
           this.shadow(r, x, 0.55, 1.5, 1.4)
           this.box(r, x, 0.48, 0.55, 1.12, 0.9, 1, '#cda572')
           for (const q of [-1, 1]) this.box(r, x + q * 0.39, 0.65, 0.55, 0.075, 1.52, 1.64, '#f6e1b1').rotation.z = q * 0.55
@@ -774,7 +802,7 @@ export class LotsView {
       for (const x of [-1, 1]) for (const z of [-0.72, 0.72]) this.box(r, x, 0.24 + stage * 0.2, z, 0.13, 0.48 + stage * 0.4, 0.13, timber)
       for (let v = 0; v <= stage; v++) this.box(r, 0, 0.13 + 0.17 * v, 0, 2, 0.16, 0.23, straw)
     } else if (b === 'house') {
-      this.house(r, 0, 0, 1, clay)
+      this.house(r, 0, 0, 1, [clay, '#903e30', '#975539', '#ad613f'][i % 4], true)
     } else if (b === 'granary') {
       // Distinctive timber barn / storehouse with wide gable, loading deck & stacked crates!
       this.shadow(r, 0, 0, 2.85, 2.2)
@@ -797,10 +825,12 @@ export class LotsView {
         for (const fz of [-1.12, 1.12]) this.box(r, fx, 0.24, fz, 0.1, 0.42, 0.1, timber)
         this.box(r, fx, 0.32, 0, 0.06, 0.07, 2.28, '#8a603c')
       }
-      for (let n = 0; n < 8; n++) {
-        const wave = ripe ? 0.06 * Math.sin(n * 1.7 + i) : 0
-        const h = p.ripe && !lotFrozen(g) ? (ripe ? 0.64 + wave : 0.31) : 0.09
-        this.box(r, -1.14 + n * 0.325, h / 2 + 0.15, 0, 0.22, h, 2.0, lotFrozen(g) ? '#dee7e6' : ripe ? (n % 2 ? '#efb237' : '#e5a42c') : '#849434')
+      for (let n = 0; n < 7; n++) {
+        const h = [0.05, 0.18, 0.36, 0.62][crop] * (1 + 0.13 * Math.sin(n * 1.7 + i))
+        const color = lotFrozen(g) ? '#dee7e6' : ['#684529', '#729043', '#94a737', '#d7932a'][crop]
+        const x = (n - 3) * 0.39
+        this.box(r, x, h / 2 + 0.15, 0, 0.17 + crop * 0.04, h, 2, color)
+        if (crop === 3) this.box(r, x, h + 0.16, 0, 0.24, 0.1, 1.9, n % 2 ? '#f5c558' : '#ebb442')
       }
     } else if (b === 'oven') {
       this.shadow(r, 0, 0, 2.35, 2.2)
@@ -1183,6 +1213,7 @@ export class LotsView {
     if (this.dirty) this.resize()
 
     this.sites.forEach((_, i) => this.renderPlot(g, i))
+    this.footpaths(g)
 
     if (this.gathering && !this.motion) this.partyStart = -5000
     const elapsed = (now - this.partyStart) / 1000
@@ -1196,7 +1227,7 @@ export class LotsView {
       r.setEnabled(i < g.population)
       if (i >= g.population) return
       const j = g.jobs.find(t => t.id === i)
-      const origin = this.headland ? landingSpot(i) : { x: this.sites[hearthLot].x + ((i % 4) - 1.5) * 0.62, z: this.sites[hearthLot].z - (1.2 + Math.floor(i / 4) * 0.5) }
+      const origin = landingSpot(i, this.headland)
       let x = origin.x
       let z = origin.z
       let step = 0
@@ -1227,15 +1258,19 @@ export class LotsView {
         // Workers visibly travel between their local Granary hub and the workplace!
         const a = j.hub === hearthLot ? origin : this.sites[j.hub]
         const b = this.sites[j.at]
-        const path = this.headland && j.hub === hearthLot && b.terrain === 'shore' ? coastWalk(a, b, pct) : undefined
-        x = path ? path.x : a.x + pct * (b.x - a.x)
-        z = path ? path.z : a.z + pct * (b.z - a.z)
-        r.rotation.y = (path?.yaw ?? Math.atan2(b.x - a.x, b.z - a.z)) + (back ? Math.PI : 0)
+        const route = this.paths[j.at]
+        const path = j.hub !== hearthLot
+          ? followApproach(this.paths[j.hub].at(-1)!, route.slice(-1), pct)
+          : this.headland && b.terrain === 'shore' ? coastWalk(a, b, pct) : followApproach(a, route, pct)
+        x = path.x
+        z = path.z
+        r.rotation.y = path.yaw + (back ? Math.PI : 0)
         const working = pct === 1
         const isFishing = j.cue === 'paddle' && b.terrain === 'shore'
         if (isFishing && g.plots[j.at].building === 'pier') {
-          z -= pct * 1.48
-          deck = 0.2 * Math.max(0, (pct - 0.72) / 0.28)
+          const onPier = Math.max(0, (pct - 0.78) / 0.22)
+          z -= onPier * 1.48
+          deck = 0.2 * onPier
         }
         if (this.motion) {
           if (working) {

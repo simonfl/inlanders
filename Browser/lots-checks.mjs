@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { approach, followApproach, landingSpot, terraceShoreZ } from './client/src/year/coast.ts'
 import {
   bluffLot,
   freshLots,
@@ -40,6 +41,23 @@ import {
   lotYearLength,
   needsDriftwoodFallback,
 } from './client/src/year/longLots.ts'
+
+// Every worker, including the last row at full population, should start
+// on dry ground. Check the way to each site before the final pier step.
+for (let id = 0; id < 12; id++) {
+  const start = landingSpot(id, false)
+  for (const site of lotSites) {
+    const path = approach(site, false)
+    for (let step = 0; step <= 40; step++) {
+      const p = followApproach(start, path, step / 40)
+      assert.ok(p.z > terraceShoreZ(p.x) + 0.3, site.name)
+      if (step === 40) {
+        assert.ok(Math.abs(p.x - site.x) < 0.001)
+        if (site.z >= -1) assert.ok(p.z < site.z - 1)
+      }
+    }
+  }
+}
 
 function makeRunner(stockOverride = {}) {
   const g = freshLots()
