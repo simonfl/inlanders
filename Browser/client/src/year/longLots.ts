@@ -236,6 +236,7 @@ export type LotGame = {
   lots: true
   map?: LotMap
   logQuay?: true
+  rapidsRules?: 2
   boats?: ReliefBoat[]
   convoy?: ConvoyLaunch
   time: number
@@ -295,6 +296,8 @@ export function freshLots(mode: boolean | LotMap = false): LotGame {
     // Set the terms in the opening village, so replay always pays the same
     // price. The east bank can import the very first planks by barge.
     g.logQuay = true
+    // A trace carries its rules so an existing village replays identically.
+    g.rapidsRules = 2
   }
   return g
 }
@@ -383,6 +386,13 @@ export function lotHoused(g: LotGame) {
 
 export function lotBusy(g: LotGame, at: number) {
   return g.jobs.find(j => j.at === at && j.kind !== 'rescue')
+}
+
+export function cancelStopsSaw(g: LotGame, at: number) {
+  const p = g.plots[at]
+  if (!p?.autoSaw || (p.building !== 'mill' && p.building !== 'waterMill')) return false
+  const j = lotBusy(g, at)
+  return j?.kind === 'auto' || (g.rapidsRules === 2 && j?.kind === 'manual')
 }
 
 export function lotAvailable(g: LotGame) {
@@ -673,19 +683,29 @@ export function lotSawReserve(g: LotGame) {
   return lotSeason(g) < 2 ? 4 : lotNeeds(g).winterLogs
 }
 
+const wheelWork = { waterMill: 10, gristMill: 8 }
+
+// The last batch must leave the wheel before ice stops it. A finished
+// load can still be carried home. Use the operator's actual granary route.
+function wheelClosing(g: LotGame, mill: keyof typeof wheelWork) {
+  return g.rapidsRules === 2 && 280 - lotDay(g) < lotWalk(g, rapidsChuteLot) + wheelWork[mill]
+}
+
 // The selected wheel and the scheduler should agree on why the next batch
 // hasn't started. Work in progress is handled by the caller.
 export function wheelWait(g: LotGame, p: LotPlot) {
   if (lotFrozen(g)) return 'frozen'
+  if (p.building !== 'waterMill' && p.building !== 'gristMill') return 'unbuilt'
+  if (wheelClosing(g, p.building)) return 'closing'
   if (p.rest) return 'paused'
   if (p.building === 'waterMill') {
     if (!p.autoSaw) return 'manual'
     if (g.stock.planks >= 16) return 'planks'
     if (g.stock.logs < lotSawReserve(g) + 2) return 'logs'
-  } else if (p.building === 'gristMill') {
+  } else {
     if (g.stock.food >= lotFoodTarget(g)) return 'food'
     if (g.stock.grain < (p.hold ? 6 : 2)) return 'grain'
-  } else return 'unbuilt'
+  }
   if (p.next > g.time) return 'between'
   if (!lotAvailable(g)) return 'hands'
 }
@@ -870,7 +890,10 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
     if (lotFrozen(g)) return 'Convoy launches at thaw'
     if (g.hunger || g.cold) return 'Meet urgent needs first'
   }
-  if (action === 'saw' && p.building === 'waterMill' && lotFrozen(g)) return 'Rapids frozen until spring'
+  if (action === 'saw' && p.building === 'waterMill') {
+    if (lotFrozen(g)) return 'Rapids frozen until spring'
+    if (wheelClosing(g, p.building)) return 'Too late to saw before freeze'
+  }
   if (action === 'invite' || action === 'inviteBread') {
     if (g.population >= 12) return 'Twelve neighbors settled'
     if (lotFrozen(g)) return 'River frozen until spring'
@@ -966,17 +989,18 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     note(g, p.autoSaw ? label + ' · Auto-saw on (keeping ' + cap + ' planks, protecting winter fuel)' : label + ' · manual batches only')
   } else if (action === 'hold' || action === 'release') {
     p.hold = action === 'hold'
-    p.rest = false
+    // Changing a reserve or recipe should not restart a paused workplace.
+    if (!g.rapidsRules) p.rest = false
     const label = p.building === 'gristMill' ? 'Gristmill' : 'Clay oven'
-    note(g, p.hold ? label + ' · holding 4 grain' : label + ' · processing all grain')
+    note(g, label + (p.hold ? ' · holding 4 grain' : p.rest ? ' · grain hold lifted' : ' · processing all grain'))
   } else if (action === 'brace' || action === 'conserve') {
     p.brace = action === 'brace'
-    p.rest = false
+    if (!g.rapidsRules) p.rest = false
     note(g, p.brace ? 'Quarry · shoring with 4 planks for 6 stone' : 'Quarry · conserving planks (3 stone/run)')
   } else if (action === 'cancel') {
     const j = lotBusy(g, at)!
     change(g, j.cost, 1)
-    if (j.kind === 'auto' && (p.building === 'mill' || p.building === 'waterMill')) p.autoSaw = false
+    if (cancelStopsSaw(g, at)) p.autoSaw = false
     if (j.what === 'Cutting') p.stock += j.gain.logs!
     // Only the quota that supplied this catch may receive the refund.
     if (j.what === 'Fishing' && !lotFrozen(g) && j.age <= lotDay(g) % 100) g.catchLeft += j.gain.food!
@@ -1013,7 +1037,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     startJob(g, at, 'manual', 'Ice fishing', 'paddle', 14, {}, { food: 3 })
   } else if (action === 'saw') {
     const water = p.building === 'waterMill'
-    startJob(g, at, 'manual', water ? 'Water sawing' : 'Sawing', 'saw', water ? 10 : 14, { logs: 2 }, { planks: water ? 6 : 4 })
+    startJob(g, at, 'manual', water ? 'Water sawing' : 'Sawing', 'saw', water ? wheelWork.waterMill : 14, { logs: 2 }, { planks: water ? 6 : 4 })
   } else if (isTrade(action)) {
     const gain = lotTradeReturn(action)
     startJob(g, at, 'trade', 'Loading river barge', 'paddle', 14, lotPrice(action, g, at), gain)
@@ -1161,12 +1185,12 @@ function automateLots(g: LotGame) {
         break
       case 'waterMill':
         if (!wheelWait(g, p)) {
-          startJob(g, i, 'auto', 'Water sawing', 'saw', 10, { logs: 2 }, { planks: 6 })
+          startJob(g, i, 'auto', 'Water sawing', 'saw', wheelWork.waterMill, { logs: 2 }, { planks: 6 })
         }
         break
       case 'gristMill':
         if (!wheelWait(g, p)) {
-          startJob(g, i, 'auto', 'Grinding', 'soil', 8, { grain: 2 }, { food: 8 })
+          startJob(g, i, 'auto', 'Grinding', 'soil', wheelWork.gristMill, { grain: 2 }, { food: 8 })
         }
         break
     }

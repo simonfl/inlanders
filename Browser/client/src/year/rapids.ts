@@ -26,7 +26,7 @@ import {
   type LotGoods,
   type LotResource,
 } from './longLots.ts'
-import { canWelcome, goodsText } from './headland.ts'
+import { canWelcome, goodsText, jobLabel } from './headland.ts'
 
 export const upriverVillage = "Saint-Roch-d'en-Haut"
 export const rapidsEnding = 'La Traversée du Sault'
@@ -174,12 +174,13 @@ export function convoyWork(g: LotGame) {
 
 export function chuteStatus(g: LotGame) {
   const j = lotBusy(g, rapidsChuteLot)
-  if (j) return j.what + ' · ' + (j.walk * 2 + j.work - j.age) + 's left'
+  if (j) return jobLabel(j) + ' · ' + (j.walk * 2 + j.work - j.age) + 's left'
   const mill = lotWaterMillType(g)
   if (!mill) return 'Water-power chute · Water sawmill (2 logs → 6 planks) or Gristmill (2 grain → 8 food, 0 logs)'
   const p = g.plots[rapidsChuteLot]
   switch (wheelWait(g, p)) {
     case 'frozen': return 'Falls frozen until spring'
+    case 'closing': return 'Too late for a batch before freeze'
     case 'manual': return 'Manual · 2 logs → 6 planks'
     case 'paused': return 'Grinding paused'
     case 'planks': return 'Auto-saw resumes below 16 planks'

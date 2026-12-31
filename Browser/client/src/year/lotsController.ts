@@ -1,4 +1,5 @@
 import {
+  cancelStopsSaw,
   freshLots,
   lotBluffFor,
   lotSitesFor,
@@ -930,7 +931,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return jobLabel(j) + via + ' · ' + rem + 's'
     }
     if (s.terrain === 'chute') return p.building ? chuteStatus(game)
-      : 'One wheel · ' + resources(lotPlans.waterMill.cost) + ' to build' + (lotAvailable(game) ? '' : ' · no free hands')
+        : 'One wheel · ' + resources(lotPlans.waterMill.cost) + (lotAvailable(game) ? ' · stops at freeze' : ' · no free hands')
     if (s.terrain === 'span') return lotBridgeBuilt(game) ? 'Upper landing open'
       : resources(lotPlans.bridge.cost) + ' · opens Upper landing'
     if (s.terrain === 'landing') return game.celebrated ? 'Revisit convoy' : 'Choose supplies for ' + upriverVillage
@@ -1043,6 +1044,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (stale || modal.open) return false
     leaveParty()
     const prevLog = game.log[0]
+    const stopSaw = o.action === 'cancel' && cancelStopsSaw(game, o.at)
     if (!lotApply(game, o)) {
       say(lotIssue(game, o) || 'Unavailable')
       render()
@@ -1058,15 +1060,15 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const assigned = lotBusy(game, o.at)
     say(
       o.action === 'cancel'
-        ? 'Order canceled · supplies returned'
+        ? stopSaw ? 'Auto-saw off · 2 logs returned' : 'Order canceled · supplies returned'
         : game.log[0] && game.log[0] !== prevLog
           ? game.log[0]
           : assigned
             ? assigned.what + ' · ' + lotNames[assigned.id]
             : 'Work ordered · ' + sites[o.at].name
     )
-    selected = -1
-    view.selected = -1
+    const policy = ['autoSaw', 'stopSaw', 'hold', 'release', 'pause', 'brace', 'conserve'].includes(o.action)
+    if (!rapids || (!policy && !stopSaw)) selected = view.selected = -1
     previewAction = null
     confirmRemove = false
     if (o.action === 'charter' || isConvoy(o.action) || (isRelief(o.action) && game.celebrated)) {
@@ -1156,10 +1158,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return 'Permanent bridge · opens Upper landing' +
         (lotsShortened ? ' · saves up to ' + savedPerTrip + 's/trip for ' + lotQty(lotsShortened, 'lots') : '')
     }
-    if (b === 'waterMill') return 'Saw planks for houses and the raft. The wheel stops at freeze.'
+    if (b === 'waterMill') return 'Auto-saw planks for houses, the bridge and the raft.'
     if (b === 'gristMill') return game.logQuay && !game.plots[2].building
-      ? 'Grind wheat into food. Trade food for planks at East quay.'
-      : 'Grow wheat for the canoes. A land sawmill or wharf supplies planks.'
+      ? 'Auto-grind wheat for food. Trade food for planks at East quay.'
+      : 'Auto-grind wheat for food. Get planks from a sawmill or wharf.'
     if (rapids && b === 'wharf') return 'Trade ' + bargeDeal() + ' · replaces fishing here'
     if (headland && b === 'wharf') {
       return 'Trade logs, stone or food · gives up ' + lotFishYield(game, i) + ' food/trip here' +
@@ -1288,6 +1290,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
 
     let title = ''
     let sub = why || ''
+    const onChange = p.rest ? (game.rapidsRules ? 'Stay paused' : 'Resume work') : ''
     if (a === 'cut') {
       title = 'Cut once'
       sub = why || '+4 logs · ' + (10 + 2 * lotWalk(game, i)) + 's'
@@ -1331,25 +1334,30 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const water = p.building === 'waterMill'
       title = water ? 'Saw 6 planks' : 'Saw 4 planks'
       sub = why || '2 logs · ' + ((water ? 10 : 14) + 2 * lotWalk(game, i)) + 's'
-    } else if (a === 'autoSaw' || a === 'stopSaw') {
-      title = a === 'autoSaw' ? 'Auto-saw ON' : 'Stop auto-saw'
-      sub = a === 'autoSaw' ? 'Keep ' + (p.building === 'waterMill' ? 16 : 12) + ' planks, protect fuel' : 'Manual batches only'
+    } else if (a === 'autoSaw') {
+      title = 'Start auto-saw'
+      sub = 'Keep ' + (p.building === 'waterMill' ? 16 : 12) + ' planks, protect fuel'
+    } else if (a === 'stopSaw') {
+      const batch = lotBusy(game, i)
+      title = batch ? 'Finish then stop' : 'Stop auto-saw'
+      sub = batch ? 'Deliver ' + resources(batch.gain) : 'Manual batches only'
     } else if (a === 'hold' || a === 'release') {
       title = a === 'hold' ? 'Hold 4 grain' : p.building === 'gristMill' ? 'Grind all grain' : 'Bake all grain'
-      sub = a === 'hold' ? 'Keep 4 grain reserve' : 'End grain hold'
+      sub = onChange || (a === 'hold' ? 'Keep 4 grain reserve' : 'End grain hold')
     } else if (a === 'brace' || a === 'conserve') {
       title = a === 'brace' ? 'Shore up' : 'Save planks'
-      sub = a === 'brace' ? '4 planks → 6 stone (at 8+)' : '3 stone/run (no planks)'
+      sub = [onChange, a === 'brace' ? '4 planks → 6 stone (at 8+)' : '3 stone/run (no planks)'].filter(Boolean).join(' · ')
     } else if (a === 'pause') {
-      title = p.rest ? 'Resume' : 'Pause'
-      sub = p.rest ? 'Restart auto work' : 'Rest after trip'
+      title = p.rest ? 'Resume work' : 'Pause work'
+      sub = p.rest ? 'Automatic trips' : lotBusy(game, i) ? 'After this trip' : 'Stop new trips'
     } else if (a === 'remove') {
       const refund = p.building ? resources(lotSalvage(p.building, game, i)) : ''
       title = confirmRemove ? 'Confirm dismantle' : 'Dismantle'
       sub = confirmRemove ? 'Refunds ' + (refund || 'nothing') : 'Refunds ' + (refund || 'half')
     } else if (a === 'cancel') {
-      title = 'Cancel order'
-      sub = 'Refund supplies'
+      const stop = cancelStopsSaw(game, i)
+      title = stop ? 'Cancel & stop' : 'Cancel order'
+      sub = stop ? 'Return 2 logs' : 'Refund supplies'
     } else if (rapids && (a === 'invite' || a === 'inviteBread')) {
       const price = lotPrice(a, game, i)
       const reserve = lotNeeds({ ...game, population: game.population + 2 }).winterFood
@@ -1606,7 +1614,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const free = lotAvailable(g)
     const hands = el('hands')
     const summary = g.population + ' hands · ' + free + ' free'
-    const task = job?.plan ? 'Building' : job?.kind === 'trade' ? 'Barge' : job?.what.replace('Gathering ', '').replace('Shored quarrying', 'Quarrying')
+      const task = job?.plan ? 'Building' : job?.kind === 'trade' ? 'Barge' : job && jobLabel(job).replace('Gathering ', '').replace('Shored quarrying', 'Quarrying')
     const detail = job ? task + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
     hands.firstElementChild!.innerHTML = summary + (detail ? '<small>' + detail + '</small>' : '')
     hands.setAttribute('aria-label', summary + (job ? ' · ' + lotNames[job.id] + ' · ' + detail : ''))
@@ -1810,7 +1818,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (checkpoint.recovered) save()
     else if (restored) mirror?.queue(JSON.stringify(run))
     if (!restored) opening()
-    else say(checkpoint.recovered ? 'Recovered last good save · paused' : 'Settlement restored · paused')
+    else say(checkpoint.recovered ? 'Recovered last good save' : 'Settlement restored')
   }
 
   function opening() {

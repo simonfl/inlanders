@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { rapidsRoute } from './rapids-routes.mjs'
 import { bridgeDeck, followApproach, granaryTrip, rapidsApproach } from './client/src/year/coast.ts'
 import {
+  cancelStopsSaw,
   freshLots,
   hearthLot,
   lotAdvance,
@@ -23,6 +24,7 @@ import {
   lotSitesFor,
   lotWalk,
   lotWaterMillType,
+  lotWinterForecast,
   lotYear,
   needsDriftwoodFallback,
   rapidsBluffLot,
@@ -111,6 +113,8 @@ for (const action of ['waterMill', 'gristMill']) {
     g.stock.logs++
     lotAdvance(g, 1)
     assert.equal(g.stock.logs, 4)
+    assert.match(chuteStatus(g), /To the mill/)
+    lotAdvance(g, lotWalk(g, rapidsChuteLot))
     assert.match(chuteStatus(g), /Water sawing/)
   } else {
     assert.match(chuteStatus(g), /Plant a wheat field/)
@@ -120,6 +124,8 @@ for (const action of ['waterMill', 'gristMill']) {
     assert.match(chuteStatus(g), /release to grind/)
     assert(lotApply(g, { at: rapidsChuteLot, action: 'release' }))
     lotAdvance(g, 1)
+    assert.match(chuteStatus(g), /To the mill/)
+    lotAdvance(g, lotWalk(g, rapidsChuteLot))
     assert.match(chuteStatus(g), /Grinding/)
   }
 }
@@ -188,6 +194,75 @@ for (const action of ['waterMill', 'gristMill']) {
   assert.equal(g.stock.grain, beforeGrain, 'Gristmill pauses when rapids freeze')
 }
 
+// Manual and automatic batches need open water for the walk out and
+// work. Check the exact cutoff, including a shorter walk via a granary.
+for (const mill of ['waterMill', 'gristMill']) {
+  const at = rapidsChuteLot
+  const saw = mill === 'waterMill'
+  for (const manual of saw ? [true, false] : [false]) {
+    for (const nearby of [false, true]) {
+      const g = freshLots('rapids')
+      if (nearby) g.plots[3].building = 'granary'
+      const walk = lotWalk(g, at)
+      if (nearby) assert(walk < lotWalk(freshLots('rapids'), at))
+      g.plots[at].building = mill
+      g.plots[at].autoSaw = saw && !manual
+      g.stock = { logs: 30, food: 12, grain: 4, stone: 0, planks: 0 }
+      g.time = 280 - walk - (saw ? 10 : 8) - (manual ? 0 : 1)
+      const late = structuredClone(g)
+      late.time++
+      if (manual) {
+        assert(lotApply(g, { at, action: 'saw' }))
+        assert.match(lotIssue(late, { at, action: 'saw' }), /Too late/)
+        assert(!lotApply(late, { at, action: 'saw' }))
+      } else {
+        lotAdvance(g, 1)
+        lotAdvance(late, 1)
+      }
+      assert(lotBusy(g, at))
+      assert(!lotBusy(late, at))
+      assert.match(chuteStatus(late), /Too late/)
+      lotAdvance(g, 280 - g.time)
+      assert.match(chuteStatus(g), saw ? /Hauling 6 planks/ : /Hauling 8 food/)
+      lotAdvance(g, walk)
+      lotAdvance(late, g.time - late.time)
+      assert.equal(g.stock[saw ? 'planks' : 'food'], saw ? 6 : 20)
+      assert.deepEqual(late.stock, { logs: 30, food: 12, grain: 4, stone: 0, planks: 0 })
+    }
+  }
+}
+
+// Reproduce the reviewer's legal last-second resume. Older logbooks must
+// replay as written, new villages can't manufacture flour on frozen falls.
+{
+  const at = rapidsChuteLot
+  const trace = { version: 1, base: freshLots('rapids'), orders: [
+    { time: 0, at, action: 'gristMill' }, { time: 0, at: 5, action: 'cut' },
+    { time: 32, at, action: 'pause' }, { time: 32, at: 3, action: 'field' },
+    { time: 32, at: 5, action: 'cut' }, { time: 278, at, action: 'pause' },
+  ] }
+  const modern = lotReplay(trace, 278)
+  assert.equal(lotWinterForecast(modern).hardNights, 4)
+  assert.equal(lotReplay(trace, 400).lastHard, 4)
+  delete trace.base.rapidsRules
+  assert.equal(lotReplay(trace, 400).lastHard, 3)
+}
+
+// Changing a reserve while stopped should not spend the cargo being saved.
+for (const [at, building, action] of [[6, 'gristMill', 'hold'], [3, 'oven', 'hold'], [12, 'quarry', 'brace']]) {
+  const g = freshLots('rapids')
+  g.plots[at].building = building
+  g.stock.grain = 12
+  assert(lotApply(g, { at, action: 'pause' }))
+  assert(lotApply(g, { at, action }))
+  lotAdvance(g, 3)
+  assert.equal(g.plots[at].rest, true)
+  assert(!lotBusy(g, at))
+  assert(lotApply(g, { at, action: 'pause' }))
+  lotAdvance(g, 1)
+  assert(lotBusy(g, at))
+}
+
 // A canceled automatic batch should not be silently re-ordered next tick.
 {
   const g = freshLots('rapids')
@@ -196,10 +271,17 @@ for (const action of ['waterMill', 'gristMill']) {
   const logs = g.stock.logs
   lotAdvance(g, 1)
   assert.equal(lotBusy(g, rapidsChuteLot)?.kind, 'auto')
+  assert(cancelStopsSaw(g, rapidsChuteLot))
   assert(lotApply(g, { at: rapidsChuteLot, action: 'cancel' }))
   lotAdvance(g, 1)
   assert(!lotBusy(g, rapidsChuteLot))
   assert.equal(g.stock.logs, logs)
+  assert(lotApply(g, { at: rapidsChuteLot, action: 'autoSaw' }))
+  lotAdvance(g, 1)
+  assert(lotApply(g, { at: rapidsChuteLot, action: 'stopSaw' }))
+  lotAdvance(g, 45)
+  assert.equal(g.stock.planks, 6)
+  assert(!lotBusy(g, rapidsChuteLot))
 }
 
 // 3. Convoy launch guards (requires water mill, bridge, 10 housed, open water, home food reserve)
@@ -270,6 +352,23 @@ assert(sawVillage.arrival.woodsKept > flourVillage.arrival.woodsKept)
 assert.equal(lotBuiltCount(sawVillage, 'field'), 0)
 assert(lotBuiltCount(flourVillage, 'field') >= 2)
 assert.equal(lotBuiltCount(flourVillage, 'quarry'), 0)
+
+// A second pier replaces late fishing trips. The same sawmill opening
+// can still leave three woods and two warm winters without a single trade.
+{
+  const t = rapidsRoute('watermill_raft', { sharedOpening: true })
+  t.orders = t.orders.filter(o => o.time <= 400).concat([
+    { time: 280, at: 1, action: 'ice' }, { time: 280, at: 2, action: 'ice' },
+    { time: 401, at: 0, action: 'invite' }, { time: 420, at: 2, action: 'pier' },
+    { time: 423, at: 9, action: 'house' }, { time: 453, at: 0, action: 'invite' },
+    { time: 491, at: rapidsLandingLot, action: 'sendTimberRaft' },
+  ]).sort((a, b) => a.time - b.time)
+  const village = lotReplay(t, 491)
+  assert.equal(village.tradesDone, 0)
+  assert.equal(village.arrival.woodsKept, 3)
+  assert.equal(lotWinterForecast(village).hardNights, 0)
+  assert.equal(lotReplay(t, 800).warmWinters, 2)
+}
 const traded = runStrategy('gristmill_canoes', { sharedOpening: true, tradeSurplus: true })
 assert(traded.tradesDone > flourVillage.tradesDone)
 assert(traded.time < flourVillage.time, 'The late barge can bring launch forward')

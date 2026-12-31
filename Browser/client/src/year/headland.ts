@@ -30,6 +30,10 @@ export function landingHint(g: LotGame) {
 }
 
 export function jobLabel(j: LotJob) {
+  if (j.what === 'Grinding' || j.what === 'Water sawing') {
+    if (j.age < j.walk) return 'To the mill'
+    if (j.age >= j.walk + j.work) return 'Hauling ' + goodsText(j.gain)
+  }
   if (j.kind !== 'trade') return j.what
   const atSea = j.age - j.walk
   if (atSea < 0) return 'Loading barge'
