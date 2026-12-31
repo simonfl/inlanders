@@ -68,6 +68,7 @@ import {
 } from './headland.ts'
 import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
+import { frontispiece, soundSwitch } from './coastSheets.ts'
 import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
 import { openCheckpoint, preference } from './checkpoint.ts'
 import { reviewMirror } from './mirror.ts'
@@ -280,10 +281,15 @@ export function startLongLots(root: Element, headland = false) {
   function sheet(title: string, text: string, buttons: HTMLButtonElement[]) {
     record('sheet ' + title)
     modal.dataset.sheet = title
+    modal.toggleAttribute('data-opening', title === pageTitle)
     modal.scrollTop = 0
     el('sheet').innerHTML = '<small>LES HABITANTS   /   ' + lotSeasons[lotSeason(game)].toUpperCase() + '</small><h1>' + title + '</h1>' + text
+    const heading = el('sheet').querySelector('h1')!
+    heading.id = 'sheet-title'
+    modal.setAttribute('aria-labelledby', heading.id)
     el('sheet').append(...buttons)
     if (!modal.open) modal.showModal()
+    else buttons.find(b => !b.disabled)?.focus({ preventScroll: true })
   }
 
   const back = () => button(headland ? 'Back to the headland' : 'Back to the coast', '', () => modal.close())
@@ -310,16 +316,19 @@ export function startLongLots(root: Element, headland = false) {
     leaveVillage(link)
   }
 
-  const level1Btn = () =>
-    button('Level 1 · Two shores', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(1))
-  const level2Btn = () =>
-    button('Level 2 · Cap aux Pins', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(2))
-  const level3Btn = () =>
-    button('Level 3 · Winter road', savedOk ? 'Separate road · saves stay here' : 'Local save unavailable', () => goToLevel(3))
-  const siblingLevelBtn = () =>
-    headland
-      ? button('Level 4 · The long lots', savedOk ? 'Separate coast · saves stay here' : 'Local save unavailable', () => goToLevel(4))
-      : button('Level 5 · Pointe-aux-Roches', savedOk ? 'Two-cove headland · saves stay here' : 'Local save unavailable', () => goToLevel(5))
+  function levelsButton(returnTo: () => void) {
+    return button('Other levels', '', () => sheet('Other levels',
+      '<p>' + (savedOk ? 'Each settlement keeps its own save on this device.' : 'Local saving unavailable.') + '</p>',
+      [
+        button('Back to ' + pageTitle, '', returnTo),
+        button('Level 1 · Two shores', 'Settle both banks before the ice.', () => goToLevel(1)),
+        button('Level 2 · Cap aux Pins', 'Clear a place for the bell tower.', () => goToLevel(2)),
+        button('Level 3 · Winter road', 'Bring the stranded travelers home.', () => goToLevel(3)),
+        headland
+          ? button('Level 4 · The long lots', 'Build and charter a parish.', () => goToLevel(4))
+          : button('Level 5 · Pointe-aux-Roches', 'Send two boats to the island.', () => goToLevel(5)),
+      ]))
+  }
 
   function workerButtons() {
     return lotNames.slice(0, game.population).map((name, i) => {
@@ -373,52 +382,51 @@ export function startLongLots(root: Element, headland = false) {
     const status = el('save-status')
     if (!status) return
     status.textContent = menuStatus()
-    const earlier = el('sheet').querySelector<HTMLButtonElement>('button:last-child')
+    const earlier = el('sheet').querySelector<HTMLButtonElement>('[data-earlier]')
     if (earlier) earlier.disabled = !navigator.onLine
   }
 
-  const menu = () =>
+  function menu() {
+    const musicSwitch = soundSwitch('Music', scoreOn, value => {
+      scoreOn = value
+      preference('year-music', scoreOn)
+      if (scoreOn) unlock()
+    })
+    musicSwitch.disabled = !enabled
+    const master = soundSwitch('Sound', enabled, value => {
+      enabled = value
+      musicSwitch.disabled = !value
+      preference('year-audio', enabled)
+      if (enabled) unlock()
+      else void audio?.suspend()
+    })
     sheet(
       'Your village',
-      '<p>' +
-        game.population +
-        ' settled (max 12) · ' +
-        lotBeds(game) +
-        ' beds · ' +
-        (headland ? game.boats!.length + '/2 boats' : lotPillarsDone(game) + '/2 pillars') + ' · ' +
-        lotQty(game.winters, 'winters') +
-        '</p>' +
-        '<p class="fine"><span id="save-status">' +
-        menuStatus() +
-        '</span><br>Orders, view and marks sync to your playtest laptop.<br>Build ' +
-        document.documentElement.dataset.build +
-        '</p>',
+      '<p>' + game.population + ' neighbors · ' + lotBeds(game) + ' beds · ' + lotQty(game.winters, 'winters') + '</p>',
       [
         back(),
-        level1Btn(),
-        level2Btn(),
-        level3Btn(),
-        siblingLevelBtn(),
-        button('Neighbors', lotAvailable(game) + ' free', neighbors),
         goalButton(),
+        button('Neighbors', lotAvailable(game) + ' free', neighbors),
         button('Find a lot', 'All ' + sites.length + ' sites', directory),
-        button(enabled ? 'Mute sounds' : 'Enable sounds', '', () => {
-          enabled = !enabled
-          preference('year-audio', enabled)
-          if (enabled) unlock()
-          else void audio?.suspend()
-          menu()
-        }),
-        button(scoreOn ? 'Music off' : 'Music on', scoreOn ? 'Plucked strings and flute' : 'Keep effects only', () => {
-          scoreOn = !scoreOn
-          preference('year-music', scoreOn)
-          if (scoreOn) unlock()
-          menu()
-        }),
-        button(game.celebrated ? 'New settlement' : 'Start over', '', () => confirmReset(false)),
-        button('Earlier villages', 'Leave for older prototypes', () => leaveVillage('/?scenario=camp-home'), !navigator.onLine),
+        levelsButton(menu),
+        master,
+        musicSwitch,
       ]
     )
+    const more = document.createElement('details')
+    more.innerHTML = '<summary>Save &amp; restart</summary><p>Orders, camera and marks sync to your playtest laptop.</p>' +
+      '<p>Build ' + document.documentElement.dataset.build + '</p>'
+    const earlier = button('Earlier villages', 'Leave for older prototypes', () => leaveVillage('/?scenario=camp-home'), !navigator.onLine)
+    earlier.dataset.earlier = ''
+    const reset = button(game.celebrated ? 'New settlement' : 'Start over', '', () => confirmReset(false))
+    reset.dataset.restart = ''
+    more.append(reset, earlier)
+    const status = document.createElement('p')
+    status.className = 'fine'
+    status.id = 'save-status'
+    status.textContent = menuStatus()
+    el('sheet').append(status, more)
+  }
 
   function confirmReset(fromStory: boolean) {
     const cancel = fromStory ? button('Back to our story', '', story) : back()
@@ -791,10 +799,7 @@ export function startLongLots(root: Element, headland = false) {
         '</p>',
       [
         button(headland ? 'Back to the boats' : 'Back to the festival', '', () => modal.close()),
-        level1Btn(),
-        level2Btn(),
-        level3Btn(),
-        siblingLevelBtn(),
+        levelsButton(story),
         button('Begin a new settlement', headland ? 'Try a different cargo' : 'Try a different pillar route', () => confirmReset(true)),
       ]
     )
@@ -1656,32 +1661,31 @@ export function startLongLots(root: Element, headland = false) {
     if (restored && run.gathering && game.celebrated) ending()
     if (checkpoint.recovered) save()
     else if (restored) mirror?.queue(JSON.stringify(run))
-    if (!restored) {
-      sheet(
-        pageTitle,
-        (headland
-          ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b> House six neighbors for the first boat and ten for the second.</p>' +
-            '<p>West cove has the richest fishing and the cheapest wharf. Only one fits.</p>'
-          : '<p>Nineteen long lots rise from the St. Lawrence to the limestone bluff. Gold markers show rich loam (14 grain) and shoal coves (6 food per pier run).</p>' +
-            '<p><b>Charter the parish</b> with 10 housed neighbors, any 2 of 3 Civic Pillars, a Parish hall and 10 food + 4 logs.</p>') +
-          (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
-        [
-          button(headland ? 'Claim the headland' : 'Claim the coast', 'Start in Spring · 4 neighbors', () => {
-            unlock()
-            modal.close()
-            paused = false
-            save()
-            render()
-          }),
-          level1Btn(),
-          level2Btn(),
-          level3Btn(),
-          siblingLevelBtn(),
-        ]
-      )
-    } else {
-      say(checkpoint.recovered ? 'Recovered last good save · paused' : 'Settlement restored · paused')
-    }
+    if (!restored) opening()
+    else say(checkpoint.recovered ? 'Recovered last good save · paused' : 'Settlement restored · paused')
+  }
+
+  function opening() {
+    sheet(
+      pageTitle,
+      frontispiece(headland) + (headland
+        ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b></p>' +
+          '<p>House 6 neighbors for the first boat and 10 for the second.</p>'
+        : '<p>Build a parish along the St. Lawrence. <b>House 10 neighbors and earn two pillars.</b></p>' +
+          '<p>Host the charter at your Parish hall with 10 food and 4 logs.</p>') +
+        (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
+      [
+        button(headland ? 'Claim the headland' : 'Claim the coast', 'Start in Spring · 4 neighbors', () => {
+          unlock()
+          modal.close()
+          paused = false
+          save()
+          render()
+        }),
+        levelsButton(opening),
+      ]
+    )
+    el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   LEVEL ' + (headland ? 5 : 4)
   }
 
   let lastSave = 0

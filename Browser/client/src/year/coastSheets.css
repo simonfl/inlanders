@@ -1,0 +1,41 @@
+.lots dialog:is([data-sheet="Your village"],[data-sheet="Other levels"]){
+  width:min(370px,94vw); padding:16px; overscroll-behavior:contain
+}
+.lots dialog:is([data-sheet="Your village"],[data-sheet="Other levels"]) h1{
+  margin:0; font-size:25px
+}
+.lots dialog[data-opening]{
+  width:min(385px,95vw);padding:17px;overflow-wrap:break-word
+}
+.lots dialog[data-opening] #sheet{position:relative;grid-template-columns:1.4fr 1fr}
+.lots dialog[data-opening] #sheet>h1{padding-right:79px;margin-bottom:7px;font-size:25px}
+.lots dialog[data-opening] #sheet>p{font-size:14px;line-height:1.4;grid-column:1/-1}
+.lots .frontispiece{width:80px;position:absolute;top:-3px;right:-2px;color:#315849;pointer-events:none}
+.lots dialog[data-opening] #sheet button{grid-column:auto;margin-top:4px;font-size:14px}
+.lots dialog[data-opening] #sheet button small{font-size:11px}
+.lots dialog[data-sheet="Your village"] #sheet>p{font-size:13px}
+.lots dialog[data-sheet="Your village"] #sheet>p.fine{font-size:11px;line-height:1.35}
+.lots dialog[data-sheet="Your village"] #sheet>button{min-height:46px}
+.lots dialog[data-sheet="Your village"] #sheet>button:last-child{grid-column:auto}
+.lots #sheet .sound-switch{display:flex;align-items:center;justify-content:space-around;gap:3px}
+.lots #sheet .sound-switch span{min-width:36px;padding:3px 5px;border-radius:18px;font-size:11px;background:#ded8c6}
+.lots #sheet .sound-switch[aria-checked=true] span{color:#fffef0;background:#306252}
+.lots #sheet .sound-switch:disabled{opacity:.55}
+.lots dialog[data-sheet="Other levels"] #sheet button{min-height:48px}
+.lots dialog[data-sheet="Other levels"] #sheet button:not(:first-of-type){text-align:left;padding:8px 14px}
+.lots dialog[data-sheet="Other levels"] #sheet button small{letter-spacing:normal;font-size:12px}
+.lots dialog[data-sheet="Other levels"] p{font-size:13px;margin:6px 0 12px}
+.lots dialog[data-sheet="Your village"] [data-restart]{color:#8a4027}
+.lots dialog[data-sheet="Your village"] details{grid-column:1/-1;color:#555f51;font-size:12px}
+.lots dialog[data-sheet="Your village"] summary{cursor:pointer;padding:13px 0;min-height:44px}
+.lots dialog[data-sheet="Your village"] details button{background:transparent;color:var(--pine);border-color:var(--rim)}
+.lots dialog[data-sheet="Your village"] details button small{color:#635539}
+@media(max-width:365px){
+  .lots dialog[data-opening] #sheet>h1{font-size:21px;padding-right:60px}
+  .lots .frontispiece{width:63px}
+}
+@media(min-width:960px) and (min-height:580px){
+  .lots dialog[data-opening]{width:320px}
+  .lots dialog[data-opening] #sheet>h1{font-size:22px;padding-right:64px}
+  .lots .frontispiece{width:66px}
+}
