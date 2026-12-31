@@ -42,6 +42,8 @@ In that test, we used touch controls to replace the sawmill, recover three logs 
 
 **Switching levels after a pinch.** In mobile Chrome emulation on `59D19B13ADDF`, we could pan after a pinch in Sault-au-Moulin. After sailing back to Pointe-aux-Roches, the new map received only clicks. A 53-pixel drag moved the view zero pixels. With a passive touch listener on the window, the same route let us open the west cove, pan, return to the falls, zoom again and open the wheel. This is a separate reproduction from Simon's earlier report of a swipe zooming the map. Real iPhone behavior remains unobserved.
 
+**Replay and saves.** Of 72 archived playtest recordings, 39 matched their recorded checksums on the pre-session commit `b1b28cd`. All 39 produced identical final states on `a594e40`. The remaining 33 already failed the baseline check. We left the originals untouched. In a separate, disposable Chrome profile, canceling a restart kept the completed raft village. Confirming it let us begin again with a gristmill. That village restored offline at 26s, and Cap aux Pins still had its quarry and sawmill working at 450s.
+
 ## Across the project
 
 Keep the geography that changes a plan. Two shores and Cap aux Pins give people a reason to gather, but share much of their production progression. The winter road changes the rhythm most through its rescue routes. The long lots risks a checklist of pillars. Preserve its scarce land and freedom to repurpose a working lot. Pointe-aux-Roches makes the first shipment change the second. Sault risks feeling like another housing and shipping exercise if players never consider a different wheel.

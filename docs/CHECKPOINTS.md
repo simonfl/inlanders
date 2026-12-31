@@ -4,7 +4,7 @@ December 31 · [Level 6](http://127.0.0.1:5180/seasons/?level=6) · `a594e40` ·
 
 **Keep for owner play.** Independent agent runs on successive builds took different routes. [Five reviewers](SAULT_REVIEW.md) assessed `e81f1c9` / `4EDE2ECEC4B0`. They found a late mill batch that could avert a hard night while the falls were frozen. Corrected that boundary, clarified standing orders and made the load visible from bench to boat. The remaining risk is a routine final welcome and departure.
 
-**Verification.** TypeScript and eight seasonal suites passed. Five older recordings and two earlier Sault saves replayed exactly. In isolated Chrome we restored construction and a completed voyage offline, rejected a conflicting shipment from a second tab and rescued a forecast shortfall with one trip on the ice. The [recording summary](../Browser/README.md) now shows the choice before the order even when a trade and a shipment share a second. Physical iPhone and owner reactions remain open.
+**Verification.** TypeScript and eight seasonal suites passed. All 39 recordings that replayed correctly before this session produced identical states after the release. Two earlier Sault saves also matched. In isolated Chrome we restored construction and a completed voyage offline, rejected a conflicting shipment from a second tab and rescued a forecast shortfall with one trip on the ice. The [recording summary](../Browser/README.md) now shows the choice before the order even when a trade and a shipment share a second. Physical iPhone and owner reactions remain open.
 
 # Outcome276 — Recover panning after a pinch
 
