@@ -46,28 +46,37 @@ export function convoyOffer(g: LotGame, action: ConvoyAction) {
   return { cargo, issue, detail: progress.join(' · ') }
 }
 
-export function convoyForecast(g: LotGame, action: ConvoyAction) {
+export function loadedConvoy(g: LotGame, action: ConvoyAction) {
   const loaded = structuredClone(g)
   if (!lotApply(loaded, { at: rapidsLandingLot, action })) return null
-  const before = lotWinterForecast(g)
-  const after = lotWinterForecast(loaded)
-  return { stock: loaded.stock, before, after }
+  return { stock: loaded.stock, after: lotWinterForecast(loaded) }
 }
 
-type Outlook = Pick<ReturnType<typeof lotWinterForecast>, 'firstShortage' | 'hardNights'>
+export function convoyForecast(g: LotGame, action: ConvoyAction) {
+  const loaded = loadedConvoy(g, action)
+  return loaded && { ...loaded, before: lotWinterForecast(g) }
+}
+
+type Outlook = Pick<ReturnType<typeof lotWinterForecast>, 'firstShortage' | 'firstDeficit' | 'hardNights'>
 
 export function convoyRisk(before: Outlook, after: Outlook, untilFreeze: number) {
   const loss = after.hardNights - before.hardNights
-  if (loss > 0) {
-    return { tone: 'caution', text: 'Sending this cargo adds ' + lotQty(loss, 'hard nights') + ' at home.' }
-  }
-  if (after.firstShortage !== undefined && after.firstShortage < untilFreeze) {
-    return after.firstShortage < (before.firstShortage ?? Infinity)
-      ? { tone: 'caution', text: 'Sending this cargo brings a shortage before freeze.' }
-      : { tone: 'unchanged', text: 'A shortage is likely before freeze either way.' }
+  const deficit = after.firstDeficit
+  if (deficit && after.firstShortage !== undefined) {
+    const when = after.firstShortage < untilFreeze ? 'before freeze'
+      : 'on night ' + Math.round((after.firstShortage - untilFreeze) / 30)
+    const needs = [deficit.food && deficit.food + ' food', deficit.logs && lotQty(deficit.logs, 'logs')].filter(Boolean).join(' and ')
+    const prior = before.firstDeficit
+    const sameTime = before.firstShortage === after.firstShortage
+    const same = sameTime && prior && prior.food === deficit.food && prior.logs === deficit.logs
+    const worse = loss > 0 || after.firstShortage < (before.firstShortage ?? Infinity) ||
+      (sameTime && prior && (deficit.food > prior.food || deficit.logs > prior.logs))
+    return {
+      tone: worse ? 'caution' : 'unchanged',
+      text: (same && !loss ? 'Either way, we' : 'We') + ' may be short ' + needs + ' ' + when + '.',
+    }
   }
   if (loss < 0) return { tone: 'outlook', text: 'Home supplies should stretch further after loading.' }
-  if (after.hardNights) return { tone: 'unchanged', text: 'Expect ' + lotQty(after.hardNights, 'hard nights') + ' either way.' }
   return { tone: 'outlook', text: 'Everyone should eat and sleep warm.' }
 }
 
@@ -198,6 +207,16 @@ export function rapidsLandingHint(g: LotGame) {
 
 export function rapidsOutcome(g: LotGame) {
   const isRaft = g.convoy?.action === 'sendTimberRaft'
+  // Give the home outlook at departure. A later revisit tells the story
+  // of the voyage without projecting today's stores into a past winter.
+  if (g.convoy?.time === g.time) {
+    const voyage = isRaft ? 'The raft carries timber and stone' : 'Our canoes carry flour and firewood'
+    const shortage = lotWinterForecast(g).firstDeficit
+    const need = shortage?.food && shortage.logs ? 'food and firewood' : shortage?.food ? 'food' : 'firewood'
+    return voyage + ' to ' + upriverVillage + '. ' + (shortage
+      ? 'At home, we may still need ' + need + '.'
+      : 'We should have enough for winter here, too.')
+  }
   const millText = g.convoy?.mill === 'gristMill' ? 'the gristmill wheel' : 'the sawmill wheel'
   return isRaft
     ? 'Lumber and dressed stone ride the calm water above ' + millText + ' toward ' + upriverVillage + '.'

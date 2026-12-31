@@ -316,13 +316,48 @@ assert.equal(retoolWin.convoy?.mill, 'gristMill')
   assert(raft.stock.food < flour.stock.food)
 }
 
+// One legal village, two loads and one last chance to trade. All three
+// branches can launch on the same tick. Check the prediction against play
+// through thaw, including the barge that hasn't returned at departure.
+{
+  const trace = rapidsRoute('spring_raft')
+  trace.orders.pop()
+  const g = lotReplay(trace, 593)
+  const send = 'sendFlourCanoes'
+  assert.deepEqual(launchOptions(g), ['sendTimberRaft', send])
+  const check = (action, hardNights) => {
+    const village = structuredClone(g)
+    const forecast = convoyForecast(g, action)
+    assert.deepEqual(g, village, 'Previewing a cargo spends nothing')
+    assert.equal(forecast.after.hardNights, hardNights)
+    assert(lotApply(village, { at: rapidsLandingLot, action }))
+    assert.match(rapidsOutcome(village), hardNights ? /still need food/ : /enough for winter/)
+    lotAdvance(village, 800 - village.time)
+    assert.equal(village.lastHard, hardNights)
+    assert.deepEqual(village.stock, forecast.after.stock)
+    assert.doesNotMatch(rapidsOutcome(village), /still need|enough for winter/)
+    return forecast
+  }
+  check('sendTimberRaft', 0)
+  const risk = check(send, 1)
+  assert.deepEqual(risk.after.firstDeficit, { food: 2, logs: 0 })
+  assert.match(convoyRisk(risk.before, risk.after, 87).text, /2 food on night 4/)
+  assert(lotApply(g, { at: 2, action: 'tradeStone' }))
+  assert.deepEqual(launchOptions(g), [send])
+  assert.equal(check(send, 0).after.firstDeficit, undefined)
+}
+
 // Check presentation helpers
 {
-  const cold = { hardNights: 2, firstShortage: 200 }
-  const warm = { hardNights: 0, firstShortage: undefined }
+  const cold = { hardNights: 2, firstShortage: 190, firstDeficit: { food: 0, logs: 1 } }
+  const warm = { hardNights: 0, firstShortage: undefined, firstDeficit: undefined }
   assert.equal(convoyRisk(cold, cold, 100).tone, 'unchanged')
+  assert.equal(convoyRisk(cold, { ...cold, firstDeficit: { food: 0, logs: 3 } }, 100).tone, 'caution')
   assert.equal(convoyRisk(warm, cold, 100).tone, 'caution')
-  assert.equal(convoyRisk(warm, { ...warm, firstShortage: 10 }, 100).tone, 'caution')
+  assert.match(convoyRisk(warm, cold, 100).text, /1 log on night 3/)
+  const early = { ...warm, firstShortage: 10, firstDeficit: { food: 1, logs: 0 } }
+  assert.equal(convoyRisk(warm, early, 100).tone, 'caution')
+  assert.match(convoyRisk(warm, early, 100).text, /before freeze/)
   assert.equal(convoyRisk(warm, warm, 100).tone, 'outlook')
   const g = freshLots('rapids')
   assert.equal(rapidsStages(g).length, 3)

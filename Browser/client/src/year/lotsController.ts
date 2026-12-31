@@ -77,7 +77,7 @@ import {
 import { otherChapters } from './levels.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
-  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, launchOptions, chuteStatus, rapidsEnding,
+  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
   rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
@@ -552,7 +552,12 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     })
     const offers = convoyChoices.map(action => {
       const { cargo, issue } = convoyOffer(game, action)
-      const b = button((issue ? '' : 'Load ') + convoyName(action), '', () => confirmCargo(action), !!issue)
+      const after = issue ? null : loadedConvoy(game, action)?.after
+      const vessel = action === 'sendTimberRaft' ? 'raft' : 'canoes'
+      const label = after
+        ? 'Load ' + vessel + ' · ' + (after.nights - after.hardNights) + '/' + after.nights + ' safe nights'
+        : convoyName(action)
+      const b = button(label, '', () => confirmCargo(action), !!issue)
       b.dataset.convoy = action
       if (!issue) b.className = 'primary'
       b.append(cargoTallies(game, cargo))
@@ -569,7 +574,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         ? welcome ? 'Welcome two at Basin landing.'
           : lotBeds(game) < game.population + 2 ? 'Each house adds two beds.' : 'Welcome families at Basin landing.'
       : game.stock.food < game.population ? 'Keep enough food at home first.'
-      : 'Launch from Upper landing.'
+      : 'Gather the supplies for either boat.'
+    const instruction = offers.some(b => !b.disabled)
+      ? 'Send <b>one</b> cargo to finish the level.'
+      : 'Send <b>one</b> cargo upriver. ' + barrier
     const links = []
     if (work) {
       const site = button(work.label + ' ›', '', () => visit(work.at))
@@ -579,7 +587,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       links.push(back())
     }
     sheet('Upriver convoy',
-      '<p>Send <b>one</b> cargo upriver. ' + barrier + '</p>' +
+      '<p>' + instruction + '</p>' +
       '<p class="home-reserve">Food set aside here · ' + Math.min(game.stock.food, game.population) + '/' + game.population +
       ' · one per neighbor</p>',
       [...steps, ...offers, ...links])

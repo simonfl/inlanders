@@ -1268,9 +1268,15 @@ export function lotWinterForecast(g: LotGame) {
   const priorHard = lotFrozen(g) ? copy.hard : 0
   const end = g.time + (lotYearLength - lotDay(g))
   let firstShortage: number | undefined
+  let firstDeficit: { food: number; logs: number } | undefined
   while (copy.time < end) {
     lotTick(copy)
-    if (firstShortage === undefined && (copy.hunger || copy.cold)) firstShortage = copy.time - g.time
+    if (firstShortage === undefined && (copy.hunger || copy.cold)) {
+      firstShortage = copy.time - g.time
+      // Relief can clear a shortfall before thaw. Capture it at the meal
+      // or night it happens, rather than inferring it from the final stores.
+      firstDeficit = { food: copy.hunger, logs: copy.cold }
+    }
   }
   const totalWinterHard = copy.lastHard
   const hardNights = Math.max(0, totalWinterHard - priorHard)
@@ -1286,6 +1292,7 @@ export function lotWinterForecast(g: LotGame) {
     pastHardNights: priorHard,
     totalWinterHard,
     firstShortage,
+    firstDeficit,
     canSleep,
     nights: lotNeeds(g).nights,
   }
