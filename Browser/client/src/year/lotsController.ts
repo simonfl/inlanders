@@ -76,6 +76,7 @@ import {
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
 import { otherChapters } from './levels.ts'
+import { paddleStroke } from './coast.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
   convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
@@ -1895,6 +1896,14 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       }
     }
     const listening = !modal.open && (!paused || view.gathering)
+    if (rapids && view.gathering && view.departing && enabled && listening) {
+      const elapsed = (now - view.partyStart) / 1000
+      const raft = game.convoy?.action === 'sendTimberRaft'
+      const stroke = Math.floor(paddleStroke(elapsed, raft))
+      if (elapsed < 5.6 && stroke >= 0 && stroke > Math.floor(paddleStroke(elapsed - dt, raft))) {
+        sounds?.cue('oar', sites[rapidsLandingLot].x / 15)
+      }
+    }
     sounds?.shoreline(enabled && listening, lotFrozen(game), rapids)
     music?.update(audible && listening, audible && view.gathering, true, lotSeason(game))
     const news = view.gathering || now >= hideAt ? '' : message

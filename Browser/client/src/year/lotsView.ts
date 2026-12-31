@@ -14,8 +14,8 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import {
-  approach, bridgeDeck, coastWalk, followApproach, granaryTrip, headlandShoreZ, landingSpot,
-  pointFork, portage, rapidsApproach, rapidsShoreZ, terraceRoad, terraceShoreZ,
+  approach, bridgeDeck, castOff, coastWalk, convoyWalk, dockArrival, followApproach, granaryTrip, headlandShoreZ, landingSpot,
+  paddleStroke, pointFork, portage, rapidsApproach, rapidsShoreZ, terraceRoad, terraceShoreZ,
 } from './coast.ts'
 import {
   headlandSites,
@@ -67,6 +67,14 @@ const timber = '#734830'
 const straw = '#edc37a'
 const amber = '#ffc455'
 
+// Both the miller and the last carrier at the quay take the weight on
+// the same shoulder. Use the actor's final pose, including steps and deck.
+function shoulderSpot(person: TransformNode) {
+  const yaw = person.rotation.y
+  const { x, y, z } = person.position
+  return { x: x + 0.38 * Math.cos(yaw), y: y + 0.95, z: z - 0.38 * Math.sin(yaw), yaw }
+}
+
 export class LotsView {
   engine: Engine
   scene: Scene
@@ -81,6 +89,7 @@ export class LotsView {
   private tradeReturn: TransformNode
   private skiff?: ReturnType<LotsView['buildSkiff']>
   private convoyRig?: ReturnType<LotsView['buildConvoy']>
+  private millLoad?: ReturnType<LotsView['buildMillLoad']>
   private waterwheel?: TransformNode
   private lastWheelFrame = 0
   private foam: Mesh[] = []
@@ -197,6 +206,7 @@ export class LotsView {
     if (this.headland) this.skiff = this.buildSkiff()
     if (this.rapids) {
       this.convoyRig = this.buildConvoy()
+      this.millLoad = this.buildMillLoad()
       this.waterwheel = this.buildWaterwheel()
     }
 
@@ -545,6 +555,44 @@ export class LotsView {
     return mount
   }
 
+  // One chute, one carrier. The same shapes reappear at the upper dock.
+  private buildMillLoad() {
+    const root = new TransformNode('Mill delivery', this.scene)
+    const boards = new TransformNode('Tied boards', this.scene)
+    const flour = new TransformNode('Flour sack', this.scene)
+    for (const y of [-0.075, 0.075]) {
+      this.box(boards, 0, y, 0, 0.41, 0.14, 1.34, y > 0 ? '#ffe1a2' : '#d79b54')
+    }
+    for (const z of [-0.38, 0.38]) this.box(boards, 0, 0, z, 0.43, 0.32, 0.085, timber)
+    this.ball(flour, 0, 0, 0, 0.52, 0.58, 0.54, '#f6d587')
+    this.cone(flour, 0, 0.19, 0, 0.36, 0.09, '#c9412e', 0.25)
+    this.cone(flour, 0, 0.29, 0, 0.14, 0.1, '#f1ca78', 0.28)
+    for (const item of [boards, flour]) {
+      this.merge(item)
+      item.parent = root
+    }
+    root.setEnabled(false)
+    return { root, boards, flour }
+  }
+
+  private millDelivery(person: TransformNode, boards: boolean, progress: number) {
+    const load = this.millLoad!
+    const site = this.sites[rapidsChuteLot]
+    const pose = shoulderSpot(person)
+    const lift = Math.min(1, Math.max(0, (progress - 0.84) / 0.16))
+    load.root.setEnabled(true)
+    load.boards.setEnabled(boards)
+    load.flour.setEnabled(!boards)
+    load.root.scaling.y = Math.min(1, 0.2 + progress)
+    const height = this.elevation(site.z) + 0.11 + (boards ? 0.15 : 0.3) * load.root.scaling.y
+    load.root.rotation.y = Math.PI / 2 * (1 - lift) + pose.yaw * lift
+    load.root.position.set(
+      (site.x - 0.74) * (1 - lift) + pose.x * lift,
+      height * (1 - lift) + pose.y * lift,
+      (site.z - 1.06) * (1 - lift) + pose.z * lift
+    )
+  }
+
   private buildConvoy() {
     const root = new TransformNode('Upriver convoy', this.scene)
     const moored = new TransformNode('Moored canoe', this.scene)
@@ -602,7 +650,7 @@ export class LotsView {
       const zOff = side * 0.34
       this.ball(canoes, side, 0.16, zOff, 0.74, 0.36, 2.55, '#ae4e33')
       this.ball(canoes, side, 0.26, zOff, 0.58, 0.24, 2.22, '#f2ca86')
-      for (let i = 0; i < 3; i++) this.ball(canoes, side, 0.46, zOff - 0.12 + i * 0.4, 0.4, 0.36, 0.38, '#f1ca78')
+      for (let i = side > 0 ? 1 : 0; i < 3; i++) this.ball(canoes, side, 0.46, zOff - 0.12 + i * 0.4, 0.4, 0.36, 0.38, '#f1ca78')
       this.box(canoes, side, 0.4, zOff + 0.84, 0.38, 0.16, 0.36, timber)
       this.ball(canoes, side, 0.52, zOff + 1.06, 0.22, 0.28, 0.22, amber)
       voyageur(canoes, side, 0.22, zOff - 0.76, coat, tuque, true)
@@ -615,11 +663,15 @@ export class LotsView {
       canoePaddles.push(paddle)
     }
 
+    const lastLoad = this.buildMillLoad()
+    lastLoad.root.parent = root
     // Soft warm twilight lift on wool caps, pale lumber & flour sacks so crews and cargo read clearly at dusk.
     this.mats.get('#c9412e')?.emissiveColor.set(0.24, 0.05, 0.03)
     this.mats.get('#e0a43b')?.emissiveColor.set(0.22, 0.14, 0.03)
     this.mats.get('#f0d8a8')?.emissiveColor.set(0.16, 0.13, 0.08)
     this.mats.get('#f1ca78')?.emissiveColor.set(0.14, 0.11, 0.05)
+    this.mats.get('#f6d587')?.emissiveColor.set(0.13, 0.09, 0.03)
+    this.mats.get('#ffe1a2')?.emissiveColor.set(0.17, 0.12, 0.06)
 
     // Warm round twilight lantern halos mounted directly on each vessel's bow lantern.
     const raftGlow = MeshBuilder.CreateSphere('Raft lantern glow', { diameterX: 1.5, diameterY: 0.75, diameterZ: 1.5, segments: 10 }, this.scene)
@@ -652,7 +704,7 @@ export class LotsView {
       group.parent = root
     }
     root.setEnabled(false)
-    return { root, moored, raft, canoes, wake, raftSweep, canoePaddles, raftGlow, canoeGlows }
+    return { root, moored, raft, canoes, wake, raftSweep, canoePaddles, raftGlow, canoeGlows, lastLoad }
   }
 
   launch() {
@@ -1169,11 +1221,9 @@ export class LotsView {
       // Riverside millhouse perched on stone piers beside the spinning 3D waterwheel!
       this.box(r, 0, -0.15, 0, 2.35, 0.52, 1.75, '#7c8184')
       this.house(r, -0.22, 0.08, 0.92, b === 'waterMill' ? clay : '#335c68', false)
-      if (b === 'waterMill') {
-        for (let n = 0; n < 3; n++) this.box(r, -1.15, 0.14 + n * 0.11, -0.68, 0.95, 0.08, 0.42, n % 2 ? '#ebd09e' : '#dfbe84')
-      } else {
-        for (let n = 0; n < 3; n++) this.ball(r, -1.08 + n * 0.3, 0.24, -0.78, 0.36, 0.4, 0.36, straw)
-      }
+      // Low loading bench on the basin side, empty between deliveries.
+      this.box(r, -0.74, 0.03, -1.06, 1.52, 0.16, 0.54, timber)
+      for (const x of [-1.26, -0.22]) this.box(r, x, -0.22, -1.06, 0.13, 0.5, 0.44, '#93613c')
     } else if (b === 'bridge') {
       // Arched stone-pier & heavy-timber Portage Bridge spanning the gorge with twin glowing lanterns!
       for (const z of [-1.05, 1.05]) {
@@ -1281,7 +1331,7 @@ export class LotsView {
     root.setEnabled(visible)
     if (!visible) return
     const age = final ? elapsed : (performance.now() - this.launchedAt) / 1000
-    const t = leaving ? Math.min(1, Math.max(0, (age - 1.6) / 4)) : 0
+    const t = leaving ? Math.min(1, Math.max(0, (age - castOff) / (5.6 - castOff))) : 0
     const travel = t * t * (3 - 2 * t)
     const swell = this.motion ? Math.sin(seconds * 2.4) : 0
     const u = this.sites[rapidsLandingLot]
@@ -1293,11 +1343,28 @@ export class LotsView {
     canoes.setEnabled(leaving && choice === 'sendFlourCanoes')
     raftGlow.setEnabled(leaving && choice === 'sendTimberRaft')
     canoeGlows.forEach(glow => glow.setEnabled(leaving && choice === 'sendFlourCanoes'))
+    const load = this.convoyRig.lastLoad
+    load.root.setEnabled(leaving)
     if (leaving) {
-      const stroke = this.motion ? Math.sin(seconds * 3.8) : 0
-      const dip = this.motion ? Math.cos(seconds * 3.8) : 0
-      raftSweep.rotation.y = 0.28 * (this.motion ? Math.sin(seconds * 2.4) : 0)
-      raftSweep.rotation.x = 0.22 + 0.08 * (this.motion ? Math.cos(seconds * 2.4) : 0)
+      // Follow the carrier's shoulder, then lower this load onto the near
+      // side of the vessel. Reopening a completed voyage skips the walk.
+      const onRaft = choice === 'sendTimberRaft'
+      load.boards.setEnabled(onRaft)
+      load.flour.setEnabled(!onRaft)
+      const handoff = final ? Math.min(1, Math.max(0, (age - dockArrival) / (castOff - dockArrival))) : 1
+      const carried = 1 - handoff
+      const pose = shoulderSpot(this.actors[0])
+      load.root.rotation.y = pose.yaw * carried
+      load.root.position.set(
+        (pose.x - root.position.x) * carried + (onRaft ? 0.42 : 0.72) * handoff,
+        (pose.y - root.position.y) * carried + (onRaft ? 0.77 : 0.55) * handoff + Math.sin(handoff * Math.PI) * 0.16,
+        (pose.z - root.position.z) * carried + (onRaft ? 0.22 : 0.07) * handoff
+      )
+      const phase = Math.PI * Math.max(0, paddleStroke(age, onRaft))
+      const stroke = this.motion ? Math.sin(phase) : 0
+      const dip = this.motion ? Math.cos(phase) : 0
+      raftSweep.rotation.y = 0.28 * stroke
+      raftSweep.rotation.x = 0.22 + 0.08 * dip
       canoePaddles.forEach((paddle, idx) => {
         const s = idx === 0 ? stroke : -stroke
         const d = idx === 0 ? dip : -dip
@@ -1637,6 +1704,7 @@ export class LotsView {
 
     for (const gear of this.tackle) gear.root.setEnabled(false)
     let rodIdx = 0
+    let delivering = false
 
     this.actors.forEach((r, i) => {
       r.setEnabled(i < g.population)
@@ -1648,25 +1716,22 @@ export class LotsView {
       let step = 0
       let leftArm = 0
       let rightArm = 0
+      let shoulder = false
+      let batch = -1
       let deck = 0
       let loaded = false
       let cargo: LotResource = 'logs'
 
       if (this.gathering) {
-        const t = Math.min(1, elapsed / (1.3 + 0.1 * i))
+        let t = Math.min(1, elapsed / (1.3 + 0.1 * i))
         if (this.rapids) {
-          const u = this.sites[rapidsLandingLot]
-          const row = Math.floor(i / 5)
-          // A procession already on its way across the new bridge. The last
-          // pair reaches the landing just as the voyageurs push off.
-          const lane = 2.4 + (i % 2 ? 0.23 : -0.23)
-          const end = { x: u.x + 0.26 + (i % 5) * 0.59, z: u.z - 1.17 + row * 0.73 }
-          const path = followApproach({ x: lane, z: -0.72 }, [
-            { x: lane, z: 3.4 }, { x: end.x + 0.34, z: 3.4 }, end,
-          ], 1 - (1 - t) * (0.45 + i * 0.047))
+          const path = convoyWalk(i, elapsed)
+          t = path.t
           x = path.x
           z = path.z
-          r.rotation.y = t < 1 ? path.yaw : -1.36 + 0.46 * Math.min(1, elapsed / 5)
+          shoulder = i === 0 && elapsed < castOff
+          if (i === 0 && x < this.sites[rapidsLandingLot].x - 0.36) deck = 0.12
+          r.rotation.y = t < 1 || shoulder ? path.yaw : -1.56 + 0.86 * Math.min(1, Math.max(0, elapsed - castOff) / 3)
         } else if (this.headland) {
           const across = i % 6
           x = origin.x * (1 - t) + ((across - 2.5) * 0.64 + (i < 6 ? 0 : 0.14)) * t
@@ -1741,9 +1806,22 @@ export class LotsView {
         }
         loaded = j.kind === 'trade' ? !back : back && !j.plan
         if (loaded) cargo = this.cargoFor(j)
+        if (this.millLoad && (j.what === 'Grinding' || j.what === 'Water sawing')) {
+          batch = (age - j.walk) / j.work
+          if (batch < 0) {
+            loaded = true
+            cargo = j.what === 'Water sawing' ? 'logs' : 'grain'
+          } else {
+            loaded = false
+            shoulder = batch >= 0.9
+            if (!back && batch > 0.84) r.rotation.y += Math.PI * (batch - 0.84) / 0.16
+          }
+        }
       } else {
         const glance = this.motion ? 0.18 * Math.sin(ambient * 0.85 + i * 1.9) : 0
-        r.rotation.y = Math.atan2(this.sites[hearthLot].x - x, this.sites[hearthLot].z - z) + glance
+        const other = i ^ 1
+        const face = this.rapids && !g.jobs.some(job => job.id === other) ? landingSpot(other, this.mapMode) : this.sites[hearthLot]
+        r.rotation.y = Math.atan2(face.x - x, face.z - z) + glance
         const idleSway = this.motion ? 0.12 * Math.sin(ambient * 1.8 + i * 1.3) : 0
         leftArm = -0.18 + idleSway
         rightArm = -0.18 - idleSway
@@ -1753,15 +1831,20 @@ export class LotsView {
         deck = Math.max(0, this.elevation(this.sites[rapidsSpanLot].z) + bridgeDeck(z) - this.elevation(z))
       }
       r.position.set(x, this.elevation(z) + deck + 0.06 + Math.abs(step) * 0.05, z)
+      if (batch >= 0) {
+        this.millDelivery(r, j?.what === 'Water sawing', batch)
+        delivering = true
+      }
       const parts = r.getChildMeshes()
       parts[3].rotation.x = step * 0.6
       parts[5].rotation.x = -step * 0.6
       parts[4].rotation.x = loaded ? -0.9 : leftArm
-      parts[6].rotation.x = loaded ? -0.9 : rightArm
+      parts[6].rotation.x = shoulder ? -2.56 : loaded ? -0.9 : rightArm
       parts[7].setEnabled(loaded)
       if (loaded) parts[7].material = this.cargoMats.get(cargo) ?? parts[7].material
     })
 
+    if (!delivering) this.millLoad?.root.setEnabled(false)
     this.voyage(g, ambient, elapsed)
     this.rapidsVoyage(g, ambient, elapsed)
     this.atmosphere(g, ambient, fraction)

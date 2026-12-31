@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { rapidsRoute } from './rapids-routes.mjs'
-import { bridgeDeck, followApproach, granaryTrip, rapidsApproach } from './client/src/year/coast.ts'
+import {
+  bridgeDeck, castOff, convoyWalk, dockArrival, followApproach, granaryTrip, landingSpot, rapidsApproach, rapidsShoreZ,
+} from './client/src/year/coast.ts'
 import {
   cancelStopsSaw,
   freshLots,
@@ -96,6 +98,27 @@ for (const bridge of [false, true]) {
     assert(crossed)
   }
   assert(bridgeDeck(1.5) > bridgeDeck(0.4))
+}
+
+// A full village fits beside the stores. The two files cross the gorge
+// on the deck without cutting through one another at the turn.
+{
+  const people = Array.from({ length: 12 }, (_, i) => i)
+  for (const i of people) {
+    const p = landingSpot(i, 'rapids')
+    assert(p.z > rapidsShoreZ(p.x) + 0.5)
+  }
+  for (let frame = 0; frame <= 180; frame++) {
+    const group = people.map(i => convoyWalk(i, frame / 60))
+    for (const [i, p] of group.entries()) {
+      if (p.z > 0.4 && p.z < 2.6) assert(Math.abs(p.x - rapidsSites[rapidsSpanLot].x) < 0.6)
+      for (const other of group.slice(0, i)) {
+        assert(Math.hypot(p.x - other.x, p.z - other.z) > 0.45, 'Keep room between carriers')
+      }
+    }
+  }
+  assert.equal(convoyWalk(0, dockArrival).t, 1)
+  assert(convoyWalk(0, castOff).x < rapidsSites[rapidsLandingLot].x - 1)
 }
 
 // Both opening choices spend all the starting logs. Explain what the
