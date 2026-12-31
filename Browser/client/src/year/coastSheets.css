@@ -27,9 +27,10 @@
 .lots dialog[data-sheet="Other levels"] p{font-size:13px;margin:6px 0 12px}
 .lots dialog[data-sheet="Your village"] [data-restart]{color:#8a4027}
 .lots dialog[data-sheet="Your village"] details{grid-column:1/-1;color:#555f51;font-size:12px}
-.lots dialog[data-sheet="Your village"] summary{cursor:pointer;padding:13px 0;min-height:44px}
+.lots dialog[data-sheet="Your village"] summary{cursor:pointer;line-height:44px;min-height:44px}
 .lots dialog[data-sheet="Your village"] details button{background:transparent;color:var(--pine);border-color:var(--rim)}
 .lots dialog[data-sheet="Your village"] details button small{color:#635539}
+.lots dialog[data-sheet="Your village"] details button+button{margin-top:6px}
 @media(max-width:365px){
   .lots dialog[data-opening] #sheet>h1{font-size:21px;padding-right:60px}
   .lots .frontispiece{width:63px}

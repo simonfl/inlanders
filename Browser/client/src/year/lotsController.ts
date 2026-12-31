@@ -234,8 +234,11 @@ export function startLongLots(root: Element, headland = false) {
     if (run.events.length > 120) run.events.shift()
   }
 
+  // The replay log uses the same entry for regular meals and relief.
+  const newsText = (entry: string) => entry === 'Everyone fed and warm again' ? 'Everyone is fed and warm' : entry
+
   function say(s: string) {
-    message = s
+    message = newsText(s)
     hideAt = performance.now() + 3600
   }
 
@@ -392,10 +395,10 @@ export function startLongLots(root: Element, headland = false) {
       preference('year-music', scoreOn)
       if (scoreOn) unlock()
     })
-    musicSwitch.disabled = !enabled
+    musicSwitch.mute(!enabled)
     const master = soundSwitch('Sound', enabled, value => {
       enabled = value
-      musicSwitch.disabled = !value
+      musicSwitch.mute(!value)
       preference('year-audio', enabled)
       if (enabled) unlock()
       else void audio?.suspend()
@@ -409,12 +412,12 @@ export function startLongLots(root: Element, headland = false) {
         button('Neighbors', lotAvailable(game) + ' free', neighbors),
         button('Find a lot', 'All ' + sites.length + ' sites', directory),
         levelsButton(menu),
-        master,
-        musicSwitch,
+        master.button,
+        musicSwitch.button,
       ]
     )
     const more = document.createElement('details')
-    more.innerHTML = '<summary>Save &amp; restart</summary><p>Orders, camera and marks sync to your playtest laptop.</p>' +
+    more.innerHTML = '<summary>Save info &amp; restart</summary><p>Orders, camera and marks sync to your playtest laptop.</p>' +
       '<p>Build ' + document.documentElement.dataset.build + '</p>'
     const earlier = button('Earlier villages', 'Leave for older prototypes', () => leaveVillage('/?scenario=camp-home'), !navigator.onLine)
     earlier.dataset.earlier = ''
@@ -686,7 +689,7 @@ export function startLongLots(root: Element, headland = false) {
         'If the woods run out, gather driftwood at ' +
         landingName +
         '.</p><p>' +
-        (game.log.slice(0, 4).join('<br>') || 'Calm water along the shore.') +
+        (game.log.slice(0, 4).map(newsText).join('<br>') || 'Calm water along the shore.') +
         '</p></details>',
       [...sleepBtn, back(), goalButton()]
     )
@@ -1527,6 +1530,7 @@ export function startLongLots(root: Element, headland = false) {
     const builtBefore = game.plots.filter(p => p.building).length
     for (let i = 0; i < n; i++) {
       const before = game.log[0]
+      const neededRelief = game.hunger > 0 || game.cold > 0
       const jobs = game.jobs.length
       lotTick(game)
       if ([0, 100, 200, 280].includes(lotDay(game))) {
@@ -1534,7 +1538,9 @@ export function startLongLots(root: Element, headland = false) {
         milestone()
         break
       }
-      if (before !== game.log[0]) say(game.log[0])
+      const meal = !neededRelief && !lotFrozen(game) && lotDay(game) % 40 === 0 && game.log[0] === 'Everyone fed and warm again'
+      if (meal) say('Meal shared · ' + Math.floor(game.population / 2) + ' food')
+      else if (before !== game.log[0]) say(game.log[0])
       if (stop && (before !== game.log[0] || jobs !== game.jobs.length || (lotFrozen(game) && (lotDay(game) - 280) % 30 === 0))) break
     }
     if (enabled && sounds && !document.hidden) {
@@ -1671,7 +1677,7 @@ export function startLongLots(root: Element, headland = false) {
       frontispiece(headland) + (headland
         ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b></p>' +
           '<p>House 6 neighbors for the first boat and 10 for the second.</p>'
-        : '<p>Build a parish along the St. Lawrence. <b>House 10 neighbors and earn two pillars.</b></p>' +
+        : '<p><b>House 10 neighbors.</b> Earn two pillars through baking, river trade or a warm winter.</p>' +
           '<p>Host the charter at your Parish hall with 10 food and 4 logs.</p>') +
         (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
       [

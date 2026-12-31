@@ -366,7 +366,7 @@ dialog[data-sheet="Parish Charter"] p{margin:7px 0}
 }
 :is(.lots,.road,.river) #pins button.working.active::after{border-color:#fff;outline:2px solid #734b22}
 :is(.lots,.road,.river) #orders{border-top:1px solid #d7cfb3}
-:is(.lots,.road,.river) #actions button:not(.primary):not(:disabled){background:var(--paper);box-shadow:0 2px 0 #8b77452b}
+:is(.lots,.road,.river) #actions button:not(.primary,[data-action=pair]):not(:disabled){background:var(--paper);box-shadow:0 2px 0 #8b77452b}
 :is(.lots,.road,.river) #actions button small{font-weight:500}
 .lots #actions .engraving{margin-right:4px;color:var(--shore)}
 :is(.lots,.road,.river) #actions button:active{box-shadow:none;transform:translateY(1px)}

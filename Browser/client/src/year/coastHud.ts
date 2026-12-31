@@ -1,4 +1,4 @@
-import type { LotBuilding, LotGame, LotJob, LotPlot, LotResource, LotSite } from './longLots.ts'
+import type { LotBuilding, LotGame, LotPlot, LotResource, LotSite } from './longLots.ts'
 
 // A small illustrated key for the coast. Keep the words beside the drawings.
 const marks = {
@@ -31,10 +31,6 @@ export function engraving(key: EngravingKey) {
   return '<svg class="engraving" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">' + marks[key] + '</svg>'
 }
 
-function icon(key: EngravingKey) {
-  return engraving(key)
-}
-
 const buildings: Record<LotBuilding, keyof typeof marks> = {
   pier: 'water', wharf: 'anchor', yard: 'pine', field: 'grain', oven: 'oven',
   mill: 'planks', granary: 'home', house: 'home', quarry: 'rock', hall: 'flag',
@@ -54,20 +50,20 @@ function siteMark(site: LotSite, plot: LotPlot): keyof typeof marks {
 export function markSite(pin: HTMLButtonElement, site: LotSite, plot: LotPlot, busy: boolean) {
   const symbol = busy ? 'work' : siteMark(site, plot)
   if (pin.dataset.symbol === symbol) return
-  pin.innerHTML = icon(symbol)
+  pin.innerHTML = engraving(symbol)
   pin.dataset.symbol = symbol
 }
 
 export function decorateCoast(root: Element) {
   const home = root.querySelector('#zoom button:last-child')!
-  home.innerHTML = icon('home')
-  root.querySelector('#mark')!.innerHTML = icon('flag') + ' Mark'
+  home.innerHTML = engraving('home')
+  root.querySelector('#mark')!.innerHTML = engraving('flag') + ' Mark'
   root.querySelector('#news')!.setAttribute('role', 'status')
 }
 
 export function markRoutes(buttons: HTMLButtonElement[], headland: boolean, sleep: boolean) {
   const keys = ['water', 'hill', 'pine', sleep ? 'sun' : headland ? 'boat' : 'paper'] as const
-  buttons.forEach((b, i) => b.insertAdjacentHTML('afterbegin', icon(keys[i])))
+  buttons.forEach((b, i) => b.insertAdjacentHTML('afterbegin', engraving(keys[i])))
 }
 
 // Keep stock numerals stable as the clock advances. Animate a delivery once,
@@ -76,7 +72,7 @@ export function stockDisplay(stores: HTMLElement) {
   const keys: LotResource[] = ['food', 'logs', 'grain', 'planks', 'stone']
   const entries = keys.map(key => {
     const cell = document.createElement('span')
-    cell.innerHTML = '<span class="stock-label">' + icon(key) + key + '</span><b></b>'
+    cell.innerHTML = '<span class="stock-label">' + engraving(key) + key + '</span><b></b>'
     stores.append(cell)
     return { key, cell, amount: cell.querySelector('b')!, previous: Infinity }
   })
@@ -90,10 +86,7 @@ export function stockDisplay(stores: HTMLElement) {
       const label = value + reserve + held
       if (amount.innerHTML !== label) amount.innerHTML = label
       amount.classList.toggle('low', value < target)
-      if (animate && value > entry.previous) {
-        cell.getAnimations().forEach(a => a.cancel())
-        cell.animate([{ backgroundColor: '#ffcf68' }, { backgroundColor: 'transparent' }], { duration: 840, easing: 'ease-out' })
-      }
+      if (animate && value > entry.previous) pulseStore(cell)
       entry.previous = value
     }
   }

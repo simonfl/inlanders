@@ -571,15 +571,25 @@ export class LotsView {
   }
 
   private track(parent: TransformNode, path: LotPoint[], width: number, lane = false) {
-    const edges = [-1, 1].map(side => path.map((p, i) => {
-      const a = path[Math.max(0, i - 1)]
-      const b = path[Math.min(i + 1, path.length - 1)]
-      const d = side * (width + 0.024 * Math.sin(i * 2)) / lotDist(a, b)
+    // A long chord from the beach to a workshop can sink under the lip
+    // of the terrace. Sample both edges together as the grade changes.
+    const line = [path[0]]
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i]
+      const n = Math.ceil(lotDist(a, b) / 0.24)
+      for (let j = 1; j <= n; j++) {
+        line.push({ x: a.x + (b.x - a.x) * j / n, z: a.z + (b.z - a.z) * j / n })
+      }
+    }
+    const edges = [-1, 1].map(side => line.map((p, i) => {
+      const a = line[Math.max(0, i - 1)]
+      const b = line[Math.min(i + 1, line.length - 1)]
+      const d = side * (width + 0.016 * Math.sin(p.x * 2 + p.z)) / lotDist(a, b)
       const z = p.z - (b.x - a.x) * d
       return new Vector3(p.x + (b.z - a.z) * d, this.elevation(z) + (lane ? 0.024 : 0.034), z)
     }))
     this.paint(MeshBuilder.CreateRibbon('Footpath', { pathArray: edges, sideOrientation: Mesh.DOUBLESIDE }, this.scene),
-      parent, 0, 0, 0, this.colors === 3 ? '#acbcc6' : lane ? '#b49565' : '#bb986a')
+      parent, 0, 0, 0, this.colors === 3 ? '#acbcc6' : lane ? '#a78b65' : '#ae8c61')
   }
 
   private footpaths(g: LotGame) {
@@ -587,7 +597,8 @@ export class LotsView {
     if (key === this.laneKey) return
     this.laneKey = key
     this.lanes?.dispose()
-    const lanes = this.lanes = new TransformNode('Worn paths', this.scene)
+    const lanes = new TransformNode('Worn paths', this.scene)
+    this.lanes = lanes
     g.plots.forEach((p, i) => {
       if (!p.building || (this.headland && this.sites[i].terrain === 'shore')) return
       this.track(lanes, this.paths[i], 0.145, true)

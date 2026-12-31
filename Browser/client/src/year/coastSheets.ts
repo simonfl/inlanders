@@ -31,5 +31,11 @@ export function soundSwitch(label: string, on: boolean, change: (value: boolean)
     change(on)
     paint(on)
   }
-  return button
+  return {
+    button,
+    mute(muted: boolean) {
+      button.disabled = muted
+      paint(!muted && on)
+    },
+  }
 }
