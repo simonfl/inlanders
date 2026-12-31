@@ -236,7 +236,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   let message = ''
   let hideAt = 0
   let delivery = ''
-  let clearDelivery: number | undefined
+  let deliverySeconds = 0
 
   // Never replace a player's tap target just to show a brief delivery.
   function updateFallsCaption() {
@@ -849,6 +849,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   function ending(animate = false) {
+    delivery = ''
     view.partyStart = animate ? performance.now() : -5000
     paused = true
     view.gathering = true
@@ -1699,11 +1700,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const receipt = millReceipt(worker)
       if (worker && receipt) {
         delivery = receipt.label
-        window.clearTimeout(clearDelivery)
-        clearDelivery = window.setTimeout(() => {
-          delivery = ''
-          updateFallsCaption()
-        }, 2600)
+        deliverySeconds = 2.6
         if (enabled && !document.hidden) sounds?.cue(receipt.cue, sites[worker.hub].x / 15)
       }
       if (offerLaunch()) {
@@ -1901,6 +1898,15 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (document.hidden) {
       music?.update(false, false, true)
       return
+    }
+    // At 6× a season sheet can open just as a load lands. Give players
+    // the rest of the read time after dismissal, even if they stay paused.
+    if (delivery && !modal.open) {
+      deliverySeconds -= dt
+      if (deliverySeconds <= 0) {
+        delivery = ''
+        updateFallsCaption()
+      }
     }
     if (!paused && !modal.open) {
       part += dt * speed
