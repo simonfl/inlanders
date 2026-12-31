@@ -79,7 +79,7 @@ import { otherChapters } from './levels.ts'
 import { paddleStroke } from './coast.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
-  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
+  convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, fallsStage, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
   rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
@@ -542,13 +542,12 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const stages = rapidsStages(game)
     const welcome = game.population < 10 && canWelcome(game)
     const steps = stages.map(stage => {
-      const mill = lotWaterMillType(game)
-      const [at, title, detail] = stage.key === 'mill'
-        ? [rapidsChuteLot, 'Mill', mill ? lotPlans[mill].name : 'Choose wheel'] as const
+      const [at, title] = stage.key === 'mill'
+        ? [rapidsChuteLot, 'Mill'] as const
         : stage.key === 'bridge'
-          ? [rapidsSpanLot, 'Bridge', stage.done ? 'Open' : 'Gorge span'] as const
-          : [hearthLot, welcome ? 'Welcome 2' : 'Neighbors', lotHoused(game) + '/10 housed'] as const
-      const b = button((stage.done ? '✓ ' : '') + title, detail, () => visit(at))
+          ? [rapidsSpanLot, 'Bridge'] as const
+          : [hearthLot, welcome ? 'Welcome 2' : 'Neighbors'] as const
+      const b = button((stage.done ? '✓ ' : '') + title, stage.detail, () => visit(at))
       b.dataset.stage = stage.key
       return b
     })
@@ -1462,7 +1461,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
                 select(target)
               }
             ),
-            rapids ? button('Falls', lotWaterMillType(game) === 'gristMill' ? 'Gristmill' : lotWaterMillType(game) ? 'Sawmill' : 'Choose mill', () => select(rapidsChuteLot)) :
+            rapids ? button('Falls', fallsStage(game).detail, () => select(rapidsChuteLot)) :
             button(headland ? 'Upland' : 'Terrace', 'Open lots', () => {
               const open = sites.findIndex((s, idx) => (s.terrain === 'land' || game.plots[idx].cleared) && !game.plots[idx].building)
               select(open >= 0 ? open : headland ? 4 : 6)

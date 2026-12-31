@@ -505,6 +505,29 @@ assert.equal(retoolWin.convoy?.mill, 'gristMill')
   assert.match(departureReview({ trace: { ...trace, base, orders: [] }, time }).detail, /predates/)
 }
 
+// A placed order changes the advice immediately but earns its check only at completion.
+for (const mill of ['gristMill', 'waterMill']) {
+  const g = freshLots('rapids')
+  const order = { at: rapidsChuteLot, action: mill }
+  assert(lotApply(g, order))
+  assert.match(rapidsStatus(g).text, /0\/3 steps · Building mill/)
+  assert.equal(rapidsStages(g)[0].detail, 'Building')
+  assert(lotApply(g, { at: rapidsChuteLot, action: 'cancel' }))
+  assert.equal(rapidsStages(g)[0].detail, 'Choose mill')
+  assert(lotApply(g, order))
+  lotAdvance(g, 40)
+  assert.equal(rapidsStages(g)[0].detail, mill === 'gristMill' ? 'Gristmill' : 'Sawmill')
+  g.stock.planks = 6
+  g.stock.stone = 4
+  assert(lotApply(g, { at: rapidsSpanLot, action: 'bridge' }))
+  assert.match(rapidsStatus(g).text, /1\/3 steps · Building bridge/)
+  assert.equal(rapidsStages(g)[1].detail, 'Building')
+  assert.equal(convoyWork(g), undefined, 'Do not suggest importing stone for a paid bridge')
+  lotAdvance(g, 60)
+  assert.equal(rapidsStages(g)[1].detail, 'Open')
+  assert.match(rapidsStatus(g).text, /2\/3 steps/)
+}
+
 // Check presentation helpers
 {
   const cold = { hardNights: 2, firstShortage: 190, firstDeficit: { food: 0, logs: 1 } }

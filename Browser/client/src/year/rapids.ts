@@ -20,6 +20,7 @@ import {
   lotWinterForecast,
   rapidsChuteLot,
   rapidsLandingLot,
+  rapidsSpanLot,
   wheelWait,
   type ConvoyAction,
   type LotGame,
@@ -80,36 +81,34 @@ export function convoyRisk(before: Outlook, after: Outlook, untilFreeze: number)
   return { tone: 'outlook', text: 'Everyone should eat and sleep warm.' }
 }
 
-export function rapidsStages(g: LotGame) {
+export function fallsStage(g: LotGame) {
   const mill = lotWaterMillType(g)
+  const building = lotBusy(g, rapidsChuteLot)?.plan
+  return {
+    key: 'mill' as const,
+    name: building ? 'Building mill' : 'Harness the falls',
+    done: !!mill,
+    detail: mill ? (mill === 'waterMill' ? 'Sawmill' : 'Gristmill') : building ? 'Building' : 'Choose mill',
+  }
+}
+
+export function rapidsStages(g: LotGame) {
   const bridge = lotBridgeBuilt(g)
   const housed = lotHoused(g)
+  const spanning = lotBusy(g, rapidsSpanLot)?.plan === 'bridge'
   return [
-    {
-      key: 'mill' as const,
-      name: 'Harness the falls',
-      done: !!mill,
-      detail: mill === 'waterMill'
-        ? '✓ Water sawmill turning on Mill chute (2 logs → 6 planks)'
-        : mill === 'gristMill'
-          ? '✓ Gristmill turning on Mill chute (2 grain → 8 food, 0 logs)'
-          : 'Build Water sawmill or Gristmill on Mill chute',
-    },
+    fallsStage(g),
     {
       key: 'bridge' as const,
-      name: 'Span the gorge',
+      name: spanning ? 'Building bridge' : 'Span the gorge',
       done: bridge,
-      detail: bridge
-        ? '✓ Portage bridge open · −14s walk to Upper plateau'
-        : 'Build Portage bridge on Gorge span (6 planks + 4 stone)',
+      detail: bridge ? 'Open' : spanning ? 'Building' : 'Gorge span',
     },
     {
       key: 'crew' as const,
       name: 'Settle 10 neighbors',
       done: housed >= 10,
-      detail: housed >= 10
-        ? '✓ ' + housed + '/10 housed for the convoy'
-        : housed + '/10 housed (' + lotBeds(g) + '/10 beds)',
+      detail: housed + '/10 housed',
     },
   ]
 }
@@ -123,11 +122,8 @@ export function rapidsStatus(g: LotGame) {
     : ready[0] === 'sendFlourCanoes' ? 'Launch the canoes ›' : 'Launch the raft ›' }
   if (doneCount < 3) {
     const missing = stages.find(s => !s.done)!
-    const tag = missing.key === 'mill'
-      ? 'Harness the falls'
-      : missing.key === 'bridge'
-        ? 'Span the gorge'
-        : canWelcome(g) ? 'Welcome two at Basin landing' : lotHoused(g) + '/10 housed'
+    const tag = missing.key !== 'crew' ? missing.name
+      : canWelcome(g) ? 'Welcome two at Basin landing' : missing.detail
     return { ready: false, text: doneCount + '/3 steps · ' + tag + ' ›' }
   }
   const detail = lotFrozen(g) ? 'River frozen' : g.hunger || g.cold ? 'Meet urgent needs' : 'Gather cargo'
@@ -145,6 +141,7 @@ export function convoyWork(g: LotGame) {
   if (g.celebrated || lotFrozen(g) || g.hunger || g.cold) return
   const wharf = g.plots.findIndex(p => p.building === 'wharf')
   if (!lotBridgeBuilt(g)) {
+    if (lotBusy(g, rapidsSpanLot)?.plan === 'bridge') return
     if (lotWaterMillType(g) !== 'gristMill' || g.stock.stone >= 4) return
     if (wharf !== -1) return { at: wharf, label: 'Wharf trades', detail: 'Trade food for bridge supplies.' }
     const quay = lotSitesFor(g).findIndex(s => s.naturalQuay)
