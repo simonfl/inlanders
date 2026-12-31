@@ -1,6 +1,6 @@
 # Sault-au-Moulin · Would the other mill change the village?
 
-December 31 · Five independent read-only reviews on `e81f1c9` / `4EDE2ECEC4B0`. [Playable release](http://127.0.0.1:5180/seasons/?level=6) at `4e9fb75` / `59D19B13ADDF`.
+December 31 · Five independent read-only reviews on `e81f1c9` / `4EDE2ECEC4B0`. [Playable release](http://127.0.0.1:5180/seasons/?level=6) at `a594e40` / `988DC1EF68D9`.
 
 **Keep the choice at the falls. Leave replay appeal open.** A logging village can keep three woodlots and make its own planks. A farming village can trade dinner for construction supplies. Both have a reason to care about the same bend in the river. The best decision we saw came when food earmarked for a meal would buy a bridge.
 
@@ -39,6 +39,8 @@ The warning can change a decision, but players can wait it out. The designer fou
 **Changing course.** A winter refit in Chrome exposed a dark dismantle label on a dark button. The confirmation now shows the refund in cream on brick red. The objective and convoy panel acknowledge construction as soon as the player orders it. They wait for completion to award the check. The wharf stops suggesting stone for a bridge already paid for.
 
 In that test, we used touch controls to replace the sawmill, recover three logs and spend six on a gristmill. Switching tabs at 6× paused both the build and the ice fishing. An offline reload restored both jobs at 289s. We replayed the remaining orders to 549s and sent the canoes by hand with four safe nights forecast. A reload restored the completed voyage.
+
+**Switching levels after a pinch.** In mobile Chrome emulation on `59D19B13ADDF`, we could pan after a pinch in Sault-au-Moulin. After sailing back to Pointe-aux-Roches, the new map received only clicks. A 53-pixel drag moved the view zero pixels. With a passive touch listener on the window, the same route let us open the west cove, pan, return to the falls, zoom again and open the wheel. This is a separate reproduction from Simon's earlier report of a swipe zooming the map. Real iPhone behavior remains unobserved.
 
 ## Across the project
 
