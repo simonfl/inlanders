@@ -1,3 +1,4 @@
+import { mapGestures } from './mapGestures.ts'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
@@ -318,10 +319,6 @@ export class LotsView {
 
   inputs() {
     const c = this.canvas
-    const surface = c.parentElement!
-    const pts = new Map<number, LotPoint>()
-    let pinch = 0
-    let tap: number | null = null
     const locate = (e: PointerEvent) => {
       const pin = (e.target as Element).closest<HTMLElement>('[data-site]')
       if (pin) {
@@ -331,51 +328,19 @@ export class LotsView {
       const rect = c.getBoundingClientRect()
       return this.hit(e.clientX - rect.left, e.clientY - rect.top)
     }
-    surface.onpointerdown = e => {
-      if ((e.target as Element).closest('#zoom') || e.button !== 0) return
-      tap = pts.size ? null : locate(e)
-      surface.setPointerCapture(e.pointerId)
-      pts.set(e.pointerId, { x: e.clientX, z: e.clientY })
-    }
-    surface.onpointerleave = () => {
-      this.hover = -1
-    }
-    surface.onpointermove = e => {
-      const prev = pts.get(e.pointerId)
-      if (!prev) {
-        this.hover = e.pointerType === 'mouse' ? locate(e) : -1
-        return
-      }
-      const cur = { x: e.clientX, z: e.clientY }
-      if (tap !== null && lotDist(prev, cur) < 9) return
-      this.overview = undefined
-      tap = null
-      this.hover = -1
-      pts.set(e.pointerId, cur)
-      if (pts.size === 2) {
-        const [a, b] = [...pts.values()]
-        const d = lotDist(a, b)
-        if (pinch > 0) this.scale(d / pinch)
-        pinch = d
-      } else {
+    mapGestures(c.parentElement!, {
+      locate,
+      hover: site => { this.hover = site },
+      select: site => this.onSelect(site),
+      scale: factor => this.scale(factor),
+      pan: (dx, dy) => {
+        this.overview = undefined
         const factor = (2 * this.camera.orthoRight!) / c.clientWidth
         const t = this.camera.target
-        t.x = Math.min(10, Math.max(-10, t.x - (cur.x - prev.x) * factor))
-        t.z = Math.min(11, Math.max(-7, t.z + ((cur.z - prev.z) * factor) / 0.72))
+        t.x = Math.min(10, Math.max(-10, t.x - dx * factor))
+        t.z = Math.min(11, Math.max(-7, t.z + (dy * factor) / 0.72))
       }
-    }
-    surface.onpointerup = surface.onpointercancel = e => {
-      if (!pts.delete(e.pointerId)) return
-      const target = tap
-      tap = null
-      pinch = 0
-      if (e.type === 'pointercancel' || target === null) return
-      this.onSelect(target)
-    }
-    surface.onwheel = e => {
-      e.preventDefault()
-      this.scale(e.deltaY > 0 ? 0.91 : 1.1)
-    }
+    })
   }
 
   project(p: LotPoint, height = 0.25) {
