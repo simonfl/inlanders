@@ -1,6 +1,8 @@
 # Outcome277 — Sault-au-Moulin
 
-December 31 · [Level 6](http://127.0.0.1:5180/seasons/?level=6) · `a594e40` · browser `988DC1EF68D9`. Choose a sawmill or gristmill for the falls, bridge the portage, house ten neighbors and send a timber raft or provision canoes to Saint-Roch-d'en-Haut. See the winter cost before departure. Each of the six villages saves separately.
+December 31 · [Level 6](http://127.0.0.1:5180/seasons/?level=6) · `84edf46` · browser `D7EE23304F3C`. Choose a sawmill or gristmill for the falls, bridge the portage, house ten neighbors and send a timber raft or provision canoes to Saint-Roch-d'en-Haut. See the winter cost before departure. Each of the six villages saves separately.
+
+**Polish.** The two mills now look and sound different when a load arrives. The Falls button shows what the wheel needs. Compare the winter outlook on both loads before choosing. The letter from upriver shows where the shipment went.
 
 **Keep for owner play.** Independent agent runs on successive builds took different routes. [Five reviewers](SAULT_REVIEW.md) assessed `e81f1c9` / `4EDE2ECEC4B0`. They found a late mill batch that could avert a hard night while the falls were frozen. Corrected that boundary, clarified standing orders and made the load visible from bench to boat. The remaining risk is a routine final welcome and departure.
 

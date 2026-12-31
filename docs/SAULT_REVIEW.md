@@ -1,6 +1,6 @@
 # Sault-au-Moulin · Would the other mill change the village?
 
-December 31 · Five independent read-only reviews on `e81f1c9` / `4EDE2ECEC4B0`. [Playable release](http://127.0.0.1:5180/seasons/?level=6) at `a594e40` / `988DC1EF68D9`.
+December 31 · Five independent read-only reviews on `e81f1c9` / `4EDE2ECEC4B0`. [Playable release](http://127.0.0.1:5180/seasons/?level=6) at `84edf46` / `D7EE23304F3C`.
 
 **Keep the choice at the falls. Leave replay appeal open.** A logging village can keep three woodlots and make its own planks. A farming village can trade dinner for construction supplies. Both have a reason to care about the same bend in the river. The best decision we saw came when food earmarked for a meal would buy a bridge.
 
@@ -42,7 +42,17 @@ In that test, we used touch controls to replace the sawmill, recover three logs 
 
 **Switching levels after a pinch.** In mobile Chrome emulation on `59D19B13ADDF`, we could pan after a pinch in Sault-au-Moulin. After sailing back to Pointe-aux-Roches, the new map received only clicks. A 53-pixel drag moved the view zero pixels. With a passive touch listener on the window, the same route let us open the west cove, pan, return to the falls, zoom again and open the wheel. This is a separate reproduction from Simon's earlier report of a swipe zooming the map. Real iPhone behavior remains unobserved.
 
-**Replay and saves.** Of 72 archived playtest recordings, 39 matched their recorded checksums on the pre-session commit `b1b28cd`. All 39 produced identical final states on `a594e40`. The remaining 33 already failed the baseline check. We left the originals untouched. In a separate, disposable Chrome profile, canceling a restart kept the completed raft village. Confirming it let us begin again with a gristmill. That village restored offline at 26s, and Cap aux Pins still had its quarry and sawmill working at 450s.
+**Replay and saves.** Of 72 archived playtest recordings, 39 matched their recorded checksums on the pre-session commit `b1b28cd`. All 39 produced identical final states on `a594e40` and `84edf46`. The remaining 33 already failed the baseline check. We left the originals untouched. In a separate, disposable Chrome profile, canceling a restart kept the completed raft village. Confirming it let us begin again with a gristmill. That village restored offline at 26s, and Cap aux Pins still had its quarry and sawmill working at 450s.
+
+## Before owner play
+
+We kept the rules and music from `a594e40`. An independent runtime evaluator and a visual and audio reviewer assessed the first polish pass on `5aa9fa4` / `635FAE2AA459`. One delivery was easy to miss at 6× when summer arrived. We now count down the label only while the game is visible and the dialog is closed. On the release build, the sawmill delivered six planks, the summer sheet stayed open for several seconds, and the count was still visible after dismissal. The label returned to the mill name while paused.
+
+Vigie distinguished the two mills with a stone and a stack of boards, carved the bluff and added movement around the upper landing. Castor added a separate landing sound for each load. The Falls button shows missing supplies and the convoy compares winter nights alongside the cargo. The opening and both letters have their own river prints. Each letter describes what a family upriver did with the shipment.
+
+In isolated Chrome, a two-pier village sent a raft at 491s. The trading village at 593s tried the stone trade above and sent the canoes. Both restored exactly offline before and after departure. At 320×568 both manifests, confirmations and replies fit without scrolling. At 1280×800 and 1366×768 all ten neighbors fit in the activity panel. These checks used scripted positions and browser controls. Simon has yet to play this version.
+
+**Input caveat.** In two Chrome tests switching between desktop and phone emulation, a drag just after entering Level 5 from Level 6 did nothing. The instrumented attempt recorded no touch or pointer events at the page. A repeat of that sequence, direct entry to Level 5 and a phone-sized pass through all six levels worked. The cause is unresolved. Keep this separate from the previous stuck pinch report. In Level 6, cancelling a pinch and dragging moved the map by 47 pixels with unchanged zoom.
 
 ## Across the project
 
