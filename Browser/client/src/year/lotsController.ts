@@ -66,6 +66,7 @@ import {
   aidStatus, canWelcome, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, firstLetter, goodsText as resources,
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
+import { otherChapters } from './levels.ts'
 import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
 import { frontispiece, soundSwitch } from './coastSheets.ts'
@@ -312,24 +313,12 @@ export function startLongLots(root: Element, headland = false) {
     location.assign(link)
   }
 
-  function goToLevel(level: 1 | 2 | 3 | 4 | 5) {
-    const link = new URL(location.href)
-    if (level === 1) link.searchParams.delete('level')
-    else link.searchParams.set('level', String(level))
-    leaveVillage(link)
-  }
-
   function levelsButton(returnTo: () => void) {
     return button('Other levels', '', () => sheet('Other levels',
       '<p>' + (savedOk ? 'Each settlement keeps its own save on this device.' : 'Local saving unavailable.') + '</p>',
       [
         button('Back to ' + pageTitle, '', returnTo),
-        button('Level 1 · Two shores', 'Settle both banks before the ice.', () => goToLevel(1)),
-        button('Level 2 · Cap aux Pins', 'Clear a place for the bell tower.', () => goToLevel(2)),
-        button('Level 3 · Winter road', 'Bring the stranded travelers home.', () => goToLevel(3)),
-        headland
-          ? button('Level 4 · The long lots', 'Build and charter a parish.', () => goToLevel(4))
-          : button('Level 5 · Pointe-aux-Roches', 'Send two boats to the island.', () => goToLevel(5)),
+        ...otherChapters(headland ? 5 : 4, button, leaveVillage, savedOk),
       ]))
   }
 

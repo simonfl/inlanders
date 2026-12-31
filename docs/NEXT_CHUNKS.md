@@ -1,4 +1,12 @@
-# Active question — Can you see and hear the village at work?
+# Active question — Would the other mill change the village?
+
+**Sault-au-Moulin · Level 6 · December 31.** Simon wants a new level. On his return to The long lots he chartered at 802s. Removing the last six ice-fishing orders still left him ready at 800s. He said it felt fine. An active ending is a design opportunity, not a report of dissatisfaction.
+
+Give the falls one wheel. Use it for lumber or flour while making room for ten neighbors and supplying a settlement upriver. The winding portage is usable from the start. A bridge visibly shortens the work. Both cargo prices must be visible early enough to inform what the player builds. Keep a way to recover from an exhausted wood supply and allow a change of plan.
+
+**Test in one three-hour session.** Branch from the same village before choosing the mill. Compare which lots, trades, woodlands and cargo each plan needs. If only the last button differs or one mill always wins, revise the costs or the map. A player should recognize the falls on a phone, see what the wheel does, and launch when ready without waiting for a calendar gate. Preserve earlier villages and test resume during construction and after the voyage. Compare scripted results with direct touch play and keep human preference open.
+
+## Previous question — Can you see and hear the village at work?
 
 **Camera follow-up · `0C26356EE457`.** [Outcome276](CHECKPOINTS.md#outcome276--recover-panning-after-a-pinch) resolves a reproducible blocker to following a worker. After a missed release, a new swipe pans at constant zoom on all five maps in Chrome. Confirm on iPhone during ordinary play. No new controls or simulation changes.
 

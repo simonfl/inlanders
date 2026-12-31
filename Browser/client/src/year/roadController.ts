@@ -1,3 +1,4 @@
+import { otherChapters } from './levels.ts'
 import { positionPins } from './mapPins.ts'
 import { decorateCoast, engraving, pulseStore, workProgress } from './coastHud.ts'
 import {
@@ -281,21 +282,7 @@ export function startWinterRoad(root: Element) {
     location.assign(link)
   }
 
-  function goToLevel(level: 1 | 2 | 4 | 5) {
-    const link = new URL(location.href)
-    if (level === 1) link.searchParams.delete('level')
-    else link.searchParams.set('level', String(level))
-    leaveVillage(link)
-  }
-
-  const level1Btn = () =>
-    button('Level 1 · Two shores', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(1))
-  const level2Btn = () =>
-    button('Level 2 · Cap aux Pins', savedOk ? 'Separate village · saves stay here' : 'Local save unavailable', () => goToLevel(2))
-  const level4Btn = () =>
-    button('Level 4 · The long lots', savedOk ? 'Separate coast · saves stay here' : 'Local save unavailable', () => goToLevel(4))
-  const level5Btn = () =>
-    button('Level 5 · Pointe-aux-Roches', savedOk ? 'Two-cove headland · saves stay here' : 'Local save unavailable', () => goToLevel(5))
+  const chapters = () => otherChapters(3, button, leaveVillage, savedOk)
 
   function crewStatus(g: RoadGame) {
     const ready = roadAvailable(g)
@@ -394,10 +381,7 @@ export function startWinterRoad(root: Element) {
         '</p>',
       [
         back(),
-        level1Btn(),
-        level2Btn(),
-        level4Btn(),
-        level5Btn(),
+        ...chapters(),
         button('Neighbors', crewStatus(game), neighbors),
         button('Road goal', roadTitle, goal),
         button('Find a place', 'All sites', directory),
@@ -604,10 +588,7 @@ export function startWinterRoad(root: Element) {
         fmt(game.celebrated) + ' · ' + arrival.people + ' neighbors and four guests</p>',
       [
         button('Back to the convoy', '', () => modal.close()),
-        level1Btn(),
-        level2Btn(),
-        level4Btn(),
-        level5Btn(),
+        ...chapters(),
         button('Begin a new winter road', 'Try the other way down', () => confirmReset(true)),
       ]
     )
@@ -1186,10 +1167,7 @@ export function startWinterRoad(root: Element) {
             save()
             render()
           }),
-          level1Btn(),
-          level2Btn(),
-          level4Btn(),
-          level5Btn(),
+          ...chapters(),
         ]
       )
     } else {
