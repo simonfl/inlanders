@@ -67,6 +67,7 @@ import {
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
 import { LotsView } from './lotsView.ts'
+import { positionPins } from './mapPins.ts'
 import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
 import { openCheckpoint, preference } from './checkpoint.ts'
 import { reviewMirror } from './mirror.ts'
@@ -1765,10 +1766,7 @@ export function startLongLots(root: Element, headland = false) {
           frameDirty = true
         }
       }
-      pins.forEach((pin, i) => {
-        const p = points[i]
-        pin.style.transform = 'translate(' + Math.round(p.x - 22) + 'px,' + Math.round(p.y - 22) + 'px)'
-      })
+      positionPins(pins, points)
     }
   })
 }

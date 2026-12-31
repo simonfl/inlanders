@@ -1,4 +1,5 @@
 import './style.css'
+import {positionPins} from './mapPins.ts'
 import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
 import {startWinterRoad} from './roadController.ts'
 import {startLongLots} from './lotsController.ts'
@@ -1075,11 +1076,7 @@ view.engine.runRenderLoop(()=>{
   else if(!view.gathering){
     const points=pins.map((pin,i)=>view.project(sites[i],pin.classList.contains('quiet')?.48:i===0?1.1:sites[i].terrain==='shore'?1.32:game.plots[i].building||sites[i].terrain==='trees'?upriver?1.03:1.72:.48))
     view.spaceIslandPins(points)
-    pins.forEach((pin,i)=>{
-      if(pin.hidden)return
-      const p=points[i]
-      pin.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)'
-    })
+    positionPins(pins,points)
   }
 })
 }

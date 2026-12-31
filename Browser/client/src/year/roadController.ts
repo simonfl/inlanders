@@ -1,3 +1,4 @@
+import { positionPins } from './mapPins.ts'
 import {
   activeWorkerIds,
   rescuePlans,
@@ -1243,10 +1244,7 @@ export function startWinterRoad(root: Element) {
       const points = roadSites.map((s, i) =>
         view.project(s, pins[i].classList.contains('quiet') ? 0.5 : s.terrain === 'pass' ? 0.45 : s.terrain === 'outpost' ? 1.5 : 0.9)
       )
-      pins.forEach((pin, i) => {
-        const p = points[i]
-        pin.style.transform = 'translate(' + Math.round(p.x - 22) + 'px,' + Math.round(p.y - 22) + 'px)'
-      })
+      positionPins(pins, points)
     }
   })
 }
