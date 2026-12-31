@@ -23,6 +23,14 @@ const rand=(i:number)=>Math.abs(Math.sin(i*478.13+16.7)*1943.88)%1
 const leaf=['#82ab63','#739342','#d07936','#96b3af']
 const grass=['#aabe78','#b3b866','#c9a45f','#ecf2f4']
 const spruce=['#326753','#2b5e4e','#3e6551','#437073']
+const shadowTone=['#7c6842','#7c6842','#78623d','#9bb0be']
+const seasonSky=[
+  Color4.FromHexString('#72a7acff'),
+  Color4.FromHexString('#5b99abff'),
+  Color4.FromHexString('#8a99a3ff'),
+  Color4.FromHexString('#94b2c4ff'),
+]
+const gatheringSky=Color4.FromHexString('#2f4d5bff')
 const clay='#ae4e33', timber='#734830', straw='#edc37a'
 export class Bend {
   engine:Engine
@@ -39,6 +47,7 @@ export class Bend {
   glints:Mesh[]=[]
   private crowns=new Map<TransformNode,TransformNode>()
   private lights:Mesh[]=[]
+  private hearthFlame!:Mesh
   private sun:DirectionalLight
   private sky:HemisphericLight
   private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -138,7 +147,12 @@ export class Bend {
     // Hearth, three houses, oven, hall and four island households.
     for(let i=0;i<(upriver?12:10)*5;i++)this.smoke.push(this.ball(air,0,0,0,.29,.27,.24,'#fff5df'))
     for(let i=0;i<(upriver?30:20);i++)this.glints.push(this.box(air,0,0,0,.083,.025,.64,'#b4ebe6'))
-    for(let i=0;i<3;i++)this.lights.push(this.ball(air,0,0,0,1.3,.74,1.3,'#ffc455'))
+    for(let i=0;i<3;i++){
+      const halo=MeshBuilder.CreateSphere('Glow',{diameterX:1.35,diameterY:.72,diameterZ:1.35,segments:10},this.scene)
+      this.lights.push(this.paint(halo,air,0,0,0,'#ffc455'))
+    }
+    this.hearthFlame=this.cone(air,0,0,0,.63,.82,'#ff8936',.04)
+    this.hearthFlame.setEnabled(false)
   }
   resize(){
     const {clientWidth:width,clientHeight:height}=this.canvas
@@ -430,6 +444,9 @@ export class Bend {
   }
 
   house(r:TransformNode,x:number,z:number,s:number,roof:string){
+    const sh=MeshBuilder.CreateCylinder('sh',{diameter:1,height:.012,tessellation:16},this.scene)
+    this.paint(sh,r,x-.1*s,.056,z+.12*s,shadowTone[Math.max(0,this.colors)]??shadowTone[0])
+    sh.scaling.set(2.26*s,1,1.66*s)
     this.box(r,x,.52*s,z,2.12*s,1.04*s,1.48*s,'#efd6aa')
     this.box(r,x,.12*s,z,2.22*s,.21*s,1.58*s,'#97856f')
     for(const side of [-1,1]){
@@ -438,6 +455,9 @@ export class Bend {
       this.box(r,x+side*.67*s,.62*s,z-.81*s,.04*s,.45*s,.05*s,timber)
       this.box(r,x+side*1.02*s,.62*s,z-.75*s,.11*s,1.1*s,.09*s,timber)
     }
+    this.box(r,x,1.72*s,z,2.48*s,.1*s,.12*s,'#5b3a26')
+    this.box(r,x,.06*s,z-.92*s,.68*s,.09*s,.3*s,'#9e998e')
+    this.box(r,x+1.18*s,.24*s,z+.06*s,.25*s,.38*s,.7*s,'#855331')
     this.box(r,x,.44*s,z-.78*s,.48*s,.83*s,.1*s,'#4d6258')
     this.box(r,x+.68*s,1.57*s,z+.24*s,.34*s,1.14*s,.37*s,'#ac8463')
     this.box(r,x+.68*s,2.12*s,z+.24*s,.43*s,.13*s,.46*s,timber)
@@ -508,7 +528,8 @@ export class Bend {
         this.box(r,x,.5,-.04,.42,.95,.15,timber)
       }
       for(let u=0;u<9;u++)this.ball(r,.45*Math.cos(u*.7),.11,-.52+.45*Math.sin(u*.7),.31,.27,.3,'#8c8072')
-      if(!g.cold)this.cone(r,0,.39,-.52,.63,.8,'#ff8936',.05)
+      this.box(r,0,.12,-.52,.52,.1,.12,timber).rotation.y=.55
+      this.box(r,0,.14,-.52,.52,.1,.12,'#5e3b26').rotation.y=-.65
       if(beds(g)>=g.population)this.box(r,0,.36,.68,1.85,.19,.9,'#9c643b')
     }else if(isHall(i)){
       this.ball(r,0,.03,0,3.4,.08,2.52,this.colors===3?'#c4d7e1':'#c49d64')
@@ -659,15 +680,38 @@ export class Bend {
       node.scaling.y=lift
       node.position.y=(lift-1)*.55
     }
-    const evening=this.gathering||frozen(g)
-    const flicker=this.motion?.065*Math.sin(seconds*5)+.023*Math.sin(seconds*13):0
-    this.sun.intensity=this.gathering?.26:evening?.45:.64
-    this.sky.intensity=this.gathering?.56:.74
-    this.sky.diffuse.set(evening?.77:1,evening?.86:1,1)
-    this.mats.get('#ffc455')?.emissiveColor.set((evening?.94:.64)+flicker,.32+flicker,.04)
+    const k=season(g)
+    const evening=this.gathering||k===3
+    const flicker=this.motion?.06*Math.sin(seconds*5.2)+.024*Math.sin(seconds*13.4):0
+    this.scene.clearColor=this.gathering?gatheringSky:seasonSky[k]
+    if(this.gathering){
+      this.sun.direction.set(-.7,-.72,.65);this.sun.diffuse.set(.92,.85,.78);this.sun.intensity=.26
+      this.sky.intensity=.56;this.sky.diffuse.set(.74,.83,.96);this.sky.groundColor.set(.42,.36,.34)
+    }else if(k===0){
+      this.sun.direction.set(-.55,-1,.62);this.sun.diffuse.set(1,.99,.95);this.sun.intensity=.66
+      this.sky.intensity=.75;this.sky.diffuse.set(.98,1,1);this.sky.groundColor.set(.72,.62,.48)
+    }else if(k===1){
+      this.sun.direction.set(-.44,-1.1,.56);this.sun.diffuse.set(1,.96,.87);this.sun.intensity=.71
+      this.sky.intensity=.77;this.sky.diffuse.set(1,.99,.96);this.sky.groundColor.set(.79,.61,.44)
+    }else if(k===2){
+      this.sun.direction.set(-.82,-.74,.56);this.sun.diffuse.set(1,.83,.58);this.sun.intensity=.67
+      this.sky.intensity=.72;this.sky.diffuse.set(1,.93,.84);this.sky.groundColor.set(.74,.49,.31)
+    }else{
+      this.sun.direction.set(-.62,-.85,.72);this.sun.diffuse.set(.84,.91,1);this.sun.intensity=.47
+      this.sky.intensity=.74;this.sky.diffuse.set(.78,.88,1);this.sky.groundColor.set(.62,.69,.76)
+    }
+    this.mats.get('#ffc455')?.emissiveColor.set((this.gathering?1.02:evening?.94:.66)+flicker,.34+flicker,.04)
+    this.hearthFlame.setEnabled(!g.cold)
+    if(!g.cold){
+      const sway=this.motion?Math.sin(seconds*7.8)*.05:0
+      const stretch=this.motion?1+.14*Math.sin(seconds*11.3)+.07*Math.cos(seconds*17.1):1
+      this.hearthFlame.position.set(sites[0].x+sway,.36*stretch,sites[0].z-.52)
+      this.hearthFlame.scaling.set(.95+.07*Math.cos(seconds*9),stretch,.95-.06*Math.sin(seconds*8.5))
+      this.hearthFlame.rotation.z=sway*2.1
+    }
     this.lights.forEach((m,i)=>{
       m.setEnabled(i===0?!g.cold:this.gathering)
-      m.visibility=.19+flicker
+      m.visibility=(this.gathering?.25:.18)+flicker*.7
       if(i===0)m.position.set(sites[0].x,.38,sites[0].z-.52)
       else m.position.set(sites[hallSite(g)].x+(i===1?-1:1)*1.53,2,sites[hallSite(g)].z-.91)
     })
@@ -800,8 +844,9 @@ export class Bend {
     this.marker.setEnabled(focus>=0)
     if(focus>=0){
       const t=sites[focus]
+      const pulse=focus===this.selected&&this.motion?.032*Math.sin(performance.now()/1000*3.4):0
       this.marker.position.set(t.x,.16,t.z)
-      this.marker.scaling.setAll(focus===this.selected?1.04:.94)
+      this.marker.scaling.setAll((focus===this.selected?1.04:.94)+pulse)
     }
     if(season(g)!==this.colors)this.terrain(season(g))
     if(this.dirty)this.resize()

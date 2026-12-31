@@ -21,10 +21,18 @@ const marks = {
   open: '<path d="M12 4v16M4 12h16" stroke-width="2.6"/>',
   oven: '<path d="M2 20v-6a10 10 0 0 1 20 0v6zM8 20v-5a4 4 0 0 1 8 0v5"/>',
   work: '<path d="M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5"/>',
+  route: '<path d="M4 19l5-14 6 6 5-7"/><circle cx="4" cy="19" r="1.5" fill="currentColor"/><circle cx="20" cy="4" r="1.5" fill="currentColor"/>',
+  beds: '<path d="M3 18v-7h18v7M3 14h18M6 11V9h5v2"/>',
 }
 
-function icon(key: keyof typeof marks) {
+export type EngravingKey = keyof typeof marks
+
+export function engraving(key: EngravingKey) {
   return '<svg class="engraving" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">' + marks[key] + '</svg>'
+}
+
+function icon(key: EngravingKey) {
+  return engraving(key)
 }
 
 const buildings: Record<LotBuilding, keyof typeof marks> = {
@@ -91,6 +99,11 @@ export function stockDisplay(stores: HTMLElement) {
   }
 }
 
-export function workProgress(job: LotJob) {
+export function workProgress(job: { age: number; work: number; walk: number }) {
   return Math.round(100 * job.age / (job.work + 2 * job.walk)) + '%'
+}
+
+export function pulseStore(cell: HTMLElement) {
+  cell.getAnimations().forEach(a => a.cancel())
+  cell.animate([{ backgroundColor: '#ffcf68' }, { backgroundColor: 'transparent' }], { duration: 840, easing: 'ease-out' })
 }

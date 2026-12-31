@@ -1,5 +1,6 @@
 import './style.css'
 import {positionPins} from './mapPins.ts'
+import {decorateCoast,engraving,pulseStore,workProgress,type EngravingKey} from './coastHud.ts'
 import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
 import {startWinterRoad} from './roadController.ts'
 import {startLongLots} from './lotsController.ts'
@@ -43,8 +44,25 @@ else{
 const upriver=levelParam==='2'
 const view=new Bend(document.querySelector('canvas')!,upriver)
 const storage=upriver?'inlanders-cap-3':'inlanders-year-11'
+root.classList.add('river')
 root.classList.toggle('upriver',upriver)
+decorateCoast(root)
 if(upriver)document.title=riverTitle+' · Les Habitants'
+const storeKeys:(EngravingKey)[]=upriver?['food','logs','grain','planks','stone']:['food','logs','grain','planks']
+const storeCells=storeKeys.map(key=>{
+  const cell=document.createElement('span')
+  cell.innerHTML='<span class="stock-label">'+engraving(key)+key+'</span><b></b>'
+  el('stores').append(cell)
+  return {key,cell,amount:cell.querySelector('b')!,previous:Infinity}
+})
+let bedsAmount:HTMLElement|undefined
+if(!upriver){
+  const bedsCell=document.createElement('span')
+  bedsCell.id='beds'
+  bedsCell.innerHTML='<span class="stock-label">'+engraving('beds')+'Beds</span><b></b>'
+  el('stores').append(bedsCell)
+  bedsAmount=bedsCell.querySelector('b')!
+}
 type ViewEvent={time:number,view:string,zoom:number,x:number,z:number}
 type RecordData={id:string,revision:number,trace:Trace,time:number,events:ViewEvent[],marks:number[],sum:string,gathering?:boolean}
 let game=fresh(upriver)
@@ -888,12 +906,23 @@ function render(){
   el('goal').classList.toggle('ready',!g.celebrated&&(invitationReady(g)||!!table?.covered))
   el('date').textContent='Year '+year(g)+'   ·   '+seasons[k]
   const hold=g.plots[ovenSite()]?.hold
-  el('stores').innerHTML=Object.entries(g.stock).map(([k,v])=>{
-    const target=k==='food'?n.food:k==='logs'?n.logs:0
+  const animate=!paused&&!modal.open&&!reducedMotion.matches
+  for(const entry of storeCells){
+    const key=entry.key as keyof Game['stock']
+    const v=g.stock[key]??0
+    const target=key==='food'?n.food:key==='logs'?n.logs:0
     const reserve=target?'<span class="target">/'+target+'</span>':''
-    const held=hold&&k==='grain'?'<span class="held" aria-label="Hold four grain"> · hold 4</span>':''
-    return '<span>'+k+' <b class="'+(v<target?'low':'')+'">'+v+reserve+held+'</b></span>'
-  }).join('')+(upriver?'':'<span id="beds">Beds <b>'+beds(g)+'</b></span>')
+    const held=hold&&key==='grain'?'<span class="held" aria-label="Hold four grain"> · hold 4</span>':''
+    const html=v+reserve+held
+    if(entry.amount.innerHTML!==html)entry.amount.innerHTML=html
+    entry.amount.classList.toggle('low',v<target)
+    if(animate&&v>entry.previous)pulseStore(entry.cell)
+    entry.previous=v
+  }
+  if(bedsAmount){
+    const bText=String(beds(g))
+    if(bedsAmount.textContent!==bText)bedsAmount.textContent=bText
+  }
   el('aim').textContent=frozen(g)?'Night in '+fmt(n.until):'Freeze in '+fmt(n.until)
   const outlook=winterForecast(g)
   el('forecast').classList.toggle('warning',!!outlook?.fuelRisk)
@@ -920,6 +949,10 @@ function render(){
     old.onclick=b.onclick
     old.lastElementChild!.textContent=b.lastElementChild!.textContent
   })
+  Array.from(activity.children).forEach((child,i)=>{
+    const wJob=g.jobs.find(job=>job.id===i)
+    ;(child as HTMLElement).style.setProperty('--done',wJob?workProgress(wJob):'0%')
+  })
   pins.forEach((pin,i)=>{
     pin.hidden=!hallVisible(g,i)
     if(pin.hidden)return
@@ -932,6 +965,7 @@ function render(){
     const symbol=j?'•':b?({quay:'⚓',quarry:'◆',field:'W',house:'⌂',yard:'♠',dock:'≈',bridge:'=',oven:'♨',mill:'▤'})[b]:
       ({brush:g.plots[i].cleared?'+':'♣',rock:'◆',quay:'⚓',trees:'♠',land:'+',fish:'≈',water:'=',camp:'⌂',hall:'★',shore:g.shore[i-fishers]?.served===2?'✓':i===fishers?'⚓':'✦'})[s.terrain]
     if(pin.textContent!==symbol)pin.textContent=symbol
+    if(j)pin.style.setProperty('--done',workProgress(j))
     pin.setAttribute('aria-label',s.name+' · '+(b?plans[b].name+' · ':'')+caption(i))
     pin.title=pin.ariaLabel||s.name
   })
@@ -957,7 +991,7 @@ view.onSelect=select;view.onBoat=river
 el('mark').onclick=()=>{run.marks.push(game.time);record('mark');save();say('Marked for review · '+fmt(game.time))}
 el('play').onclick=()=>{leaveParty();unlock();paused=!paused;record(paused?'pause':'play');render();save()}
 el('speed').onclick=()=>{leaveParty();unlock();speed=speed===1?3:speed===3?6:1;paused=false;record('speed '+speed);render()}
-el('next').onclick=()=>{hideAt=0;paused=true;progress(150,true);save()}
+el('next').onclick=()=>{unlock();hideAt=0;paused=true;progress(150,true);save()}
 Array.from(el('zoom').children).forEach((b,i)=>(b as HTMLElement).onclick=()=>{if(i===2)view.home();else view.scale(i===0?1.22:1/1.22);record('camera')})
 view.canvas.parentElement!.addEventListener('pointerup',()=>record('camera'))
 function flush(){
@@ -1040,7 +1074,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)touchFrame
 view.engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now
   const audible=scoreOn&&enabled&&!document.hidden
-  if(document.hidden){music?.update(false,false,upriver);return}
+  if(document.hidden){sounds?.shoreline(false,frozen(game));music?.update(false,false,upriver,season(game));return}
   if(!paused&&!modal.open){
     clock+=dt;part+=dt*speed
     if(part>=1){
@@ -1048,21 +1082,23 @@ view.engine.runRenderLoop(()=>{
       progress(n,false)
       if(now-lastSave>5000){save();lastSave=now}
       if(enabled&&game.jobs.length&&now-lastCue>1150){
-        if(view.paddling){sounds?.cue('paddle');lastCue=now}
+        if(view.paddling){sounds?.cue('paddle',view.canoe.position.x/12);lastCue=now}
         else {
           const working=game.jobs.filter(j=>j.age>=j.walk && j.age<j.walk+j.work)
           const j=working.find(j=>j.at===selected)||working[0]
           if(j){
             sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'||j.what==='Clearing'?'wood':
               j.what==='Cutting stone'?'chisel':
-              j.at===2?'paddle':'soil')
+              j.at===2?'paddle':'soil',sites[j.at].x/12)
             lastCue=now
           }
         }
       }
     }
   }
-  music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering,upriver)
+  const ambientOn=enabled&&!document.hidden&&(view.gathering||!!view.delivery||!paused&&!modal.open)
+  sounds?.shoreline(ambientOn,frozen(game))
+  music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering,upriver,season(game))
   if(!modal.open)stopDelivery()
   const news=view.gathering||now>=hideAt?'':message
   if(el('news').textContent!==news)el('news').textContent=news

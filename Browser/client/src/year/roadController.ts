@@ -1,4 +1,5 @@
 import { positionPins } from './mapPins.ts'
+import { decorateCoast, engraving, pulseStore, workProgress } from './coastHud.ts'
 import {
   activeWorkerIds,
   rescuePlans,
@@ -83,10 +84,18 @@ export function startWinterRoad(root: Element) {
   const el = (id: string) => document.getElementById(id)!
   const modal = document.querySelector('dialog')!
   root.classList.add('road')
+  decorateCoast(root)
   el('supper').setAttribute('aria-label', 'Homecoming')
   document.querySelector('canvas')!.setAttribute('aria-label', 'The winter road. Drag to explore and pinch to zoom.')
   document.title = roadTitle + ' · Les Habitants'
   el('ledger').textContent = 'Now → cold'
+
+  const storeCells = (['food', 'logs', 'route'] as const).map(key => {
+    const cell = document.createElement('span')
+    cell.innerHTML = '<span class="stock-label">' + engraving(key) + key + '</span><b></b>'
+    el('stores').append(cell)
+    return { key, cell, amount: cell.querySelector('b')!, previous: Infinity }
+  })
 
   const view = new RoadView(document.querySelector('canvas')!)
   let game = freshRoad()
@@ -902,11 +911,21 @@ export function startWinterRoad(root: Element) {
     const { warning } = heatAdvice(g)
     const sled = sledStatus(g)
     const forecast = nextCold(g)
-    const store = (k: 'food' | 'logs', debt: number) => '<span>' + k + '<b class="' +
-      (debt ? 'low' : '') + '">' + g.stock[k] + '<span class="target"> → ' +
-      (debt ? '−' + debt : forecast.stock[k]) + '</span></b></span>'
-    el('stores').innerHTML = store('food', forecast.hunger) + store('logs', forecast.cold) +
-      '<span>route<b>' + (g.plan ? planName() : '—') + '</b></span>'
+    const animate = !paused && !modal.open && !reducedMotion.matches
+    for (const entry of storeCells) {
+      if (entry.key === 'route') {
+        const label = g.plan ? planName() : '—'
+        if (entry.amount.textContent !== label) entry.amount.textContent = label
+        continue
+      }
+      const debt = entry.key === 'food' ? forecast.hunger : forecast.cold
+      const value = g.stock[entry.key]
+      const html = value + '<span class="target"> → ' + (debt ? '−' + debt : forecast.stock[entry.key]) + '</span>'
+      if (entry.amount.innerHTML !== html) entry.amount.innerHTML = html
+      entry.amount.classList.toggle('low', !!debt)
+      if (animate && value > entry.previous) pulseStore(entry.cell)
+      entry.previous = value
+    }
     el('aim').textContent = 'Cold in ' + fmt(n.until)
     const sledBrief = sled.busy && !sled.isRelief ? 'Sled → ' + sled.target + ' (' + sled.remaining + 's)' : ''
     const emergency = [g.hunger && g.hunger + ' food', g.cold && roadQty(g.cold, 'logs')].filter(Boolean).join(' + ')
@@ -935,6 +954,7 @@ export function startWinterRoad(root: Element) {
     hands.setAttribute('aria-label', crewStatus(g))
 
     const workers = workerButtons()
+    const activeIds = activeWorkerIds(g)
     const activity = el('activity')
     if (activity.children.length !== workers.length) activity.replaceChildren(...workers)
     else {
@@ -944,6 +964,10 @@ export function startWinterRoad(root: Element) {
         old.lastElementChild!.textContent = b.lastElementChild!.textContent
       })
     }
+    Array.from(activity.children).forEach((child, idx) => {
+      const wJob = g.jobs.find(job => job.id === activeIds[idx])
+      ;(child as HTMLElement).style.setProperty('--done', wJob ? workProgress(wJob) : '0%')
+    })
 
     pins.forEach((pin, i) => {
       const s = roadSites[i]
@@ -992,6 +1016,7 @@ export function startWinterRoad(root: Element) {
                       ? '★'
                       : '▲'
       if (pin.textContent !== symbol) pin.textContent = symbol
+      if (j) pin.style.setProperty('--done', workProgress(j))
       pin.setAttribute('aria-label', s.name + ' · ' + caption(i))
       pin.title = pin.ariaLabel || s.name
     })
@@ -1060,6 +1085,7 @@ export function startWinterRoad(root: Element) {
     render()
   }
   el('next').onclick = () => {
+    unlock()
     hideAt = 0
     paused = true
     progress(120, true)
@@ -1193,7 +1219,8 @@ export function startWinterRoad(root: Element) {
     last = now
     const audible = scoreOn && enabled && !document.hidden
     if (document.hidden) {
-      music?.update(false, false, false)
+      sounds?.shoreline(false, true)
+      music?.update(false, false, false, 3)
       return
     }
     if (!paused && !modal.open) {
@@ -1210,7 +1237,7 @@ export function startWinterRoad(root: Element) {
           const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
           const activeSled = game.jobs.find(j => j.sled)
           if (activeSled && (activeSled.age < activeSled.walk || activeSled.age >= activeSled.walk + activeSled.work) && now - lastCue >= 2600) {
-            sounds?.cue('sled')
+            sounds?.cue('sled', roadSites[activeSled.at].x / 12)
             lastCue = now
           } else {
             const j = working.find(w => w.at === selected) || working[0]
@@ -1222,7 +1249,8 @@ export function startWinterRoad(root: Element) {
                     ? 'snow'
                     : j.what.includes('firewood') || j.what.includes('deadwood')
                       ? 'wood'
-                      : 'step'
+                      : 'step',
+                roadSites[j.at].x / 12
               )
               lastCue = now
             }
@@ -1230,7 +1258,9 @@ export function startWinterRoad(root: Element) {
         }
       }
     }
-    music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, false)
+    const ambientOn = enabled && !document.hidden && (view.gathering || (!paused && !modal.open))
+    sounds?.shoreline(ambientOn, true)
+    music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, false, 3)
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news
     const active = !paused || view.gathering
