@@ -1,5 +1,7 @@
 # Inlanders working instructions
 
+- Push every commit to the same branch on `origin`. This checkout has a local post-commit hook. Verify the remote branch reaches the commit and retry a normal push if needed. Report any unresolved push failure.
+
 - The owner supplies playtest reactions; the lead selects, implements and verifies the response. Do not require the owner to prescribe fixes or approve routine design decisions. Ask only for genuinely missing information or consequential choices, and keep human preference separate from automated verification.
 
 - Follow [the development process](docs/DEVELOPMENT_PROCESS.md). It supersedes checkpoint batches and the previous every-ten review schedule under the user's November 8 process reset.
