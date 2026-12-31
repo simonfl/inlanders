@@ -59,6 +59,9 @@ export function workSamples(kind: WorkSound, rate: number, seed = 17): Float32Ar
 }
 
 export class VillageSound {
+  private shore?: {source: AudioBufferSourceNode; gain: GainNode; frozen: boolean}
+  private variation = 0
+  private lastHit = -1
   private buffers = new Map<WorkSound, AudioBuffer>();
   private river?: AudioBufferSourceNode;
   private riverGain?: GainNode;
@@ -86,13 +89,49 @@ export class VillageSound {
       }));
     }catch{/* Optional art pass. Synthesized foley stays available offline. */}
   }
-  cue(kind:WorkSound|'welcome'){
+  cue(kind:WorkSound|'welcome',pan?:number){
     const buffer=kind==='welcome'?this.welcome:this.buffer(kind);
     if(!buffer)return false;
+    const now=this.context.currentTime;
+    // Accelerated work and jumps can finish several jobs in one audio block.
+    if(pan!==undefined && now-this.lastHit<.085)return false
+    if(pan!==undefined)this.lastHit=now
     const source=this.context.createBufferSource(),gain=this.context.createGain();
     source.buffer=buffer;gain.gain.value=.36;
-    source.connect(gain);gain.connect(this.context.destination);source.start();
+    source.connect(gain)
+    if(pan===undefined)gain.connect(this.context.destination)
+    else {
+      const stereo=this.context.createStereoPanner()
+      stereo.pan.value=Math.max(-.66,Math.min(.66,pan))
+      source.playbackRate.value=[1,.96,1.045,.982,1.025][this.variation++%5]
+      gain.connect(stereo).connect(this.context.destination)
+    }
+    source.start();
     return true;
+  }
+  // Reuse the village's river texture. A low band of wind takes over when
+  // the river freezes. Release the loop entirely on pause and in menus.
+  shoreline(active:boolean, frozen:boolean){
+    if(this.shore && (!active || this.shore.frozen!==frozen)){
+      const {gain,source}=this.shore
+      gain.gain.setTargetAtTime(0,this.context.currentTime,.09)
+      source.stop(this.context.currentTime+.48)
+      this.shore=undefined
+    }
+    if(!active || this.shore)return
+    const ctx=this.context,source=ctx.createBufferSource(),gain=ctx.createGain()
+    source.buffer=this.buffer('water')
+    source.loop=true
+    source.playbackRate.value=frozen ? .68 : .93
+    const filter=ctx.createBiquadFilter()
+    filter.type=frozen?'bandpass':'lowpass'
+    filter.frequency.value=frozen?510:1900
+    filter.Q.value=frozen?1.6:.4
+    gain.gain.value=0
+    gain.gain.setTargetAtTime(frozen ? .46 : .22,ctx.currentTime,.75)
+    source.connect(filter).connect(gain).connect(ctx.destination)
+    source.start(0,ctx.currentTime%source.buffer.duration)
+    this.shore={source,gain,frozen}
   }
   private buffer(kind: WorkSound) {
     let buffer = this.buffers.get(kind);

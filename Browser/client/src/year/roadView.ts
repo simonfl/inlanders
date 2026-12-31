@@ -52,6 +52,8 @@ export class RoadView {
   convoySleds: TransformNode[] = []
   smoke: Mesh[] = []
   lights: Mesh[] = []
+  private hearthFlame!: Mesh
+  private passFlame!: Mesh
   marker: Mesh
   private crowns = new Map<TransformNode, TransformNode>()
   private builtAt = new Map<TransformNode, number>()
@@ -118,6 +120,10 @@ export class RoadView {
     const air = new TransformNode('Winter air', this.scene)
     for (let i = 0; i < 10 * 5; i++) this.smoke.push(this.ball(air, 0, 0, 0, 0.28, 0.26, 0.24, '#fff8eb'))
     for (let i = 0; i < 6; i++) this.lights.push(this.ball(air, 0, 0, 0, 1.5, 0.75, 1.5, amber))
+    this.hearthFlame = this.cone(air, 0, 0, 0, 0.64, 0.86, '#ff8936', 0.05)
+    this.passFlame = this.cone(air, 0, 0, 0, 0.62, 0.88, '#ff8936', 0.06)
+    this.hearthFlame.setEnabled(false)
+    this.passFlame.setEnabled(false)
 
     this.buildValley()
     this.resize()
@@ -330,6 +336,7 @@ export class RoadView {
   }
 
   private cabin(r: TransformNode, x: number, z: number, s: number, roof: string, lit: boolean) {
+    this.ball(r, x - 0.16 * s, 0.052, z + 0.18 * s, 2.52 * s, 0.02, 1.9 * s, '#a7becd')
     this.box(r, x, 0.52 * s, z, 2.08 * s, 1.04 * s, 1.44 * s, '#e8cfa4')
     this.box(r, x, 0.12 * s, z, 2.18 * s, 0.2 * s, 1.54 * s, '#857d76')
     const win = lit ? amber : '#5b7285'
@@ -339,6 +346,9 @@ export class RoadView {
       this.box(r, x + side * 0.65 * s, 0.62 * s, z - 0.74 * s, 0.38 * s, 0.42 * s, 0.08 * s, win)
       this.box(r, x + side * 0.99 * s, 0.62 * s, z - 0.73 * s, 0.11 * s, 1.06 * s, 0.09 * s, timber)
     }
+    this.box(r, x, 1.71 * s, z, 2.44 * s, 0.1 * s, 0.12 * s, '#5c3c28')
+    this.box(r, x, 0.06 * s, z - 0.9 * s, 0.66 * s, 0.09 * s, 0.3 * s, '#969ca1')
+    this.box(r, x + 1.16 * s, 0.24 * s, z + 0.06 * s, 0.25 * s, 0.38 * s, 0.7 * s, '#825230')
     this.box(r, x, 0.44 * s, z - 0.76 * s, 0.46 * s, 0.8 * s, 0.1 * s, '#4c5f5a')
     this.box(r, x + 0.66 * s, 1.55 * s, z + 0.22 * s, 0.34 * s, 1.12 * s, 0.36 * s, '#9c7b63')
     this.box(r, x + 0.66 * s, 2.1 * s, z + 0.22 * s, 0.42 * s, 0.13 * s, 0.44 * s, timber)
@@ -502,7 +512,8 @@ export class RoadView {
       this.cabin(r, -2.4, 0.72, 0.88, clay, !g.cold)
       this.cabin(r, 2.4, 0.72, 0.88, '#365f65', !g.cold)
       for (let u = 0; u < 8; u++) this.ball(r, 0.45 * Math.cos(u * 0.78), 0.11, -1.55 + 0.45 * Math.sin(u * 0.78), 0.3, 0.24, 0.3, '#837b72')
-      if (!g.cold) this.cone(r, 0, 0.42, -1.55, 0.64, 0.86, '#ff8936', 0.05)
+      this.box(r, 0, 0.12, -1.55, 0.52, 0.1, 0.12, timber).rotation.y = 0.55
+      this.box(r, 0, 0.14, -1.55, 0.52, 0.1, 0.12, '#5a3824').rotation.y = -0.65
       for (const q of [-1, 1]) {
         this.box(r, q * 2.95, 0.68, -1.15, 0.1, 1.36, 0.1, timber)
         this.box(r, q * 2.95, 1.38, -1.15, 0.28, 0.34, 0.28, amber)
@@ -607,7 +618,8 @@ export class RoadView {
           this.box(r, q, 0.64, 0.95, 0.95, 0.1, 1.55, snow)
           this.box(r, q, 0.6, 0.25, 0.24, 0.28, 0.24, amber)
         }
-        this.cone(r, 0, 0.44, 0.75, 0.62, 0.88, '#ff8936', 0.06)
+        this.box(r, 0, 0.12, 0.75, 0.5, 0.1, 0.12, timber).rotation.y = 0.5
+        this.box(r, 0, 0.14, 0.75, 0.5, 0.1, 0.12, '#5a3824').rotation.y = -0.6
       }
     }
 
@@ -644,10 +656,24 @@ export class RoadView {
       node.scaling.y = lift
       node.position.y = (lift - 1) * 0.5
     }
-    const flicker = this.motion ? 0.06 * Math.sin(seconds * 5) + 0.02 * Math.sin(seconds * 13) : 0
-    this.sun.intensity = this.gathering ? 0.36 : 0.54
-    this.sky.intensity = this.gathering ? 0.64 : 0.78
-    this.mats.get(amber)?.emissiveColor.set((this.gathering ? 0.96 : 0.7) + flicker, 0.34 + flicker, 0.05)
+    const flicker = this.motion ? 0.06 * Math.sin(seconds * 5.2) + 0.025 * Math.sin(seconds * 13.4) : 0
+    this.scene.clearColor = Color4.FromHexString(this.gathering ? '#7c9cb2ff' : '#c3d8e3ff')
+    this.sun.intensity = this.gathering ? 0.34 : 0.54
+    this.sky.intensity = this.gathering ? 0.62 : 0.78
+    this.mats.get(amber)?.emissiveColor.set((this.gathering ? 1.02 : 0.72) + flicker, 0.36 + flicker, 0.05)
+
+    // Flickering winter hearth fire at Relay Post and signal fire above High Pass!
+    const animateFire = (m: Mesh, on: boolean, x: number, z: number, seed: number) => {
+      m.setEnabled(on)
+      if (!on) return
+      const sway = this.motion ? Math.sin(seconds * 7.6 + seed) * 0.05 : 0
+      const stretch = this.motion ? 1 + 0.15 * Math.sin(seconds * 10.9 + seed) + 0.07 * Math.cos(seconds * 16.5) : 1
+      m.position.set(x + sway, 0.38 * stretch, z)
+      m.scaling.set(0.95 + 0.08 * Math.cos(seconds * 8.8 + seed), stretch, 0.95 - 0.06 * Math.sin(seconds * 8.2))
+      m.rotation.z = sway * 2.1
+    }
+    animateFire(this.hearthFlame, !g.cold, roadSites[relaySite].x, roadSites[relaySite].z - 1.55, 0)
+    animateFire(this.passFlame, !g.celebrated, roadSites[passSite].x, roadSites[passSite].z + 0.75, 2.3)
 
     const lightSpots: [boolean, number, number, number][] = [
       [!g.cold, roadSites[relaySite].x, 0.44, roadSites[relaySite].z - 1.55],
@@ -700,19 +726,20 @@ export class RoadView {
 
   render(g: RoadGame, fraction: number) {
     this.state = g
+    const now = performance.now()
+    const ambient = this.motion ? now / 1000 : 0
     const focus = this.gathering ? -1 : this.hover >= 0 ? this.hover : this.selected
     this.marker.setEnabled(focus >= 0)
     if (focus >= 0) {
       const t = roadSites[focus]
+      const pulse = focus === this.selected && this.motion ? 0.035 * Math.sin(ambient * 3.4) : 0
       this.marker.position.set(t.x, 0.16, t.z)
-      this.marker.scaling.setAll(focus === this.selected ? 1.05 : 0.94)
+      this.marker.scaling.setAll((focus === this.selected ? 1.05 : 0.94) + pulse)
     }
     if (this.dirty) this.resize()
 
     roadSites.forEach((_, i) => this.renderPlot(g, i))
 
-    const now = performance.now()
-    const ambient = this.motion ? now / 1000 : 0
     if (this.gathering && !this.motion) this.partyStart = -9000
     const elapsed = (now - this.partyStart) / 1000
 
@@ -846,8 +873,10 @@ export class RoadView {
         let d = route.slice(1).reduce((s, p, k) => s + roadDist(p, route[k]), 0) * pct
         const working = pct === 1
         if (this.motion) {
-          if (working) chop = Math.sin(age * 6)
-          else step = Math.sin(d * 5.5)
+          if (working) {
+            const beat = Math.sin(age * 6.4)
+            chop = Math.sign(beat) * Math.pow(Math.abs(beat), 0.65) * 1.05
+          } else step = Math.sin(d * 5.5)
         }
         for (let n = 1; n < route.length; n++) {
           const a = route[n - 1]
@@ -874,7 +903,8 @@ export class RoadView {
         }
         loaded = !j.sled && (j.at >= 7 && j.at <= 9 ? (j.kind === 'haul' ? back : !back) : back && !j.plan && j.at !== westDrift && j.at !== centerDrift && j.at !== eastDrift)
       } else {
-        r.rotation.y = Math.atan2(roadSites[relaySite].x - x, roadSites[relaySite].z - z)
+        const glance = this.motion ? 0.16 * Math.sin(ambient * 0.9 + i * 1.7) : 0
+        r.rotation.y = Math.atan2(roadSites[relaySite].x - x, roadSites[relaySite].z - z) + glance
       }
 
       r.position.set(x, 0.06 + Math.abs(step) * 0.05, z)

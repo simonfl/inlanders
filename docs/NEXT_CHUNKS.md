@@ -1,4 +1,10 @@
-# Active question — Would a different coast change the village?
+# Active question — Can you see and hear the village at work?
+
+**December 31 · A few presentation passes.** The latest recorded headland sent building supplies at 416s and provisions at 584s after one warm winter, two piers, 30 bread and no barge trades. Eight orders followed the first boat. The recording shows decisions, not how they felt. Keep the rules and compare with the same village on `EE89FA51EC0C`.
+
+Can the player pick out a working shop, tell when a delivery is close and recognize the change of season without opening a sheet? Try readable work progress, distinctive movement and an arrangement of the existing score that follows village life. Preserve the map and generous touch targets. Reject effects that compete with orders or make 6× play noisy. Check an ordinary phone-sized run, desktop, mute and reduced motion. If the second sailing still feels like waiting, presentation alone cannot settle that question.
+
+## Previous comparison — Would a different coast change the village?
 
 **Ready for owner play · [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5).** Try one village without a prescribed route. The question is whether sending aid changes what feels worth building, keeping or giving up. Use the recording to revisit a decision that mattered. Don't infer intent from order times.
 

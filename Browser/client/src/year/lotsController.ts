@@ -67,6 +67,7 @@ import {
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
 import { LotsView } from './lotsView.ts'
+import { decorateCoast, markRoutes, stockDisplay, workProgress } from './coastHud.ts'
 import { openCheckpoint, preference } from './checkpoint.ts'
 import { reviewMirror } from './mirror.ts'
 import { RiverMusic } from './riverMusic.ts'
@@ -102,6 +103,9 @@ export function startLongLots(root: Element, headland = false) {
   const modal = document.querySelector('dialog')!
   root.classList.add('lots')
   if (headland) root.classList.add('headland')
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  decorateCoast(root)
+  const updateStores = stockDisplay(el('stores'))
   el('supper').setAttribute('aria-label', festival)
   document
     .querySelector('canvas')!
@@ -334,6 +338,7 @@ export function startLongLots(root: Element, headland = false) {
         }
       })
       b.dataset.worker = String(i)
+      if (j) b.style.setProperty('--done', workProgress(j))
       return b
     })
   }
@@ -1322,6 +1327,7 @@ export function startLongLots(root: Element, headland = false) {
 
     const stamp = [i, previewAction, confirmRemove, canSleep, actions.map(a => a.outerHTML)].join()
     if (stamp !== key) {
+      if (i < 0 && !relief) markRoutes(actions, headland, canSleep)
       el('actions').replaceChildren(...actions)
       key = stamp
     }
@@ -1403,14 +1409,7 @@ export function startLongLots(root: Element, headland = false) {
     el('date').textContent = 'Year ' + lotYear(g) + '   ·   ' + lotSeasons[k]
 
     const holding = g.plots.some(p => p.building === 'oven' && p.hold)
-    el('stores').innerHTML = Object.entries(g.stock)
-      .map(([res, val]) => {
-        const target = res === 'food' ? n.winterFood : res === 'logs' ? n.winterLogs : 0
-        const reserve = target ? '<span class="target">/' + target + '</span>' : ''
-        const held = holding && res === 'grain' ? '<span class="held" aria-label="Hold four grain"> · hold 4</span>' : ''
-        return '<span>' + res + ' <b class="' + (val < target ? 'low' : '') + '">' + val + reserve + held + '</b></span>'
-      })
-      .join('')
+    updateStores(g, n.winterFood, n.winterLogs, holding, !reducedMotion.matches && !document.hidden && !modal.open)
 
     el('aim').textContent = lotFrozen(g) ? 'Night in ' + fmt(n.until) : 'Freeze in ' + fmt(n.until)
     const winterOutlook = lotFrozen(g) ? lotWinterForecast(g) : undefined
@@ -1442,9 +1441,9 @@ export function startLongLots(root: Element, headland = false) {
     const free = lotAvailable(g)
     const hands = el('hands')
     const summary = g.population + ' hands · ' + free + ' free'
-    const detail = job ? lotNames[job.id] + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
+    const detail = job ? (job.plan ? 'Building' : job.kind === 'trade' ? 'Barge' : job.what) + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
     hands.firstElementChild!.innerHTML = summary + (detail ? '<small>' + detail + '</small>' : '')
-    hands.setAttribute('aria-label', summary + (job ? ' · ' + jobLabel(job) + ' · ' + detail : ''))
+    hands.setAttribute('aria-label', summary + (job ? ' · ' + lotNames[job.id] + ' · ' + detail : ''))
 
     const workers = workerButtons()
     const activity = el('activity')
@@ -1453,6 +1452,7 @@ export function startLongLots(root: Element, headland = false) {
       workers.forEach((b, idx) => {
         const old = activity.children[idx] as HTMLButtonElement
         old.onclick = b.onclick
+        old.style.setProperty('--done', b.style.getPropertyValue('--done'))
         old.lastElementChild!.textContent = b.lastElementChild!.textContent
       })
     }
@@ -1477,6 +1477,8 @@ export function startLongLots(root: Element, headland = false) {
       const j = lotBusy(g, i)
       const linked = isLinkedPin(i, clearing)
       const hearthActive = i === hearthLot && (inviteReady || driftwoodReady)
+      if (j) pin.style.setProperty('--done', workProgress(j))
+      else pin.style.removeProperty('--done')
       const quiet = (!!b || (i === hearthLot && !hearthActive)) && !j && !linked
       pin.className =
         (linked ? 'linked ' : '') +
@@ -1523,19 +1525,12 @@ export function startLongLots(root: Element, headland = false) {
   function progress(n: number, stop: boolean) {
     if (modal.open || stale) return
     leaveParty()
+    const tradesBefore = game.tradesDone
+    const builtBefore = game.plots.filter(p => p.building).length
     for (let i = 0; i < n; i++) {
       const before = game.log[0]
       const jobs = game.jobs.length
-      const builtBefore = game.plots.filter(p => p.building).length
-      const traded = game.tradesDone
       lotTick(game)
-      const builtAfter = game.plots.filter(p => p.building).length
-      if (enabled && sounds) {
-        if (game.tradesDone > traded) {
-          // The optional welcome sample may be absent, including offline.
-          if (!sounds.cue('welcome')) sounds.cue('finish')
-        } else if (builtAfter > builtBefore) sounds.cue('finish')
-      }
       if ([0, 100, 200, 280].includes(lotDay(game))) {
         save()
         milestone()
@@ -1543,6 +1538,11 @@ export function startLongLots(root: Element, headland = false) {
       }
       if (before !== game.log[0]) say(game.log[0])
       if (stop && (before !== game.log[0] || jobs !== game.jobs.length || (lotFrozen(game) && (lotDay(game) - 280) % 30 === 0))) break
+    }
+    if (enabled && sounds && !document.hidden) {
+      if (game.tradesDone > tradesBefore) {
+        if (!sounds.cue('welcome')) sounds.cue('finish')
+      } else if (game.plots.filter(p => p.building).length > builtBefore) sounds.cue('finish')
     }
     render()
   }
@@ -1595,6 +1595,7 @@ export function startLongLots(root: Element, headland = false) {
     flushed = true
     paused = true
     save(true)
+    sounds?.shoreline(false, false)
     void audio?.suspend()
     render()
   }
@@ -1692,7 +1693,7 @@ export function startLongLots(root: Element, headland = false) {
 
   let lastSave = 0
   let lastCue = 0
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  let nextVoice = 0
   const touchFrame = () => {
     frameDirty = true
     lastInputAt = performance.now()
@@ -1725,17 +1726,20 @@ export function startLongLots(root: Element, headland = false) {
           save()
           lastSave = now
         }
-        if (enabled && game.jobs.length && now - lastCue > 1150) {
+        if (enabled && !modal.open && game.jobs.length && now - lastCue > 1150) {
           const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
-          const j = working.find(w => w.at === selected) || working[0]
+          const j = working.find(w => w.at === selected) || working[nextVoice % working.length]
           if (j) {
-            sounds?.cue(j.cue)
+            sounds?.cue(j.cue, sites[j.at].x / 15)
+            nextVoice++
             lastCue = now
           }
         }
       }
     }
-    music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, true)
+    const listening = !modal.open && (!paused || view.gathering)
+    sounds?.shoreline(enabled && listening, lotFrozen(game))
+    music?.update(audible && listening, audible && view.gathering, true, lotSeason(game))
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news
     const active = !modal.open && (!paused || view.gathering || view.departing)

@@ -307,3 +307,63 @@ dialog[data-sheet="Parish Charter"]{padding:16px 18px}
 dialog[data-sheet="Parish Charter"] h1{font-size:25px;margin:5px 0}
 dialog[data-sheet="Parish Charter"] p{margin:7px 0}
 
+/* The two river settlements share the same field guide and work indicators. */
+.lots{--shore:#326554;--brass:#edc47f;--paper:#fffaf0}
+.lots[data-season=Summer]{--shore:#406148;--brass:#f3c76b}
+.lots[data-season=Autumn]{--shore:#754527;--brass:#ffb573}
+.lots[data-season=Winter]{--shore:#315569;--brass:#abd9e5}
+.lots header{background:linear-gradient(115deg,#163b32,var(--shore))}
+.lots header small{color:var(--brass);font-weight:650}
+.lots .engraving{width:16px;height:16px;vertical-align:-3px;pointer-events:none}
+.lots #stores{display:grid;grid-template-columns:1.22fr 1.08fr 1fr 1.17fr 1fr;text-align:center;font-variant-numeric:tabular-nums;padding-inline:3px}
+.lots #stores>span{border-radius:6px;min-width:0}
+.lots #stores .stock-label{display:flex;justify-content:center;align-items:center;gap:3px;font-size:10px;line-height:14px;color:#554f3f}
+.lots #stores .engraving{height:14px;width:14px;stroke-width:1.65}
+.lots #stores b{display:block;line-height:17px}
+.lots #stores b.low{color:#923b1e}
+.lots #stores .target{font-size:12px}
+.lots #track i{background:var(--pine);border-right:2px solid #fff9dd}
+.lots #goal{border-left:4px solid var(--shore);background:#f1e7cc;line-height:1.25}
+.lots #goal.ready{color:#412d14;background:#ffdb8b;border-left-color:#b35b23}
+.lots #hands small{overflow:hidden;text-overflow:ellipsis;color:#385a49}
+.lots #news{box-shadow:0 2px 7px #153d3026;background:#16382eef;color:#fff7df;line-height:1.25;border-radius:8px}
+.lots #zoom button{background:var(--paper);box-shadow:0 1px 4px #183b3040}
+.lots #zoom .engraving{width:20px;height:20px}
+.lots #pins button.working:not(:focus-visible){background:none}
+.lots #pins button.working:not(:focus-visible)::after{
+  content:"";position:absolute;left:4px;top:1px;width:15px;height:15px;box-sizing:border-box;border:1.5px solid #173d34;border-radius:50%;
+  background:radial-gradient(circle,#193f35 0 37%,transparent 43%),conic-gradient(#ffda86 var(--done),#467365 0)
+}
+.lots #pins button.working.active::after{border-color:#fff5d6}
+.lots #orders{border-top:1px solid #d7cfb3}
+.lots #actions button:not(.primary):not(:disabled){background:var(--paper);box-shadow:0 2px 0 #8b77452b}
+.lots #actions button small{font-weight:500}
+.lots #actions .engraving{margin-right:4px;color:var(--shore)}
+.lots #actions button:active{box-shadow:none;transform:translateY(1px)}
+.lots #actions button[data-action=remove]:enabled{color:#8a3c27}
+.lots #actions [data-confirm-plan=true]:enabled{background:var(--pine);color:#fff9e9}
+.lots button:focus-visible{outline:3px solid #ca7615;outline-offset:-3px}
+.lots #mark .engraving{width:14px}
+.lots #activity{gap:6px;align-content:start}
+.lots #activity button{position:relative;background:#ffffff0a;border:1px solid #f5e2ae1f;padding:7px 9px;min-height:54px;overflow:hidden}
+.lots #activity button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(to right,var(--brass) var(--done,0%),transparent 0)}
+.lots #activity small{line-height:1.25}
+@media(min-width:960px) and (min-height:580px){
+  .lots #stores{padding:10px 5px 8px;background:#f2ead6}
+  .lots #stores b{margin-top:4px;font-size:17px}
+  .lots #season{padding-block:4px 12px}
+  .lots #activity{padding-block:8px}
+  .lots #actions .engraving{height:18px;width:18px}
+  .lots #orders{padding:10px}
+}
+@media(max-width:385px){
+  .lots #stores .engraving,.lots #actions .engraving,.lots #mark .engraving{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .lots dialog[open]{animation:coast-sheet .16s ease-out}
+  .lots #track i,.lots #activity button::after{transition:width .2s linear}
+  .lots #goal{transition:background-color .25s}
+  .lots header{transition:background-color .6s}
+  @keyframes coast-sheet{from{opacity:.5;transform:translateY(6px)}}
+}
+

@@ -11,7 +11,14 @@ const phrases=[
   [[71,74,76,74,71,69,67,71],[74,79,78,76,74,71,69,67]]
 ]
 const progression=[0,0,1,1,2,2,3,0]
-const beat=.94
+// Arrange the existing three pieces for the current season. Measure lengths
+// remain in audio seconds even when the simulation is accelerated.
+const seasons=[
+  {theme:0,bar:0,beat:.94},   // light plucked opening
+  {theme:2,bar:8,beat:.84},   // bring in the pipe
+  {theme:0,bar:16,beat:1.01}, // the answering phrase
+  {theme:1,bar:0,beat:1.16},  // leave room between the notes
+]
 
 export class RiverMusic {
   private pluck:PeriodicWave
@@ -24,6 +31,7 @@ export class RiverMusic {
   private next=0
   private playing=false
   private celebrating=false
+  private season=-1
   constructor(private ctx:AudioContext){
     // Damped upper partials on the string, breathier attacks on the pipe.
     const wave=(amps:number[])=>ctx.createPeriodicWave(new Float32Array(amps.length),Float32Array.from(amps))
@@ -87,16 +95,18 @@ export class RiverMusic {
     voice.start(start);voice.stop(end)
   }
   private measure(start:number){
+    const beat = this.celebrating && this.season >= 0 ? .83 : (seasons[this.season]?.beat ?? .94)
+    const winter=this.season===3&&!this.celebrating
     const k=this.bar%8,section=Math.floor(this.bar/8)
     const chord=chords[this.theme][progression[k]]
     const phrase=phrases[this.theme][section===2?1:0]
     const flute=section===1||section===2
-    this.note(start,chord[0]-12,3.5,.10,-.1)
-    for(let n=0;n<(this.bar>=28?2:3);n++)
-      this.note(start+n*beat+.04,chord[(n+section)%3]+12,3,k===7?.055:.085,-.32)
+    this.note(start,chord[0]-12,3.5,winter ? .077 : .10,-.1)
+    for(let n=0;n<(this.bar>=28||winter?2:3);n++)
+      this.note(start+n*beat+.04,chord[(n+section)%3]+12,3,k===7||winter ? .055 : .085,-.32)
     if(k!==3&&k!==7&&this.bar<30){
       this.note(start+beat*.3,phrase[k],flute?1.6:2.8,flute?.055:.13,.24,flute)
-      if(k%2===0)this.note(start+beat*1.8,phrase[k+1],flute?.85:2.3,flute?.043:.095,.24,flute)
+      if(k%2===0&&!winter)this.note(start+beat*1.8,phrase[k+1],flute?.85:2.3,flute?.043:.095,.24,flute)
     }
     this.next=start+beat*3
     if(++this.bar===32){
@@ -105,16 +115,23 @@ export class RiverMusic {
       this.theme=(this.theme+1)%3
     }
   }
-  update(active:boolean,party:boolean,bell=false){
+  update(active:boolean,party:boolean,bell=false,season=-1){
     const t=this.ctx.currentTime
-    if(party&&!this.celebrating){
-      // Fade any sounding strings before the flute reprise of La veillée.
+    if (this.celebrating && !party) this.season=-1
+    const change=active&&season>=0&&(this.season!==season||this.celebrating!==party)
+    if(change||(party&&!this.celebrating)){
+      // A seasonal sheet pauses the music. Resume with a clean pickup,
+      // leaving the last chord to decay instead of cutting it mid-note.
       const old=this.track
       old.gain.setTargetAtTime(0,t,.15)
       setTimeout(()=>old.disconnect(),1400)
       this.track=this.ctx.createGain()
       this.track.connect(this.output)
-      this.theme=2;this.bar=16;this.next=t+(bell?2.1:.42)
+      this.season=season
+      const score=seasons[season]
+      this.theme=party?2:score.theme
+      this.bar=party?16:score.bar
+      this.next=t+(party&&bell?2.1:.42)
     }
     if(this.playing!==active||this.celebrating!==party){
       this.playing=active;this.celebrating=party
