@@ -1,6 +1,6 @@
 # Sault-au-Moulin · Would the other mill change the village?
 
-December 31 · Five independent read-only reviews on `e81f1c9` / `4EDE2ECEC4B0`. [Playable release](http://127.0.0.1:5180/seasons/?level=6) at `97ac3a0` / `46C0A033CDE2`.
+December 31 · Five independent read-only reviews on `e81f1c9` / `4EDE2ECEC4B0`. [Playable release](http://127.0.0.1:5180/seasons/?level=6) at `4e9fb75` / `59D19B13ADDF`.
 
 **Keep the choice at the falls. Leave replay appeal open.** A logging village can keep three woodlots and make its own planks. A farming village can trade dinner for construction supplies. Both have a reason to care about the same bend in the river. The best decision we saw came when food earmarked for a meal would buy a bridge.
 
@@ -35,6 +35,10 @@ The warning can change a decision, but players can wait it out. The designer fou
 **Onboarding.** Two recipes spend all six starting logs. Keep the alternatives side by side, preview their inputs and show both cargo costs from the opening. The 320-pixel layout made the final shortfall readable. At the mill, canceling a batch silently stopped later work, while adjusting a reserve could resume a paused workplace. The revised controls distinguish finishing from refunding. New settlements preserve a pause when the player changes a reserve. The selected workplace stays open.
 
 **Visual and audio.** Keep the gorge, waterwheel and lanterns. The reviewer could distinguish the grind, saw and bell over the music. The worker disappeared against the wall and idle neighbors crowded the landing. The revised village shows a batch taking shape on a bench, then traveling on a shoulder. Pairs gather along the basin road. A carrier lowers the last load aboard and the blades dip in time with the water sounds. This connects the production choice to the send-off. It remains uncertain how much a player can follow at 6×.
+
+**Changing course.** A winter refit in Chrome exposed a dark dismantle label on a dark button. The confirmation now shows the refund in cream on brick red. The objective and convoy panel acknowledge construction as soon as the player orders it. They wait for completion to award the check. The wharf stops suggesting stone for a bridge already paid for.
+
+In that test, we used touch controls to replace the sawmill, recover three logs and spend six on a gristmill. Switching tabs at 6× paused both the build and the ice fishing. An offline reload restored both jobs at 289s. We replayed the remaining orders to 549s and sent the canoes by hand with four safe nights forecast. A reload restored the completed voyage.
 
 ## Across the project
 
