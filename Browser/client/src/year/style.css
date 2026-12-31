@@ -355,10 +355,10 @@ dialog[data-sheet="Parish Charter"] p{margin:7px 0}
 .lots #pins [data-symbol=grain] path,.lots #pins [data-symbol=planks] path{fill:none}
 .lots #pins button.working:not(:focus-visible){background:none}
 .lots #pins button.working:not(:focus-visible)::after{
-  content:"";position:absolute;left:4px;top:1px;width:15px;height:15px;box-sizing:border-box;border:1.5px solid #173d34;border-radius:50%;
-  background:radial-gradient(circle,#193f35 0 37%,transparent 43%),conic-gradient(#ffda86 var(--done),#467365 0)
+  content:"";position:absolute;left:2px;top:0;width:18px;height:18px;box-sizing:border-box;border:1px solid #fff6c9;border-radius:50%;
+  background:radial-gradient(circle,#173d34 0 34%,transparent 39% 57%,#173d34 63%),conic-gradient(#ffda70 var(--done),#497968 0)
 }
-.lots #pins button.working.active::after{border-color:#fff5d6}
+.lots #pins button.working.active::after{border-color:#fff;outline:2px solid #734b22}
 .lots #orders{border-top:1px solid #d7cfb3}
 .lots #actions button:not(.primary):not(:disabled){background:var(--paper);box-shadow:0 2px 0 #8b77452b}
 .lots #actions button small{font-weight:500}

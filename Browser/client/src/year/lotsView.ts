@@ -1029,9 +1029,10 @@ export class LotsView {
       if (p.building === 'mill' && bi < this.blades.length) {
         const blade = this.blades[bi++]
         blade.setEnabled(true)
-        const sawing = !!busy && (busy.what === 'Sawing' || busy.what === 'Auto-sawing')
+        const sawing = busy?.cue === 'saw' && busy.age >= busy.walk && busy.age < busy.walk + busy.work
         const jitter = sawing && this.motion ? 0.015 * Math.sin(seconds * 42) : 0
-        blade.position.set(s.x + 0.42, y + 0.56 + jitter, s.z - 0.3)
+        // Sit on the front edge of the bench, clear of the roof in the high camera.
+        blade.position.set(s.x + 0.56, y + 0.56 + jitter, s.z - 0.84)
         const rotor = blade.getChildren()[0] as TransformNode | undefined
         if (rotor) rotor.rotation.y = sawing && this.motion ? seconds * 12 : 0
       }
