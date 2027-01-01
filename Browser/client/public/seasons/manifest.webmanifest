@@ -1,16 +1,20 @@
 {
-  "name": "Les Habitants · The first winter",
+  "id": "/seasons/",
+  "name": "Les Habitants",
   "short_name": "Les Habitants",
+  "description": "Six seasonal St. Lawrence River settlement puzzles, playable offline.",
   "start_url": "/seasons/",
   "scope": "/seasons/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#204638",
   "theme_color": "#204638",
   "icons": [
     {
       "src": "house.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

@@ -1,13 +1,13 @@
 import { mapGestures } from './mapGestures.ts'
 import { rapidsRiver } from './rapidsRiver.ts'
-import { Engine } from '@babylonjs/core/Engines/engine'
-import { Scene } from '@babylonjs/core/scene'
-import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
-import { Camera } from '@babylonjs/core/Cameras/camera'
-import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
+import { createFocusMarker, createOverlook, mergeNode, paintMesh, projectWorldPoint } from './sceneBase.ts'
+import type { Engine } from '@babylonjs/core/Engines/engine'
+import type { Scene } from '@babylonjs/core/scene'
+import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -147,25 +147,24 @@ export class LotsView {
     this.rapids = this.mapMode === 'rapids'
     this.sites = this.rapids ? rapidsSites : this.headland ? headlandSites : lotSites
     this.paths = this.sites.map(site => (this.rapids ? rapidsApproach(site, false) : approach(site, this.headland)))
-    this.engine = new Engine(canvas, true, { stencil: true }, true)
-    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75))
-    this.scene = new Scene(this.engine)
-    this.scene.clearColor = Color4.FromHexString('#74a5a9ff')
-    this.camera = new ArcRotateCamera('overlook', -Math.PI * 0.5, 0.76, 52, new Vector3(0, 0, this.rapids ? 1.15 : this.headland ? 0.85 : 1.6), this.scene)
-    this.camera.mode = Camera.ORTHOGRAPHIC_CAMERA
-    this.sky = new HemisphericLight('day', new Vector3(0, 1, 0), this.scene)
+    const stage = createOverlook(
+      canvas,
+      new Vector3(0, 0, this.rapids ? 1.15 : this.headland ? 0.85 : 1.6),
+      '#74a5a9ff',
+      () => { this.dirty = true },
+      { alpha: -Math.PI * 0.5, radius: 52 }
+    )
+    this.engine = stage.engine
+    this.scene = stage.scene
+    this.camera = stage.camera
+    this.sky = stage.sky
     this.sky.intensity = 0.75
     this.sky.groundColor = Color3.FromHexString('#c6997a')
-    this.sun = new DirectionalLight('sun', new Vector3(-0.55, -1, 0.65), this.scene)
+    this.sun = stage.sun
+    this.sun.direction.set(-0.55, -1, 0.65)
     this.sun.intensity = 0.64
-    new ResizeObserver(() => {
-      this.dirty = true
-    }).observe(canvas)
 
-    this.marker = MeshBuilder.CreateTorus('Site focus', { diameter: 3.1, thickness: 0.12, tessellation: 44 }, this.scene)
-    const focus = new StandardMaterial('AmberFocus', this.scene)
-    focus.emissiveColor = Color3.FromHexString('#ffd361')
-    this.marker.material = focus
+    this.marker = createFocusMarker(this.scene, 3.1, 0.12, 44)
 
     // Subtle spatial radius ring when selecting/previewing a Granary or Wood yard!
     this.radiusRing = MeshBuilder.CreateTorus('Influence ring', { diameter: 1, thickness: 0.018, tessellation: 64 }, this.scene)
@@ -396,12 +395,7 @@ export class LotsView {
 
   project(p: LotPoint, height = 0.25) {
     const y = this.elevation(p.z) + height
-    return Vector3.Project(
-      new Vector3(p.x, y, p.z),
-      Matrix.Identity(),
-      this.scene.getTransformMatrix(),
-      this.camera.viewport.toGlobal(this.canvas.clientWidth, this.canvas.clientHeight)
-    )
+    return projectWorldPoint(this.scene, this.camera, this.canvas, p.x, y, p.z)
   }
 
   private elevation(z: number) {
@@ -422,19 +416,7 @@ export class LotsView {
   }
 
   private paint(m: Mesh, parent: TransformNode, x: number, y: number, z: number, c: string) {
-    let mat = this.mats.get(c)
-    if (!mat) {
-      mat = new StandardMaterial(c, this.scene)
-      mat.diffuseColor = Color3.FromHexString(c)
-      mat.specularColor.set(0, 0, 0)
-      if (c === amber || c === '#ff8936') mat.emissiveColor.set(0.64, 0.25, 0.02)
-      this.mats.set(c, mat)
-    }
-    m.material = mat
-    m.parent = parent
-    m.position.set(x, y, z)
-    m.isPickable = false
-    return m
+    return paintMesh(this.scene, this.mats, m, parent, x, y, z, c)
   }
 
   private box(r: TransformNode, x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
@@ -465,15 +447,7 @@ export class LotsView {
   }
 
   private merge(r: TransformNode) {
-    const canopy = this.crowns.get(r)
-    if (canopy) this.merge(canopy)
-    const children = r.getChildMeshes(!!canopy) as Mesh[]
-    if (children.length < 2) return
-    const mesh = Mesh.MergeMeshes(children, true, true, undefined, false, true)
-    if (mesh) {
-      mesh.parent = r
-      mesh.isPickable = false
-    }
+    mergeNode(r, this.crowns)
   }
 
   private buildSkiff() {

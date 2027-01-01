@@ -17,10 +17,10 @@
 .lots dialog[data-sheet="Your village"] #sheet>p.fine{font-size:11px;line-height:1.35}
 .lots dialog[data-sheet="Your village"] #sheet>button{min-height:46px}
 .lots dialog[data-sheet="Your village"] #sheet>button:last-child{grid-column:auto}
-.lots #sheet .sound-switch{display:flex;align-items:center;justify-content:space-around;gap:3px}
-.lots #sheet .sound-switch span{min-width:36px;padding:3px 5px;border-radius:18px;font-size:11px;background:#ded8c6}
-.lots #sheet .sound-switch[aria-checked=true] span{color:#fffef0;background:#306252}
-.lots #sheet .sound-switch:disabled{opacity:.55}
+#sheet .sound-switch{display:flex;align-items:center;justify-content:space-around;gap:3px}
+#sheet .sound-switch span{min-width:36px;padding:3px 5px;border-radius:18px;font-size:11px;background:#ded8c6}
+#sheet .sound-switch[aria-checked=true] span{color:#fffef0;background:#306252}
+#sheet .sound-switch:disabled{opacity:.55}
 .lots dialog[data-sheet="Other levels"] #sheet button{min-height:48px}
 .lots dialog[data-sheet="Other levels"] #sheet button:not(:first-of-type){text-align:left;padding:8px 14px}
 .lots dialog[data-sheet="Other levels"] #sheet button small{letter-spacing:normal;font-size:12px}

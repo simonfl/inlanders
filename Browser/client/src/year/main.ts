@@ -5,18 +5,22 @@ import {decorateCoast,engraving,pulseStore,workProgress,type EngravingKey} from 
 import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
 import {startWinterRoad} from './roadController.ts'
 import {startLongLots} from './lotsController.ts'
+import {startRiverMap} from './riverMap.ts'
+import {createAudioRig,fmtClock as fmt,installTapGuard,mountOpeningStill,registerOfflineWorker,stateChecksum,uiButton as button,watchFrameActivity} from './shell.ts'
 import {crewSize,isQuarryTrip,stoneTarget,plankTarget,canShoreUp,yardLogs,clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {reviewMirror} from './mirror.ts'
-import {openCheckpoint,preference} from './checkpoint.ts'
+import {openCheckpoint} from './checkpoint.ts'
 import {Bend} from './bend.ts'
 import {hallNeeds,openingHint,summerRelief,supperAdvice} from './guidance.ts'
 import {foodTarget,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
-import {RiverMusic} from './riverMusic.ts'
-import {VillageSound} from '../workSound.ts'
 
 const root=document.querySelector('#app')!
+const params=new URLSearchParams(location.search)
+const levelParam=params.get('level')
+if(levelParam==='map'||(!levelParam&&!params.has('test'))){startRiverMap(root)}
+else{
 root.innerHTML=`
 <header><div><strong>Les Habitants</strong><small id="date"></small></div>
 <button id="menu">Village ☰</button></header>
@@ -37,7 +41,6 @@ root.innerHTML=`
 <dialog><div id="sheet"></div></dialog>`
 const el=(id:string)=>document.getElementById(id)!
 const modal=document.querySelector('dialog')!
-const levelParam=new URLSearchParams(location.search).get('level')
 if(levelParam==='3'){startWinterRoad(root)}
 else if(levelParam==='4'){startLongLots(root,4)}
 else if(levelParam==='5'){startLongLots(root,5)}
@@ -49,7 +52,7 @@ const storage=upriver?'inlanders-cap-3':'inlanders-year-11'
 root.classList.add('river')
 root.classList.toggle('upriver',upriver)
 decorateCoast(root)
-if(upriver)document.title=riverTitle+' · Les Habitants'
+document.title=(upriver?riverTitle:'Two shores')+' · Les Habitants'
 const storeKeys:(EngravingKey)[]=upriver?['food','logs','grain','planks','stone']:['food','logs','grain','planks']
 const storeCells=storeKeys.map(key=>{
   const cell=document.createElement('span')
@@ -72,11 +75,7 @@ const sites=sitesFor(game)
 const newRun=():RecordData=>({id:crypto.randomUUID(),revision:0,trace:{version:1,base:fresh(upriver),orders:[]},time:0,events:[],marks:[],sum:''})
 let run=newRun()
 let restored=false,resetting=false
-function checksum(g:Game){
-  let h=17
-  for(const c of JSON.stringify(g))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0
-  return h.toString(16)
-}
+const checksum=stateChecksum
 const checkpoint=openCheckpoint(storage,raw=>{
   const saved=JSON.parse(raw) as RecordData
   const candidate=replay(saved.trace,saved.time)
@@ -92,7 +91,7 @@ const mirror=location.search.includes('test')?undefined:reviewMirror(run.id,upda
 function checkTab(){
   if(stale||resetting||!checkpoint.changed())return
   stale=true;paused=true;mirror?.stop()
-  void audio?.suspend()
+  audioRig.suspend()
   sheet('Village changed in another tab','<p>This tab has paused to protect the newer save.</p>',[
     button('Load latest village','',()=>location.reload())])
   modal.oncancel=e=>e.preventDefault()
@@ -120,16 +119,8 @@ let paused=true,speed=1,selected=-1,building:Plan|null=null,confirmRemove=false,
 let frameDirty=true,lastInputAt=performance.now(),lastFrameAt=0
 let watchedJob:Game['jobs'][number]|undefined
 let clock=0,part=0,last=performance.now(),message='',hideAt=0
-let audio:AudioContext|undefined,sounds:VillageSound|undefined,music:RiverMusic|undefined
-let scoreOn=preference('year-music')
-let enabled=preference('year-audio')
-function unlock(){
-  if(!enabled)return
-  audio??=new AudioContext()
-  sounds??=new VillageSound(audio)
-  music??=new RiverMusic(audio)
-  if(audio.state!=='running')void audio.resume()
-}
+const audioRig=createAudioRig()
+function unlock(){audioRig.unlock()}
 function record(label:string){
   const {x,z}=view.camera.target
   run.events.push({time:game.time,view:label,zoom:view.zoom,x,z})
@@ -138,29 +129,10 @@ function record(label:string){
 function say(s:string){
   message=s;hideAt=performance.now()+3400
 }
-const fmt=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 const resources=(goods:object)=>Object.entries(goods).map(([k,n])=>quantity(n,k)).join(' + ')
 // A second tap can land on a command exposed by the first tap. Guard only
 // accidental toggles, confirmations and cancellations. Next and keyboard input stay live.
-let tap:{x:number,y:number,time:number,button:Element}|undefined
-root.addEventListener('click',event=>{
-  if(!(event instanceof MouseEvent)||!event.detail||!(event.target instanceof Element))return
-  const button=event.target.closest('button')
-  if(!button)return
-  if(tap&&event.timeStamp-tap.time<400&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<22&&
-    (button.id==='play'||button!==tap.button&&button.matches('footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-meal],#sheet [data-reset]'))){
-    event.stopPropagation()
-    return
-  }
-  tap={x:event.clientX,y:event.clientY,time:event.timeStamp,button}
-},true)
-function button(label:string,sub:string,handler:()=>void,disabled=false){
-  const b=document.createElement('button')
-  b.textContent=label
-  if(sub){const detail=document.createElement('small');detail.textContent=sub;b.append(detail)}
-  b.disabled=disabled;b.onclick=handler
-  return b
-}
+installTapGuard(root,'footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-meal],#sheet [data-reset]')
 function sheet(title:string,text:string,buttons:HTMLButtonElement[]){
   stopDelivery()
   record('sheet '+title)
@@ -211,7 +183,7 @@ function updateMenuStatus(){
   const status=el('save-status')
   if(!status)return
   status.textContent=menuStatus()
-  const earlier=el('sheet').querySelector<HTMLButtonElement>('button:last-child')
+  const earlier=el('sheet').querySelector<HTMLButtonElement>('[data-earlier]')
   if(earlier)earlier.disabled=!navigator.onLine
 }
 function leaveVillage(link:URL|string){
@@ -227,19 +199,14 @@ function leaveVillage(link:URL|string){
   location.assign(link)
 }
 const chapters=()=>otherChapters(upriver?2:1,button,leaveVillage,savedOk)
-const menu=()=>sheet('Your village',
-  '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
-  '<p class="fine"><span id="save-status">'+menuStatus()+'</span><br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
-  [back(),...chapters(),button('Neighbors',game.roofBooked?upriver?'Gathering bell crew':'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(enabled?'Mute sounds':'Enable sounds','',()=>{
-    enabled=!enabled;preference('year-audio',enabled)
-    if(enabled)unlock();else void audio?.suspend()
-    menu()
-  }),button(scoreOn?'Music off':'Music on',scoreOn?'Plucked strings and flute':'Keep effects only',()=>{
-    scoreOn=!scoreOn;preference('year-music',scoreOn)
-    if(scoreOn)unlock()
-    menu()
-  }),button(game.celebrated?'New village':'Start over','',()=>confirmNewVillage(false)),
-    button('Earlier villages','Leave for older prototypes',()=>leaveVillage('/?scenario=camp-home'),!navigator.onLine)])
+function menu(){
+  const earlier=button('Earlier villages','Leave for older prototypes',()=>leaveVillage('/?scenario=camp-home'),!navigator.onLine)
+  earlier.dataset.earlier=''
+  sheet('Your village',
+    '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
+    '<p class="fine"><span id="save-status">'+menuStatus()+'</span><br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
+    [back(),...chapters(),button('Neighbors',game.roofBooked?upriver?'Gathering bell crew':'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(game.celebrated?'New village':'Start over','',()=>confirmNewVillage(false)),...audioRig.controls(),earlier])
+}
 function confirmNewVillage(fromStory:boolean){
   const finished=!!game.celebrated
   const cancel=fromStory?button('Back to our story','',story):back()
@@ -418,7 +385,7 @@ function goal(){
 }
 function revisit(){
   if(stale||!game.celebrated)return
-  modal.close();unlock();if(upriver&&enabled)sounds?.cue('bell');ending(true)
+  modal.close();unlock();if(upriver&&audioRig.enabled)audioRig.sounds?.cue('bell');ending(true)
   record('revisit supper');save()
 }
 function ending(animate=false){
@@ -559,7 +526,7 @@ function followCarrier(){
   badge.dataset.arrived=String(trip.arrived)
   badge.textContent=trip.arrived?'+'+resources(trip.goods)+' · home':
     trip.goods.food&&trip.goods.logs?'From the island':trip.goods.food?'From the fishers':'From the woodcutters'
-  if(trip.arrived&&enabled&&!document.hidden)sounds?.cue('finish')
+  if(trip.arrived&&audioRig.enabled&&!document.hidden)audioRig.sounds?.cue('finish')
 }
 function milestone(){
   paused=true
@@ -668,7 +635,7 @@ function caption(i:number){
   return grainYield(s)===12?'Rich soil · 12 grain':walk(i,game)+'s from the hearth'
 }
 function select(i:number,watch?:Game['jobs'][number]){
-  if(i>=0&&enabled){unlock();sounds?.cue('select')}
+  if(i>=0&&audioRig.enabled){unlock();audioRig.sounds?.cue('select')}
   leaveParty();view.leaveWatch();watchedJob=watch;selected=i;view.selected=i;confirmRemove=false;building=null;record('site '+i)
   render()
   if(upriver&&i>=0&&!watch){
@@ -685,7 +652,7 @@ function execute(o:Order){
   if(!apply(game,o)){say(issue(game,o)||'Unavailable');render();return false}
   view.leaveWatch();watchedJob=undefined
   run.trace.orders.push({...o,time:game.time})
-  if(enabled){unlock();sounds?.cue('place')}
+  if(audioRig.enabled){unlock();audioRig.sounds?.cue('place')}
   const aid=o.action==='share'||o.action==='pair'
   const policy=o.action==='brace'||o.action==='conserve'||o.action==='supply'||o.action==='stopSaw'||o.action==='hold'||o.action==='release'
   say(o.action==='pause'?plans[game.plots[o.at].building!].name+(game.plots[o.at].rest?busy(game,o.at)?' · Pausing after this trip':' · Work paused':' · Work resumed'):
@@ -694,7 +661,7 @@ function execute(o:Order){
   if(!upriver&&isWelcome(o.action)&&deepWater(game))say('Anne & Jacques join · +8 fish next run')
   const won=o.action==='feast'||o.action==='shared'||o.action==='loaves'
   if(won){
-    if(upriver&&enabled)sounds?.cue('bell')
+    if(upriver&&audioRig.enabled)audioRig.sounds?.cue('bell')
     hideAt=0
     ending(true)
   }
@@ -747,7 +714,7 @@ function action(i:number,a:Action){
   const b=button(gain&&!why?title+' → '+gain:title,detail+(gain&&!why&&(late||frozen(game))?' · at thaw':''),()=>{
     if(a==='remove'&&!confirmRemove){confirmRemove=true;render();return}
     if(a in plans && building!==a){
-      if(enabled){unlock();sounds?.cue('select')}
+      if(audioRig.enabled){unlock();audioRig.sounds?.cue('select')}
       building=a as Plan
       render()
       return
@@ -957,7 +924,7 @@ function progress(n:number,stop:boolean){
     const before=game.log[0],jobs=game.jobs.length
     const stages=game.hall+homes(game)+game.plots.filter(p=>p.building).length
     tick(game)
-    if(enabled&&stages<game.hall+homes(game)+game.plots.filter(p=>p.building).length)sounds?.cue('finish')
+    if(audioRig.enabled&&stages<game.hall+homes(game)+game.plots.filter(p=>p.building).length)audioRig.sounds?.cue('finish')
     if([0,140,280,420].includes(day(game))){save();milestone();break}
     if(before!==game.log[0])say(game.log[0])
     if(stop && (before!==game.log[0]||jobs!==game.jobs.length || frozen(game)&&day(game)%30===0))break
@@ -974,7 +941,7 @@ Array.from(el('zoom').children).forEach((b,i)=>(b as HTMLElement).onclick=()=>{i
 view.canvas.parentElement!.addEventListener('pointerup',()=>record('camera'))
 function flush(){
   if(flushed||resetting||stale||!run.revision)return
-  flushed=true;paused=true;save(true);void audio?.suspend();render()
+  flushed=true;paused=true;save(true);audioRig.suspend();render()
 }
 function resumeUploads(){
   if(document.hidden)return
@@ -986,32 +953,14 @@ document.addEventListener('visibilitychange',()=>document.hidden?flush():resumeU
 window.addEventListener('pagehide',flush)
 window.addEventListener('pageshow',resumeUploads)
 window.addEventListener('online',resumeUploads)
-window.addEventListener('online',updateMenuStatus)
-window.addEventListener('offline',updateMenuStatus)
-if('serviceWorker' in navigator && import.meta.env.PROD){
-  // The installed worker still serves offline when its update cannot run.
-  navigator.serviceWorker.ready.then(()=>{offline=true;updateMenuStatus()}).catch(()=>{})
-  navigator.serviceWorker.register('/seasons/sw.js',{scope:'/seasons/',updateViaCache:'none'}).catch(()=>{})
-}
+registerOfflineWorker(()=>{offline=true;updateMenuStatus()},updateMenuStatus)
 // Build the map with the final HUD dimensions, then wait for Babylon's
 // material compilation before making the controls or opening sheet visible.
 render()
 view.render(game,0,0)
 view.scene.executeWhenReady(()=>{
   view.render(game,0,0)
-  if(!restored){
-    // The sheet holds a still of this exact rendered camp. Some compositors
-    // discard the back buffer while a native modal covers the WebGL canvas.
-    const still=document.createElement('canvas')
-    still.id='arrival';still.setAttribute('aria-hidden','true')
-    still.width=view.canvas.width;still.height=view.canvas.height
-    const context=still.getContext('2d')
-    if(context){
-      context.drawImage(view.canvas,0,0)
-      view.canvas.after(still)
-      modal.addEventListener('close',()=>still.remove(),{once:true})
-    }
-  }
+  if(!restored)mountOpeningStill(view.canvas,modal)
   root.removeAttribute('inert')
   el('loading').remove()
   openVillage()
@@ -1041,31 +990,24 @@ else say(checkpoint.recovered?'Recovered last good save · paused':'Village rest
 }
 let lastSave=0,lastCue=0
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
-const touchFrame=()=>{frameDirty=true;lastInputAt=performance.now()}
-window.addEventListener('resize',touchFrame)
-modal.addEventListener('close',touchFrame)
-reducedMotion.addEventListener('change',touchFrame)
-view.canvas.parentElement!.addEventListener('pointerdown',touchFrame,{passive:true})
-view.canvas.parentElement!.addEventListener('pointermove',touchFrame,{passive:true})
-view.canvas.parentElement!.addEventListener('wheel',touchFrame,{passive:true})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)touchFrame()})
+watchFrameActivity(view.canvas.parentElement!,modal,reducedMotion,()=>{frameDirty=true;lastInputAt=performance.now()})
 view.engine.runRenderLoop(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now
-  const audible=scoreOn&&enabled&&!document.hidden
-  if(document.hidden){sounds?.shoreline(false,frozen(game));music?.update(false,false,upriver,season(game));return}
+  const audible=audioRig.audible
+  if(document.hidden){audioRig.sounds?.shoreline(false,frozen(game));audioRig.music?.update(false,false,upriver,season(game));return}
   if(!paused&&!modal.open){
     clock+=dt;part+=dt*speed
     if(part>=1){
       const n=Math.floor(part);part-=n
       progress(n,false)
       if(now-lastSave>5000){save();lastSave=now}
-      if(enabled&&game.jobs.length&&now-lastCue>1150){
-        if(view.paddling){sounds?.cue('paddle',view.canoe.position.x/12);lastCue=now}
+      if(audioRig.enabled&&game.jobs.length&&now-lastCue>1150){
+        if(view.paddling){audioRig.sounds?.cue('paddle',view.canoe.position.x/12);lastCue=now}
         else {
           const working=game.jobs.filter(j=>j.age>=j.walk && j.age<j.walk+j.work)
           const j=working.find(j=>j.at===selected)||working[0]
           if(j){
-            sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'||j.what==='Clearing'?'wood':
+            audioRig.sounds?.cue(j.kind==='build'?'hammer':j.what==='Sawing'?'saw':j.what==='Logging'||j.what==='Cutting'||j.what==='Clearing'?'wood':
               j.what==='Cutting stone'?'chisel':
               j.at===2?'paddle':'soil',sites[j.at].x/12)
             lastCue=now
@@ -1074,9 +1016,9 @@ view.engine.runRenderLoop(()=>{
       }
     }
   }
-  const ambientOn=enabled&&!document.hidden&&(view.gathering||!!view.delivery||!paused&&!modal.open)
-  sounds?.shoreline(ambientOn,frozen(game))
-  music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering,upriver,season(game))
+  const ambientOn=audioRig.enabled&&!document.hidden&&(view.gathering||!!view.delivery||!paused&&!modal.open)
+  audioRig.sounds?.shoreline(ambientOn,frozen(game))
+  audioRig.music?.update(audible&&(view.gathering||!paused&&!modal.open),audible&&view.gathering,upriver,season(game))
   if(!modal.open)stopDelivery()
   const news=view.gathering||now>=hideAt?'':message
   if(el('news').textContent!==news)el('news').textContent=news
@@ -1093,4 +1035,5 @@ view.engine.runRenderLoop(()=>{
     positionPins(pins,points)
   }
 })
+}
 }

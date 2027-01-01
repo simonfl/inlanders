@@ -56,10 +56,18 @@ import {
   type RoadTrace,
 } from './winterRoad.ts'
 import { RoadView } from './roadView.ts'
-import { openCheckpoint, preference } from './checkpoint.ts'
+import { openCheckpoint } from './checkpoint.ts'
 import { reviewMirror } from './mirror.ts'
-import { RiverMusic } from './riverMusic.ts'
-import { VillageSound } from '../workSound.ts'
+import {
+  createAudioRig,
+  fmtClock as fmt,
+  installTapGuard,
+  mountOpeningStill,
+  registerOfflineWorker,
+  stateChecksum as checksum,
+  uiButton as button,
+  watchFrameActivity,
+} from './shell.ts'
 
 type ViewEvent = { time: number; view: string; zoom: number; x: number; z: number }
 type RoadRecord = {
@@ -74,12 +82,6 @@ type RoadRecord = {
 }
 
 const storage = 'inlanders-road-3'
-
-function checksum(g: RoadGame) {
-  let h = 17
-  for (const c of JSON.stringify(g)) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0
-  return h.toString(16)
-}
 
 export function startWinterRoad(root: Element) {
   const el = (id: string) => document.getElementById(id)!
@@ -144,7 +146,7 @@ export function startWinterRoad(root: Element) {
     stale = true
     paused = true
     mirror?.stop()
-    void audio?.suspend()
+    audioRig.suspend()
     sheet('Road changed in another tab', '<p>This tab has paused to protect the newer save.</p>', [
       button('Load latest road', '', () => location.reload()),
     ])
@@ -189,18 +191,10 @@ export function startWinterRoad(root: Element) {
   let last = performance.now()
   let message = ''
   let hideAt = 0
-  let audio: AudioContext | undefined
-  let sounds: VillageSound | undefined
-  let music: RiverMusic | undefined
-  let scoreOn = preference('year-music')
-  let enabled = preference('year-audio')
+  const audioRig = createAudioRig()
 
   function unlock() {
-    if (!enabled) return
-    audio ??= new AudioContext()
-    sounds ??= new VillageSound(audio)
-    music ??= new RiverMusic(audio)
-    if (audio.state !== 'running') void audio.resume()
+    audioRig.unlock()
   }
 
   function record(label: string) {
@@ -214,47 +208,12 @@ export function startWinterRoad(root: Element) {
     hideAt = performance.now() + 3600
   }
 
-  const fmt = (s: number) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
   const resources = (goods: object) =>
     Object.entries(goods)
       .map(([k, n]) => roadQty(n, k))
       .join(' + ')
 
-  let tap: { x: number; y: number; time: number; button: Element } | undefined
-  root.addEventListener(
-    'click',
-    event => {
-      if (!(event instanceof MouseEvent) || !event.detail || !(event.target instanceof Element)) return
-      const btn = event.target.closest('button')
-      if (!btn) return
-      if (
-        tap &&
-        event.timeStamp - tap.time < 400 &&
-        Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 22 &&
-        (btn.id === 'play' ||
-          (btn !== tap.button &&
-            btn.matches('footer button,[data-action=pause],[data-action=cancel],#sheet [data-reset]')))
-      ) {
-        event.stopPropagation()
-        return
-      }
-      tap = { x: event.clientX, y: event.clientY, time: event.timeStamp, button: btn }
-    },
-    true
-  )
-
-  function button(label: string, sub: string, handler: () => void, disabled = false) {
-    const b = document.createElement('button')
-    b.textContent = label
-    if (sub) {
-      const detail = document.createElement('small')
-      detail.textContent = sub
-      b.append(detail)
-    }
-    b.disabled = disabled
-    b.onclick = handler
-    return b
-  }
+  installTapGuard(root, 'footer button,[data-action=pause],[data-action=cancel],#sheet [data-reset]')
 
   function sheet(title: string, text: string, buttons: HTMLButtonElement[]) {
     record('sheet ' + title)
@@ -362,11 +321,13 @@ export function startWinterRoad(root: Element) {
     const status = el('save-status')
     if (!status) return
     status.textContent = menuStatus()
-    const earlier = el('sheet').querySelector<HTMLButtonElement>('button:last-child')
+    const earlier = el('sheet').querySelector<HTMLButtonElement>('[data-earlier]')
     if (earlier) earlier.disabled = !navigator.onLine
   }
 
-  const menu = () =>
+  function menu() {
+    const earlier = button('Earlier villages', 'Leave for older prototypes', () => leaveVillage('/?scenario=camp-home'), !navigator.onLine)
+    earlier.dataset.earlier = ''
     sheet(
       'Your village',
       '<p>' +
@@ -385,23 +346,12 @@ export function startWinterRoad(root: Element) {
         button('Neighbors', crewStatus(game), neighbors),
         button('Road goal', roadTitle, goal),
         button('Find a place', 'All sites', directory),
-        button(enabled ? 'Mute sounds' : 'Enable sounds', '', () => {
-          enabled = !enabled
-          preference('year-audio', enabled)
-          if (enabled) unlock()
-          else void audio?.suspend()
-          menu()
-        }),
-        button(scoreOn ? 'Music off' : 'Music on', scoreOn ? 'Plucked strings and flute' : 'Keep effects only', () => {
-          scoreOn = !scoreOn
-          preference('year-music', scoreOn)
-          if (scoreOn) unlock()
-          menu()
-        }),
         button(game.celebrated ? 'New winter road' : 'Start over', '', () => confirmReset(false)),
-        button('Earlier villages', 'Leave for older prototypes', () => leaveVillage('/?scenario=camp-home'), !navigator.onLine),
+        ...audioRig.controls(),
+        earlier,
       ]
     )
+  }
 
   function confirmReset(fromStory: boolean) {
     const cancel = fromStory ? button('Back to our story', '', story) : back()
@@ -550,7 +500,7 @@ export function startWinterRoad(root: Element) {
     if (stale || !game.celebrated) return
     modal.close()
     unlock()
-    if (enabled) sounds?.cue(game.plan === 'ride' ? 'sled' : 'finish')
+    if (audioRig.enabled) audioRig.sounds?.cue(game.plan === 'ride' ? 'sled' : 'finish')
     ending(true)
     record('revisit convoy')
     save()
@@ -689,9 +639,9 @@ export function startWinterRoad(root: Element) {
   }
 
   function select(i: number, watch?: RoadGame['jobs'][number]) {
-    if (i >= 0 && enabled) {
+    if (i >= 0 && audioRig.enabled) {
       unlock()
-      sounds?.cue('select')
+      audioRig.sounds?.cue('select')
     }
     leaveParty()
     view.leaveWatch()
@@ -721,9 +671,9 @@ export function startWinterRoad(root: Element) {
     view.leaveWatch()
     watchedJob = undefined
     run.trace.orders.push({ ...o, time: game.time })
-    if (enabled) {
+    if (audioRig.enabled) {
       unlock()
-      sounds?.cue(o.action === 'break' || o.action === 'clearPass' ? 'snow' : (o.action === 'convoy' && game.plan === 'ride') || (o.action === 'haul' && o.at !== millSite) ? 'sled' : 'place')
+      audioRig.sounds?.cue(o.action === 'break' || o.action === 'clearPass' ? 'snow' : (o.action === 'convoy' && game.plan === 'ride') || (o.action === 'haul' && o.at !== millSite) ? 'sled' : 'place')
     }
     const assigned = roadBusy(game, o.at)
     say(o.action === 'cancel' ? 'Order canceled · supplies returned' :
@@ -1018,7 +968,7 @@ export function startWinterRoad(root: Element) {
       const wasReady = roadConvoyReady(game)
       roadTick(game)
       const after = openOutpostCount(game) + hauledCount(game) + (game.passCleared ? 1 : 0) + (hasBarn(game) ? 1 : 0)
-      if (enabled && after > milestones) sounds?.cue((!hadBarn && hasBarn(game)) || (!hadChains && game.outposts.forge.hauled) ? 'sled' : 'finish')
+      if (audioRig.enabled && after > milestones) audioRig.sounds?.cue((!hadBarn && hasBarn(game)) || (!hadChains && game.outposts.forge.hauled) ? 'sled' : 'finish')
       if (!hadGuides && game.outposts.timber.open && !game.plan) {
         paused = true
         save()
@@ -1086,7 +1036,7 @@ export function startWinterRoad(root: Element) {
     flushed = true
     paused = true
     save(true)
-    void audio?.suspend()
+    audioRig.suspend()
     render()
   }
   function resumeUploads() {
@@ -1099,35 +1049,16 @@ export function startWinterRoad(root: Element) {
   window.addEventListener('pagehide', flush)
   window.addEventListener('pageshow', resumeUploads)
   window.addEventListener('online', resumeUploads)
-  window.addEventListener('online', updateMenuStatus)
-  window.addEventListener('offline', updateMenuStatus)
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.ready
-      .then(() => {
-        offline = true
-        updateMenuStatus()
-      })
-      .catch(() => {})
-    navigator.serviceWorker.register('/seasons/sw.js', { scope: '/seasons/', updateViaCache: 'none' }).catch(() => {})
-  }
+  registerOfflineWorker(() => {
+    offline = true
+    updateMenuStatus()
+  }, updateMenuStatus)
 
   render()
   view.render(game, 0)
   view.scene.executeWhenReady(() => {
     view.render(game, 0)
-    if (!restored) {
-      const still = document.createElement('canvas')
-      still.id = 'arrival'
-      still.setAttribute('aria-hidden', 'true')
-      still.width = view.canvas.width
-      still.height = view.canvas.height
-      const ctx = still.getContext('2d')
-      if (ctx) {
-        ctx.drawImage(view.canvas, 0, 0)
-        view.canvas.after(still)
-        modal.addEventListener('close', () => still.remove(), { once: true })
-      }
-    }
+    if (!restored) mountOpeningStill(view.canvas, modal)
     root.removeAttribute('inert')
     el('loading').remove()
     openRoad()
@@ -1178,27 +1109,18 @@ export function startWinterRoad(root: Element) {
   let lastSave = 0
   let lastCue = 0
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  const touchFrame = () => {
+  watchFrameActivity(view.canvas.parentElement!, modal, reducedMotion, () => {
     frameDirty = true
     lastInputAt = performance.now()
-  }
-  window.addEventListener('resize', touchFrame)
-  modal.addEventListener('close', touchFrame)
-  reducedMotion.addEventListener('change', touchFrame)
-  view.canvas.parentElement!.addEventListener('pointerdown', touchFrame, { passive: true })
-  view.canvas.parentElement!.addEventListener('pointermove', touchFrame, { passive: true })
-  view.canvas.parentElement!.addEventListener('wheel', touchFrame, { passive: true })
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) touchFrame()
   })
   view.engine.runRenderLoop(() => {
     const now = performance.now()
     const dt = Math.min(0.25, (now - last) / 1000)
     last = now
-    const audible = scoreOn && enabled && !document.hidden
+    const audible = audioRig.audible
     if (document.hidden) {
-      sounds?.shoreline(false, true)
-      music?.update(false, false, false, 3)
+      audioRig.sounds?.shoreline(false, true)
+      audioRig.music?.update(false, false, false, 3)
       return
     }
     if (!paused && !modal.open) {
@@ -1211,16 +1133,16 @@ export function startWinterRoad(root: Element) {
           save()
           lastSave = now
         }
-        if (enabled && game.jobs.length && now - lastCue > 1150) {
+        if (audioRig.enabled && game.jobs.length && now - lastCue > 1150) {
           const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
           const activeSled = game.jobs.find(j => j.sled)
           if (activeSled && (activeSled.age < activeSled.walk || activeSled.age >= activeSled.walk + activeSled.work) && now - lastCue >= 2600) {
-            sounds?.cue('sled', roadSites[activeSled.at].x / 12)
+            audioRig.sounds?.cue('sled', roadSites[activeSled.at].x / 12)
             lastCue = now
           } else {
             const j = working.find(w => w.at === selected) || working[0]
             if (j) {
-              sounds?.cue(
+              audioRig.sounds?.cue(
                 j.kind === 'build'
                   ? 'hammer'
                   : j.what.includes('Breaking') || j.what.includes('Clearing')
@@ -1236,9 +1158,9 @@ export function startWinterRoad(root: Element) {
         }
       }
     }
-    const ambientOn = enabled && !document.hidden && (view.gathering || (!paused && !modal.open))
-    sounds?.shoreline(ambientOn, true)
-    music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, false, 3)
+    const ambientOn = audioRig.enabled && !document.hidden && (view.gathering || (!paused && !modal.open))
+    audioRig.sounds?.shoreline(ambientOn, true)
+    audioRig.music?.update(audible && (view.gathering || (!paused && !modal.open)), audible && view.gathering, false, 3)
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news
     const active = !paused || view.gathering

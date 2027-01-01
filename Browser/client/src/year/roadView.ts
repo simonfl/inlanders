@@ -1,12 +1,12 @@
 import { mapGestures } from './mapGestures.ts'
-import { Engine } from '@babylonjs/core/Engines/engine'
-import { Scene } from '@babylonjs/core/scene'
-import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
-import { Camera } from '@babylonjs/core/Cameras/camera'
-import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
+import { createFocusMarker, createOverlook, mergeNode, paintMesh, projectWorldPoint } from './sceneBase.ts'
+import type { Engine } from '@babylonjs/core/Engines/engine'
+import type { Scene } from '@babylonjs/core/scene'
+import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -78,26 +78,21 @@ export class RoadView {
   zoom = 1
 
   constructor(public canvas: HTMLCanvasElement) {
-    this.engine = new Engine(canvas, true, { stencil: true }, true)
-    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75))
-    this.scene = new Scene(this.engine)
-    this.scene.clearColor = Color4.FromHexString('#c3d8e3ff')
-    this.camera = new ArcRotateCamera('overlook', -Math.PI * 0.48, 0.76, 48, new Vector3(0, 0, 1.9), this.scene)
-    this.camera.mode = Camera.ORTHOGRAPHIC_CAMERA
-    this.sky = new HemisphericLight('winter-sky', new Vector3(0, 1, 0), this.scene)
+    const stage = createOverlook(canvas, new Vector3(0, 0, 1.9), '#c3d8e3ff', () => {
+      this.dirty = true
+    })
+    this.engine = stage.engine
+    this.scene = stage.scene
+    this.camera = stage.camera
+    this.sky = stage.sky
     this.sky.intensity = 0.78
     this.sky.diffuse.set(0.87, 0.93, 1)
     this.sky.groundColor = Color3.FromHexString('#95afc2')
-    this.sun = new DirectionalLight('winter-sun', new Vector3(-0.55, -1, 0.65), this.scene)
+    this.sun = stage.sun
+    this.sun.direction.set(-0.55, -1, 0.65)
     this.sun.intensity = 0.54
-    new ResizeObserver(() => {
-      this.dirty = true
-    }).observe(canvas)
 
-    this.marker = MeshBuilder.CreateTorus('Site focus', { diameter: 3.1, thickness: 0.12, tessellation: 44 }, this.scene)
-    const focus = new StandardMaterial('AmberFocus', this.scene)
-    focus.emissiveColor = Color3.FromHexString('#ffd361')
-    this.marker.material = focus
+    this.marker = createFocusMarker(this.scene, 3.1, 0.12, 44)
 
     this.sled = this.makeSled('Winter sled', false)
     this.sled.setEnabled(false)
@@ -234,29 +229,14 @@ export class RoadView {
   }
 
   project(p: RoadPoint, height = 0.25) {
-    return Vector3.Project(
-      new Vector3(p.x, height, p.z),
-      Matrix.Identity(),
-      this.scene.getTransformMatrix(),
-      this.camera.viewport.toGlobal(this.canvas.clientWidth, this.canvas.clientHeight)
-    )
+    return projectWorldPoint(this.scene, this.camera, this.canvas, p.x, height, p.z)
   }
 
   private paint(m: Mesh, parent: TransformNode, x: number, y: number, z: number, c: string) {
-    let mat = this.mats.get(c)
-    if (!mat) {
-      mat = new StandardMaterial(c, this.scene)
-      mat.diffuseColor = Color3.FromHexString(c)
-      mat.specularColor.set(0, 0, 0)
-      if (c === amber || c === '#ff8936' || c === '#ff6a2b') mat.emissiveColor.set(0.68, 0.28, 0.03)
-      if (c === '#66c0eb') mat.emissiveColor.set(0.08, 0.24, 0.38)
-      this.mats.set(c, mat)
-    }
-    m.material = mat
-    m.parent = parent
-    m.position.set(x, y, z)
-    m.isPickable = false
-    return m
+    return paintMesh(this.scene, this.mats, m, parent, x, y, z, c, (mat, col) => {
+      if (col === amber || col === '#ff8936' || col === '#ff6a2b') mat.emissiveColor.set(0.68, 0.28, 0.03)
+      if (col === '#66c0eb') mat.emissiveColor.set(0.08, 0.24, 0.38)
+    })
   }
 
   private box(r: TransformNode, x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
@@ -279,15 +259,7 @@ export class RoadView {
   }
 
   private merge(r: TransformNode) {
-    const canopy = this.crowns.get(r)
-    if (canopy) this.merge(canopy)
-    const children = r.getChildMeshes(!!canopy) as Mesh[]
-    if (children.length < 2) return
-    const mesh = Mesh.MergeMeshes(children, true, true, undefined, false, true)
-    if (mesh) {
-      mesh.parent = r
-      mesh.isPickable = false
-    }
+    mergeNode(r, this.crowns)
   }
 
   private pine(r: TransformNode, x: number, z: number, s: number) {

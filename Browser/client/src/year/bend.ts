@@ -1,12 +1,12 @@
 import { mapGestures } from './mapGestures.ts'
-import { Engine } from '@babylonjs/core/Engines/engine'
-import { Scene } from '@babylonjs/core/scene'
-import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
-import { Camera } from '@babylonjs/core/Cameras/camera'
-import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
+import { createFocusMarker, createOverlook, mergeNode, paintMesh, projectWorldPoint } from './sceneBase.ts'
+import type { Engine } from '@babylonjs/core/Engines/engine'
+import type { Scene } from '@babylonjs/core/scene'
+import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -79,17 +79,10 @@ export class Bend {
   zoom=1
   private get sites(){return this.upriver?upriverSites:lowerSites}
   constructor(public canvas:HTMLCanvasElement,readonly upriver=false){
-    this.engine=new Engine(canvas,true,{stencil:true},true)
-    this.engine.setHardwareScalingLevel(1/Math.min(window.devicePixelRatio||1,1.75))
-    this.scene=new Scene(this.engine)
-    this.scene.clearColor=Color4.FromHexString('#79a6a9ff')
-    this.camera=new ArcRotateCamera('overlook',-Math.PI*.48,.76,48,new Vector3(-.7,0,upriver?4.2:0),this.scene)
-    this.camera.mode=Camera.ORTHOGRAPHIC_CAMERA
-    const sky=this.sky=new HemisphericLight('day',new Vector3(0,1,0),this.scene)
-    sky.intensity=.74;sky.groundColor=Color3.FromHexString('#c8997a')
-    const sun=this.sun=new DirectionalLight('sun',new Vector3(-.6,-1,.65),this.scene)
-    sun.intensity=.64
-    new ResizeObserver(()=>{this.dirty=true}).observe(canvas)
+    const stage=createOverlook(canvas,new Vector3(-.7,0,upriver?4.2:0),'#79a6a9ff',()=>{this.dirty=true})
+    this.engine=stage.engine;this.scene=stage.scene;this.camera=stage.camera;this.sky=stage.sky;this.sun=stage.sun
+    this.sky.intensity=.74;this.sky.groundColor=Color3.FromHexString('#c8997a')
+    this.sun.intensity=.64
     const canoe=this.canoe=new TransformNode('Birchbark canoe',this.scene)
     this.ball(canoe,0,0,0,.88,.43,2.4,'#a5512e')
     this.ball(canoe,0,.095,0,.78,.35,2.17,'#f4ca83')
@@ -105,10 +98,7 @@ export class Bend {
     this.box(this.blade,0,0,0,.08,1.35,.07,timber)
     this.box(this.blade,0,-.57,0,.12,.52,.26,straw)
     this.blade.rotation.z=.45
-    this.marker=MeshBuilder.CreateTorus('Site focus',{diameter:3.2,thickness:.115,tessellation:48},this.scene)
-    const focus=new StandardMaterial('Amber',this.scene)
-    focus.emissiveColor=Color3.FromHexString('#ffd361')
-    this.marker.material=focus
+    this.marker=createFocusMarker(this.scene,3.2,.115,48)
     this.resize()
     this.inputs()
     for(let i=0;i<(upriver?10:6);i++)this.actors.push(this.person(i))
@@ -244,8 +234,7 @@ export class Bend {
     })
   }
   project(p:Point,height=.25){
-    return Vector3.Project(new Vector3(p.x,height,p.z),Matrix.Identity(),this.scene.getTransformMatrix(),
-      this.camera.viewport.toGlobal(this.canvas.clientWidth,this.canvas.clientHeight))
+    return projectWorldPoint(this.scene,this.camera,this.canvas,p.x,height,p.z)
   }
   // Separate the six island hit targets without moving the actual plots or
   // changing walking time. Offset the group with the camera when panning.
@@ -276,15 +265,7 @@ export class Bend {
     hallPin.y=Math.max(hallPin.y,lowerRow)
   }
   paint(m:Mesh,parent:TransformNode,x:number,y:number,z:number,c:string){
-    let mat=this.mats.get(c)
-    if(!mat){
-      mat=new StandardMaterial(c,this.scene);mat.diffuseColor=Color3.FromHexString(c)
-      mat.specularColor.set(0,0,0)
-      if(c==='#ffc455'||c==='#ff8936')mat.emissiveColor.set(.63,.24,.02)
-      this.mats.set(c,mat)
-    }
-    m.material=mat;m.parent=parent;m.position.set(x,y,z);m.isPickable=false
-    return m
+    return paintMesh(this.scene,this.mats,m,parent,x,y,z,c)
   }
   box(r:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,c:string){
     return this.paint(MeshBuilder.CreateBox('beam',{width:w,height:h,depth:d},this.scene),r,x,y,z,c)
@@ -296,12 +277,7 @@ export class Bend {
     return this.paint(MeshBuilder.CreateSphere('crown',{diameterX:w,diameterY:h,diameterZ:d,segments:2},this.scene),r,x,y,z,c)
   }
   merge(r:TransformNode){
-    const canopy=this.crowns.get(r)
-    if(canopy)this.merge(canopy)
-    const children=r.getChildMeshes(!!canopy) as Mesh[]
-    if(children.length<2)return
-    const mesh=Mesh.MergeMeshes(children,true,true,undefined,false,true)
-    if(mesh){mesh.parent=r;mesh.isPickable=false}
+    mergeNode(r,this.crowns)
   }
   tree(r:TransformNode,x:number,z:number,s:number,n:number){
     const k=this.colors

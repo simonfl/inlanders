@@ -84,13 +84,21 @@ import {
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
-import { frontispiece, soundSwitch } from './coastSheets.ts'
+import { frontispiece } from './coastSheets.ts'
 import { riverPrint } from './rapidsPrint.ts'
 import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
-import { openCheckpoint, preference } from './checkpoint.ts'
+import { openCheckpoint } from './checkpoint.ts'
 import { reviewMirror } from './mirror.ts'
-import { RiverMusic } from './riverMusic.ts'
-import { VillageSound } from '../workSound.ts'
+import {
+  createAudioRig,
+  fmtClock as fmt,
+  installTapGuard,
+  mountOpeningStill,
+  registerOfflineWorker,
+  stateChecksum as checksum,
+  uiButton as button,
+  watchFrameActivity,
+} from './shell.ts'
 
 type ViewEvent = { time: number; view: string; zoom: number; x: number; z: number }
 type LotRecord = {
@@ -103,12 +111,6 @@ type LotRecord = {
   sum: string
   gathering?: boolean
   offeredLaunch?: boolean
-}
-
-function checksum(g: LotGame) {
-  let h = 17
-  for (const c of JSON.stringify(g)) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0
-  return h.toString(16)
 }
 
 export function startLongLots(root: Element, level: 4 | 5 | 6) {
@@ -188,7 +190,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     stale = true
     paused = true
     mirror?.stop()
-    void audio?.suspend()
+    audioRig.suspend()
     sheet(rapids ? 'Village changed in another tab' : 'Coast changed in another tab', '<p>This tab has paused to protect the newer save.</p>', [
       button('Load latest village', '', () => location.reload()),
     ])
@@ -247,18 +249,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     caption.classList.toggle('mill-receipt', !!delivery)
   }
   let islandReply = ''
-  let audio: AudioContext | undefined
-  let sounds: VillageSound | undefined
-  let music: RiverMusic | undefined
-  let scoreOn = preference('year-music')
-  let enabled = preference('year-audio')
+  const audioRig = createAudioRig()
 
   function unlock() {
-    if (!enabled) return
-    audio ??= new AudioContext()
-    sounds ??= new VillageSound(audio)
-    music ??= new RiverMusic(audio)
-    if (audio.state !== 'running') void audio.resume()
+    audioRig.unlock()
   }
 
   function record(label: string) {
@@ -277,44 +271,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     hideAt = performance.now() + 3600
   }
 
-  const fmt = (s: number) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
   const owed = (g: LotGame) => [g.hunger ? g.hunger + ' food' : '', g.cold ? lotQty(g.cold, 'logs') : ''].filter(Boolean).join(' + ')
 
-  let tap: { x: number; y: number; time: number; button: Element } | undefined
-  root.addEventListener(
-    'click',
-    event => {
-      if (!(event instanceof MouseEvent) || !event.detail || !(event.target instanceof Element)) return
-      const btn = event.target.closest('button')
-      if (!btn) return
-      if (
-        tap &&
-        event.timeStamp - tap.time < 400 &&
-        Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 22 &&
-        (btn.id === 'play' ||
-          (btn !== tap.button &&
-            btn.matches('footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-reset]')))
-      ) {
-        event.stopPropagation()
-        return
-      }
-      tap = { x: event.clientX, y: event.clientY, time: event.timeStamp, button: btn }
-    },
-    true
-  )
-
-  function button(label: string, sub: string, handler: () => void, disabled = false) {
-    const b = document.createElement('button')
-    b.textContent = label
-    if (sub) {
-      const detail = document.createElement('small')
-      detail.textContent = sub
-      b.append(detail)
-    }
-    b.disabled = disabled
-    b.onclick = handler
-    return b
-  }
+  installTapGuard(root, 'footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-reset]')
 
   function sheet(title: string, text: string, buttons: HTMLButtonElement[]) {
     record('sheet ' + title)
@@ -349,7 +308,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   function levelsButton(returnTo: () => void) {
-    return button('Other levels', '', () => sheet('Other levels',
+    return button('Other levels', 'St. Lawrence map', () => sheet('Other levels',
       '<p>' + (savedOk ? 'Each settlement keeps its own save on this device.' : 'Local saving unavailable.') + '</p>',
       [
         button('Back to ' + pageTitle, '', returnTo),
@@ -414,19 +373,6 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   function menu() {
-    const musicSwitch = soundSwitch('Music', scoreOn, value => {
-      scoreOn = value
-      preference('year-music', scoreOn)
-      if (scoreOn) unlock()
-    })
-    musicSwitch.mute(!enabled)
-    const master = soundSwitch('Sound', enabled, value => {
-      enabled = value
-      musicSwitch.mute(!value)
-      preference('year-audio', enabled)
-      if (enabled) unlock()
-      else void audio?.suspend()
-    })
     sheet(
       'Your village',
       '<p>' + game.population + ' neighbors · ' + lotBeds(game) + ' beds · ' + lotQty(game.winters, 'winters') + '</p>',
@@ -436,8 +382,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         button('Neighbors', lotAvailable(game) + ' free', neighbors),
         button('Find a lot', 'All ' + sites.length + ' sites', directory),
         levelsButton(menu),
-        master.button,
-        musicSwitch.button,
+        ...audioRig.controls(),
       ]
     )
     const more = document.createElement('details')
@@ -842,7 +787,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (stale || !game.celebrated) return
     modal.close()
     unlock()
-    if (enabled) sounds?.cue('bell')
+    if (audioRig.enabled) audioRig.sounds?.cue('bell')
     ending(true)
     record(rapids || headland ? 'revisit departure' : 'revisit charter')
     save()
@@ -1027,9 +972,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   function select(i: number, watch?: LotGame['jobs'][number]) {
     islandReply = ''
     if (rapids && i === rapidsLandingLot && !watch) return convoySheet()
-    if (i >= 0 && enabled) {
+    if (i >= 0 && audioRig.enabled) {
       unlock()
-      sounds?.cue('select')
+      audioRig.sounds?.cue('select')
     }
     leaveParty()
     view.leaveWatch()
@@ -1050,7 +995,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     run.offeredLaunch = true
     paused = true
     say('Convoy ready · Send now or keep preparing')
-    if (enabled && sounds && !document.hidden && !sounds.cue('welcome')) sounds.cue('finish')
+    if (audioRig.enabled && audioRig.sounds && !document.hidden && !audioRig.sounds.cue('welcome')) audioRig.sounds.cue('finish')
     record('convoy ready')
     return true
   }
@@ -1069,9 +1014,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     view.leaveWatch()
     watchedJob = undefined
     run.trace.orders.push({ ...o, time: game.time })
-    if (enabled) {
+    if (audioRig.enabled) {
       unlock()
-      sounds?.cue(o.action === 'charter' || isRelief(o.action) || isConvoy(o.action) ? 'bell' : 'place')
+      audioRig.sounds?.cue(o.action === 'charter' || isRelief(o.action) || isConvoy(o.action) ? 'bell' : 'place')
     }
     const assigned = lotBusy(game, o.at)
     say(
@@ -1701,7 +1646,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       if (worker && receipt) {
         delivery = receipt.label
         deliverySeconds = 2.6
-        if (enabled && !document.hidden) sounds?.cue(receipt.cue, sites[worker.hub].x / 15)
+        if (audioRig.enabled && !document.hidden) audioRig.sounds?.cue(receipt.cue, sites[worker.hub].x / 15)
       }
       if (offerLaunch()) {
         save()
@@ -1720,10 +1665,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       else if (before !== game.log[0]) say(game.log[0])
       if (stop && (before !== game.log[0] || jobs !== game.jobs.length || (lotFrozen(game) && (lotDay(game) - 280) % 30 === 0))) break
     }
-    if (enabled && sounds && !document.hidden) {
+    if (audioRig.enabled && audioRig.sounds && !document.hidden) {
       if (game.tradesDone > tradesBefore) {
-        if (!sounds.cue('welcome')) sounds.cue('finish')
-      } else if (game.plots.filter(p => p.building).length > builtBefore) sounds.cue('finish')
+        if (!audioRig.sounds.cue('welcome')) audioRig.sounds.cue('finish')
+      } else if (game.plots.filter(p => p.building).length > builtBefore) audioRig.sounds.cue('finish')
     }
     render()
   }
@@ -1776,8 +1721,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     flushed = true
     paused = true
     save(true)
-    sounds?.shoreline(false, false)
-    void audio?.suspend()
+    audioRig.sounds?.shoreline(false, false)
+    audioRig.suspend()
     render()
   }
   function resumeUploads() {
@@ -1790,35 +1735,16 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   window.addEventListener('pagehide', flush)
   window.addEventListener('pageshow', resumeUploads)
   window.addEventListener('online', resumeUploads)
-  window.addEventListener('online', updateMenuStatus)
-  window.addEventListener('offline', updateMenuStatus)
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.ready
-      .then(() => {
-        offline = true
-        updateMenuStatus()
-      })
-      .catch(() => {})
-    navigator.serviceWorker.register('/seasons/sw.js', { scope: '/seasons/', updateViaCache: 'none' }).catch(() => {})
-  }
+  registerOfflineWorker(() => {
+    offline = true
+    updateMenuStatus()
+  }, updateMenuStatus)
 
   render()
   view.render(game, 0)
   view.scene.executeWhenReady(() => {
     view.render(game, 0)
-    if (!restored) {
-      const still = document.createElement('canvas')
-      still.id = 'arrival'
-      still.setAttribute('aria-hidden', 'true')
-      still.width = view.canvas.width
-      still.height = view.canvas.height
-      const ctx = still.getContext('2d')
-      if (ctx) {
-        ctx.drawImage(view.canvas, 0, 0)
-        view.canvas.after(still)
-        modal.addEventListener('close', () => still.remove(), { once: true })
-      }
-    }
+    if (!restored) mountOpeningStill(view.canvas, modal)
     root.removeAttribute('inert')
     el('loading').remove()
     openLots()
@@ -1877,26 +1803,17 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   let lastSave = 0
   let lastCue = 0
   let nextVoice = 0
-  const touchFrame = () => {
+  watchFrameActivity(view.canvas.parentElement!, modal, reducedMotion, () => {
     frameDirty = true
     lastInputAt = performance.now()
-  }
-  window.addEventListener('resize', touchFrame)
-  modal.addEventListener('close', touchFrame)
-  reducedMotion.addEventListener('change', touchFrame)
-  view.canvas.parentElement!.addEventListener('pointerdown', touchFrame, { passive: true })
-  view.canvas.parentElement!.addEventListener('pointermove', touchFrame, { passive: true })
-  view.canvas.parentElement!.addEventListener('wheel', touchFrame, { passive: true })
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) touchFrame()
   })
   view.engine.runRenderLoop(() => {
     const now = performance.now()
     const dt = Math.min(0.25, (now - last) / 1000)
     last = now
-    const audible = scoreOn && enabled && !document.hidden
+    const audible = audioRig.audible
     if (document.hidden) {
-      music?.update(false, false, true)
+      audioRig.music?.update(false, false, true)
       return
     }
     // At 6× a season sheet can open just as a load lands. Give players
@@ -1918,12 +1835,12 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           save()
           lastSave = now
         }
-        if (enabled && !paused && !modal.open && game.jobs.length && now - lastCue > 1150) {
+        if (audioRig.enabled && !paused && !modal.open && game.jobs.length && now - lastCue > 1150) {
           const working = game.jobs.filter(j => j.age >= j.walk && j.age < j.walk + j.work)
           if (working.length) {
             const j = working.find(w => w.at === selected) || working[nextVoice % working.length]
             const millstone = j.what === 'Grinding' && !lotFrozen(game)
-            sounds?.cue(millstone ? 'millstone' : j.cue, sites[j.at].x / 15)
+            audioRig.sounds?.cue(millstone ? 'millstone' : j.cue, sites[j.at].x / 15)
             nextVoice++
             lastCue = now
           }
@@ -1931,16 +1848,16 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       }
     }
     const listening = !modal.open && (!paused || view.gathering)
-    if (rapids && view.gathering && view.departing && enabled && listening) {
+    if (rapids && view.gathering && view.departing && audioRig.enabled && listening) {
       const elapsed = (now - view.partyStart) / 1000
       const raft = game.convoy?.action === 'sendTimberRaft'
       const stroke = Math.floor(paddleStroke(elapsed, raft))
       if (elapsed < 5.6 && stroke >= 0 && stroke > Math.floor(paddleStroke(elapsed - dt, raft))) {
-        sounds?.cue('oar', sites[rapidsLandingLot].x / 15)
+        audioRig.sounds?.cue('oar', sites[rapidsLandingLot].x / 15)
       }
     }
-    sounds?.shoreline(enabled && listening, lotFrozen(game), rapids)
-    music?.update(audible && listening, audible && view.gathering, true, lotSeason(game))
+    audioRig.sounds?.shoreline(audioRig.enabled && listening, lotFrozen(game), rapids)
+    audioRig.music?.update(audible && listening, audible && view.gathering, true, lotSeason(game))
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news
     // Once the send-off has settled, the end screen only needs ambient
