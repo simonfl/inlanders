@@ -6,6 +6,7 @@ import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts
 import {startWinterRoad} from './roadController.ts'
 import {startLongLots} from './lotsController.ts'
 import {startRiverMap} from './riverMap.ts'
+import {startSeigneury} from './seigneuryController.ts'
 import {createAudioRig,fmtClock as fmt,installTapGuard,mountOpeningStill,registerOfflineWorker,stateChecksum,uiButton as button,watchFrameActivity} from './shell.ts'
 import {crewSize,isQuarryTrip,stoneTarget,plankTarget,canShoreUp,yardLogs,clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
@@ -41,7 +42,8 @@ root.innerHTML=`
 <dialog><div id="sheet"></div></dialog>`
 const el=(id:string)=>document.getElementById(id)!
 const modal=document.querySelector('dialog')!
-if(levelParam==='3'){startWinterRoad(root)}
+if(levelParam==='seigneury'){startSeigneury(root)}
+else if(levelParam==='3'){startWinterRoad(root)}
 else if(levelParam==='4'){startLongLots(root,4)}
 else if(levelParam==='5'){startLongLots(root,5)}
 else if(levelParam==='6'){startLongLots(root,6)}

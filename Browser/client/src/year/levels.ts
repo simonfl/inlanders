@@ -10,7 +10,7 @@ export const chapters = [
 export type ChapterLevel = (typeof chapters)[number][0]
 type Button = (name: string, detail: string, click: () => void) => HTMLButtonElement
 
-export function chapterUrl(target: ChapterLevel | 'map') {
+export function chapterUrl(target: ChapterLevel | 'map' | 'seigneury') {
   const link = new URL(location.href)
   if (target === 'map') {
     if (link.searchParams.has('test')) link.searchParams.set('level', 'map')

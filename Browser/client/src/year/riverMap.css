@@ -147,6 +147,46 @@
 
 .map-hero {
   margin: 14px 0 12px;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+}
+
+.seigneury-banner {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 2px solid #9e6b2b;
+  background: linear-gradient(135deg, #fff8e6, #f4e6c4);
+  color: #20372d;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(126, 75, 28, 0.14);
+}
+
+.seigneury-banner strong {
+  font: 700 17px/1.2 Georgia, serif;
+  color: #1c3a2e;
+}
+
+.seigneury-banner small {
+  font: 500 12px/1.25 system-ui, sans-serif;
+  color: #54452b;
+}
+
+.seigneury-banner:hover,
+.seigneury-banner:focus-visible {
+  border-color: #204638;
+  background: #fffaf0;
+}
+
+@media (max-width: 680px) {
+  .map-hero {
+    grid-template-columns: 1fr;
+  }
 }
 
 .hero-btn {

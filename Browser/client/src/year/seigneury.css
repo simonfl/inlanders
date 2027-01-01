@@ -1,0 +1,72 @@
+/* Track C — La Seigneurie preview strip & wish-match markers (mobile 402x681 + desktop) */
+#wish-preview[hidden] {
+  display: none;
+}
+
+#wish-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  font: 600 12.5px/1.3 system-ui, sans-serif;
+  border-top: 2px solid #2b5a46;
+  background: #f5edd6;
+  color: #1f3c30;
+  z-index: 2;
+}
+
+#wish-preview.wish-match {
+  background: #e5f3df;
+  border-top-color: #2c7a4b;
+  color: #17452b;
+}
+
+#wish-preview.wish-warn {
+  background: #fbe8d8;
+  border-top-color: #b44b24;
+  color: #6a2610;
+}
+
+#wish-preview .wish-badge {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+#wish-preview .wish-detail {
+  text-align: right;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.seigneury #pins button.wish-ok:not(.active) {
+  background: radial-gradient(circle, #1f6b47 0 42%, #ffdf80 44% 50%, transparent 53%);
+  color: #fffbe6;
+  font-weight: 800;
+  z-index: 2;
+}
+
+.seigneury #pins button.wish-ok::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 2px solid #ffdf80;
+  border-radius: 50%;
+}
+
+@media (min-width: 960px) and (min-height: 580px) {
+  .seigneury #wish-preview[hidden] {
+  display: none;
+}
+
+#wish-preview {
+    width: 300px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 12px;
+  }
+  .seigneury #wish-preview .wish-detail {
+    text-align: left;
+  }
+}

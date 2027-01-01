@@ -7,6 +7,8 @@ import { roadDay, roadReplay, openOutpostCount, type RoadGame, type RoadTrace } 
 import { lotHoused, lotPillarsDone, lotReplay, lotSeason, lotSeasons, lotYear, type LotGame, type LotTrace } from './longLots.ts'
 import { cargoName } from './headland.ts'
 import { convoyName } from './rapids.ts'
+import { familiesMeta, seigReplay, seigSeason, seigSeasons, seigYear, type SeigGame, type SeigTrace } from './seigneury.ts'
+import { seigneuryStorage } from './seigneuryController.ts'
 
 export type ChapterState = 'unsettled' | 'active' | 'done'
 
@@ -199,11 +201,43 @@ function riverValleySvg() {
   </svg>`
 }
 
+function readSeigneury() {
+  const saved = readRaw(seigneuryStorage)
+  let g: SeigGame | undefined
+  if (saved && saved.trace && typeof saved.time === 'number') {
+    try {
+      const candidate = seigReplay(saved.trace as SeigTrace, saved.time)
+      if (candidate.seigneury && stateChecksum(candidate) === saved.sum) g = candidate
+    } catch { /* ignore stale save */ }
+  }
+  if (g?.celebrated && g.arrival) {
+    const pair = g.arrival.families.map(id => familiesMeta[id].title).join(' & ')
+    return {
+      state: 'done' as ChapterState,
+      badge: 'First Thaw',
+      stamp: pair + ' · ' + g.arrival.sledTrips + ' ice sleds',
+    }
+  }
+  if (g && (g.time > 0 || (typeof saved?.revision === 'number' && saved.revision > 0))) {
+    return {
+      state: 'active' as ChapterState,
+      badge: 'Year ' + seigYear(g) + ' · ' + seigSeasons[seigSeason(g)],
+      stamp: g.families.length + '/2 craft households',
+    }
+  }
+  return {
+    state: 'unsettled' as ChapterState,
+    badge: 'New mode',
+    stamp: 'Choose 2 of 4 craft families · Active winter ice road',
+  }
+}
+
 export function startRiverMap(root: Element) {
   document.title = 'Les Habitants · St. Lawrence Settlements'
   root.className = 'campaign-map'
   const build = document.documentElement.dataset.build || 'dev'
   const summaries = chapters.map(([level, title, detail, storage]) => readChapter(level, title, detail, storage))
+  const seig = readSeigneury()
   const completed = summaries.filter(s => s.state === 'done').length
   const inProgress = [...summaries].filter(s => s.state === 'active').sort((a, b) => b.revision - a.revision)[0]
   const nextUnsettled = summaries.find(s => s.state === 'unsettled')
@@ -254,6 +288,14 @@ export function startRiverMap(root: Element) {
           <span>${heroLabel}</span>
           <small>${heroSub}</small>
         </button>
+        <button class="seigneury-banner ${seig.state}" data-open-seigneury="true">
+          <div class="card-head">
+            <span class="card-num">NEW EXPERIMENT · PERSISTENT VILLAGE</span>
+            <span class="card-badge ${seig.state}">${seig.state === 'done' ? '✓ ' : ''}${seig.badge}</span>
+          </div>
+          <strong>La Seigneurie</strong>
+          <small>${seig.stamp}</small>
+        </button>
       </section>
 
       <section class="chapter-grid" aria-label="Settlements">
@@ -281,6 +323,7 @@ export function startRiverMap(root: Element) {
   `
 
   const openLevel = (level: ChapterLevel) => location.assign(chapterUrl(level))
+  root.querySelector<HTMLButtonElement>('[data-open-seigneury]')!.onclick = () => location.assign(chapterUrl('seigneury'))
   root.querySelectorAll<HTMLButtonElement>('[data-open-level]').forEach(btn => {
     btn.onclick = () => openLevel(Number(btn.dataset.openLevel) as ChapterLevel)
   })

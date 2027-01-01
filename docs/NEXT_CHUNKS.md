@@ -1,4 +1,17 @@
-# Active question — Would the other mill change the village?
+# Active question — Would I give up my best lot now for who will need it when the river freezes?
+
+**Track C Vertical Slice 1 · [La Seigneurie](http://127.0.0.1:5180/seasons/?level=seigneury) · January 1.** Track B shipped the illustrated St. Lawrence campaign map and consolidated client shell (`f0b6184` / `06D6392ED4D2`), leaving all six classic chapters and their saves untouched. Here we test a sharper structural break than *Sault-au-Moulin*'s single wheel or *The long lots*' ten-bed land pressure: one persistent village through a real first winter where **four named craft households are offered and the player chooses two**, one prized wooded waterfront lot (**Pine Point**) is wanted by two different families, and **the frozen St. Lawrence becomes an active winter ice-sled road** to far-bank stone and firewood.
+
+**Hypothesis.** When inviting neighbors means choosing *which* two distinct craft families to settle and *where* their cottages sit—rather than filling ten interchangeable beds—and when winter opens an active ice highway that even the founders can pull by hand, players will make genuinely different land and winter-cargo plans across replays and reconsider their layout before freeze-up.
+
+**Bounded scope (Round 71 agreement with Castor).** One persistent map, one first winter (four cold nights resolved live on screen through First Thaw), and continued tending afterward. Defer Era 2 land expansion, autumn gales, spring mud modifiers, and stacked bonuses until this core loop is proven.
+- **Offer four, choose two:** *Carpenters* (Benoît & Luce · beside standing woods), *Millers* (Étienne & Anne · beside stream chute), *Bakers* (Jacques & Claire · beside fertile loam), and *Voyageurs* (Luc & Margot · waterfront). Each works usefully anywhere with one legible site advantage. Moving a cottage stays legal for a visible cost, and cutting/clearing woods previews any lost bonus before confirmation.
+- **Founders pull the first sled:** Even without the Voyageurs, founders can haul stone for the lasting **Stone Crossing** or cedar firewood for cold homes across the winter ice. Voyageurs boost sled loads/speed and unlock auto-sledding. Show next cold night, return time, and whether a trip fits before thaw. Keep recovery possible if a player misjudges.
+- **Phone placement preview (`402×681`):** Enter from a household or an open lot; show one preview strip over the tray with craft icon, named pair, and exact change, plus a map link to the qualifying feature and a `✓` on matching lots (never color-only).
+
+**Falsifier.** Test at least two different household pairs from the same opening, including a winter without the Voyageurs. Reject or revise the tradeoff if both runs claim the same lot, haul the same winter loads, or never reconsider their layout. Keep all six existing chapter saves strictly isolated (`inlanders-seigneury-1`).
+
+## Previous question — Would the other mill change the village?
 
 **Ready for owner play · [Sault-au-Moulin](http://127.0.0.1:5180/seasons/?level=6) · December 31.** On his return to The long lots Simon chartered at 802s. Removing the last six ice-fishing orders still left him ready at 800s. He said it felt fine. The question here is whether giving the falls to a sawmill or a gristmill makes him want to design a different village.
 
