@@ -32,21 +32,26 @@ import {
   moveActionFor,
   seigApply,
   seigAvailable,
+  seigBookedCount,
   seigBusy,
   seigCanCrossIce,
+  seigCanOpenCrossing,
   seigClearImpact,
   seigCrossingBuilt,
+  seigCrossingOrdered,
   seigDay,
-  seigFamilySite,
   seigFrozen,
   seigGoodsText,
   seigHasBonus,
-  seigHasStandingWood,
+  seigHeavyIceEnd,
   seigIsCottageSheltered,
   seigIssue,
+  seigLogYield,
   seigLotBuildable,
+  seigLotTradeoff,
   seigNeeds,
   seigOptions,
+  seigPendingInvites,
   seigPlans,
   seigPopulation,
   seigPrice,
@@ -370,30 +375,48 @@ export function startSeigneury(root: Element) {
 
   function goalSheet() {
     if (game.celebrated) return revisit()
-    const familiesLine = game.families.length
-      ? game.families
-          .map(id => familiesMeta[id].icon + ' ' + familiesMeta[id].title + (seigHasBonus(game, id) ? ' (✓ wish met)' : ' (baseline)'))
-          .join(' · ')
-      : 'None settled yet'
+    const pending = seigPendingInvites(game)
+    const booked = seigBookedCount(game)
+    const famParts = [
+      ...game.families.map(id => familiesMeta[id].icon + ' ' + familiesMeta[id].title + (seigHasBonus(game, id) ? ' (✓ wish met)' : ' (baseline)')),
+      ...pending.map(id => familiesMeta[id].icon + ' ' + familiesMeta[id].title + ' (building…)'),
+    ]
+    const familiesLine = famParts.length ? famParts.join(' · ') : 'None chosen yet'
+    const crossingJob = seigBusy(game, crossingSite)
+    const crossingLine = seigCrossingBuilt(game)
+      ? '✓ Stone Crossing raised across the bend'
+      : crossingJob?.plan === 'crossing'
+        ? '○ Building Stone Crossing · ' + (crossingJob.walk * 2 + crossingJob.work - crossingJob.age) + 's left'
+        : '○ Raise the Stone Crossing at Crossing Footings (8 stone + 6 planks)'
+    const thawLine = seigCanOpenCrossing(game)
+      ? '○ Open the Crossing at Crossing Footings (4 food + 2 logs)'
+      : game.winters > 0 && game.lastHard === 0 && game.hunger === 0 && game.cold === 0
+        ? '✓ Survived a warm First Thaw'
+        : '○ Reach First Thaw warm and fed (thick ice lasts 1:30 after freeze)'
     const lines = [
-      (game.families.length === 2 ? '✓ ' : '○ ') + 'Choose & settle 2 of 4 craft households (' + game.families.length + '/2)',
+      (game.families.length === 2 ? '✓ ' : '○ ') + 'Choose & settle 2 of 4 craft households (' + booked + '/2)',
       '  ' + familiesLine,
-      (seigCrossingBuilt(game) ? '✓ ' : '○ ') + 'Raise the Stone Crossing at Crossing Footings (8 stone + 4 planks)',
-      (game.winters > 0 && game.hunger === 0 && game.cold === 0 ? '✓ ' : '○ ') + 'Reach First Thaw with every hearth fed and warm',
+      crossingLine,
+      thawLine,
+    ]
+    const btns = [
+      back(),
+      button('Winter plan', 'Check cold nights & sleds', report),
+      button(
+        seigCanOpenCrossing(game) ? 'Open the Crossing' : 'Crossing Footings',
+        seigCanOpenCrossing(game) ? '4 food + 2 logs · celebrate' : seigCrossingBuilt(game) ? 'Complete' : '8 stone + 6 planks',
+        () => {
+          modal.close()
+          select(crossingSite)
+        }
+      ),
     ]
     sheet(
       'First Thaw Charter',
       '<p class="lot-list">' +
         lines.join('<br>') +
-        '</p><p class="fine">When the St. Lawrence freezes, haul stone or cedar firewood across the ice road—even Jean &amp; Marie can pull the first sled.</p>',
-      [
-        back(),
-        button('Winter plan', 'Check cold nights & sleds', report),
-        button('Crossing Footings', seigCrossingBuilt(game) ? 'Complete' : '8 stone + 4 planks', () => {
-          modal.close()
-          select(crossingSite)
-        }),
-      ]
+        '</p><p class="fine">Thick winter ice supports heavy sleds for 1:30 (3 Founder trips, or 4 with waterfront Voyageurs). Even Jean &amp; Marie can pull the first sled.</p>',
+      btns
     )
   }
 
@@ -413,9 +436,28 @@ export function startSeigneury(root: Element) {
     const f = seigWinterForecast(game)
     const sledStone = seigSledInfo(game, farStoneSite)
     const sleep = f.canSleep
-      ? [button('Sleep until thaw', seigQty(f.nights, 'safe nights') + ' · all sleds home', restUntilThaw)]
+      ? [
+          button(
+            f.skipsIceWindow ? 'Skip ice window (' + game.stock.stone + '/8 stone)' : 'Sleep until thaw',
+            f.skipsIceWindow
+              ? 'Warning · skips winter stone hauling!'
+              : seigQty(f.nights, 'safe nights') + ' · all sleds home',
+            restUntilThaw
+          ),
+        ]
       : []
     const debt = [game.hunger && game.hunger + ' food', game.cold && seigQty(game.cold, 'logs')].filter(Boolean).join(' + ')
+    const shortLine = f.firstShort
+      ? '<b>Short ' + f.firstShort.what + ' on Night ' + f.firstShort.night + ' (in ' + fmt(f.firstShort.inSeconds) + ')</b> · ' + seigQty(f.hardNights, 'hard nights') + ' projected.'
+      : 'Every hearth stays warm and fed through thaw.'
+    const iceLine = seigFrozen(game)
+      ? '<br>Next cold night in ' +
+        fmt(n.until) +
+        ' · ' +
+        (sledStone.fitsBeforeThaw
+          ? 'Thick ice ' + fmt(sledStone.untilIceEnd) + ' left (' + seigQty(sledStone.maxRunsLeft, 'sled runs') + ' fit)'
+          : 'Heavy ice window closed · thaw in ' + fmt(sledStone.untilThaw))
+      : '<br>River freezes in ' + fmt(n.until) + ' · thick ice stays open 1:30'
     sheet(
       'Winter plan',
       '<p><b>Food ' +
@@ -434,16 +476,14 @@ export function startSeigneury(root: Element) {
         seigQty(n.fuel, 'logs') +
         ' each' +
         (debt ? '<br>Owed now · ' + debt : '') +
-        '</p><p><b>Ice sled · ' +
+        '</p><p><b>Lone ice sled · ' +
         sledStone.duration +
         's round-trip</b> (+' +
         sledStone.stoneGain +
         ' stone or +' +
         sledStone.logsGain +
         ' cedar logs)' +
-        (seigFrozen(game)
-          ? '<br>Next cold night in ' + fmt(n.until) + ' · ' + (sledStone.fitsBeforeThaw ? 'Trips still fit before thaw (' + fmt(sledStone.untilThaw) + ' left)' : 'Ice thaws before another sled can return')
-          : '<br>River freezes in ' + fmt(n.until)) +
+        iceLine +
         '</p><p><b>At thaw · ' +
         f.stock.food +
         ' food · ' +
@@ -451,7 +491,7 @@ export function startSeigneury(root: Element) {
         ' · ' +
         f.stock.stone +
         ' stone</b><br>' +
-        (f.hardNights ? seigQty(f.hardNights, 'hard nights') + ' projected if nothing changes.' : 'Every hearth stays warm and fed.') +
+        shortLine +
         '</p>',
       [...sleep, back(), button('First Thaw goal', '', goalSheet)]
     )
@@ -477,17 +517,21 @@ export function startSeigneury(root: Element) {
             : 'Summer shoals arrive'
     const detail =
       d === 240
-        ? 'The winter ice road is open! Haul stone from Far Slate Bluff for the Stone Crossing, or dry cedar from Far Cedar Stand for cold homes. Four cold nights need ' +
+        ? 'The thick winter ice holds for 1:30! Pull the lone sled to Far Slate Bluff for crossing stone or Far Cedar Stand for firewood. Four cold nights need ' +
           n.winterFood +
           ' food and ' +
           seigQty(n.winterLogs, 'logs') +
           '.'
         : d === 0
           ? (game.lastHard ? seigQty(game.lastHard, 'hard nights') + ' behind you. ' : 'Everyone ate and slept warm all four nights. ') +
-            (seigCrossingBuilt(game) ? 'Your Stone Crossing holds strong across the thaw.' : 'Build the Stone Crossing (8 stone + 4 planks) to unite both banks.')
+            (seigCanOpenCrossing(game)
+              ? 'Visit Crossing Footings with 4 food + 2 logs to open the crossing and celebrate.'
+              : seigCrossingBuilt(game)
+                ? 'Your Stone Crossing holds strong across the thaw.'
+                : 'Build the Stone Crossing (8 stone + 6 planks) to unite both banks.')
           : d === 160
             ? 'Freeze arrives in ' + fmt(240 - d) + '. Check where your cottages stand and save near-bank woods for warmth.'
-            : 'River fish have returned (28 in the cove). Settle your chosen craft households before winter freeze.'
+            : 'River fish have returned (20 in the cove). Settle your chosen craft households before winter freeze.'
     sheet(title, '<p>' + detail + '</p>', [
       button('Continue', '', () => {
         modal.close()
@@ -514,13 +558,20 @@ export function startSeigneury(root: Element) {
     view.gathering = true
     root.classList.add('gathering')
     view.canvas.parentElement!.inert = true
-    view.home()
+    view.celebrate()
     const a = game.arrival!
     const famNames = a.families.map(id => familiesMeta[id].title).join(' & ')
-    el('supper').querySelector('h1')!.textContent = 'Both banks joined at thaw'
+    el('supper').querySelector('h1')!.textContent = a.warmWinter ? 'Both banks joined at thaw' : 'Crossing open across the bend'
     el('supper').querySelector('p')!.textContent =
-      famNames + ' · ' + seigQty(a.sledTrips, 'ice sleds') + ' (' + a.stoneTrips + ' stone, ' + a.woodTrips + ' cedar)'
-    el('supperYear').textContent = 'La Seigneurie · Year ' + a.year + ' Thaw'
+      famNames +
+      ' · ' +
+      seigQty(a.sledTrips, 'ice sleds') +
+      ' (' +
+      seigQty(a.stoneTrips, 'stone sleds') +
+      ', ' +
+      seigQty(a.woodTrips, 'cedar sleds') +
+      ')'
+    el('supperYear').textContent = (a.warmWinter ? 'Warm First Thaw' : 'Recovered & Joined') + ' · Year ' + a.year
     el('supper').querySelector('h1')!.focus({ preventScroll: true })
     render()
   }
@@ -539,17 +590,19 @@ export function startSeigneury(root: Element) {
       .map(id => familiesMeta[id].title)
       .join(' or ')
     sheet(
-      'Both banks joined at thaw',
+      a.warmWinter ? 'Both banks joined at thaw' : 'Crossing open across the bend',
       '<p>' +
         famList +
         '</p><p>Winter ice highway · <b>' +
-        a.stoneTrips +
-        ' stone sleds</b> and <b>' +
-        a.woodTrips +
-        ' cedar sleds</b>' +
+        seigQty(a.stoneTrips, 'stone sleds') +
+        '</b> and <b>' +
+        seigQty(a.woodTrips, 'cedar sleds') +
+        '</b>' +
         (a.moves ? ' · ' + seigQty(a.moves, 'cottage moves') : '') +
         '<br>' +
-        (a.hardNights ? seigQty(a.hardNights, 'hard winter nights') + ', recovered cleanly.' : 'All four winter nights warm and fed.') +
+        (a.warmWinter
+          ? 'All four winter nights warm and fed.'
+          : seigQty(a.hardNights, 'hard winter nights') + ', recovered cleanly to open the crossing.') +
         '</p><p class="fine">Try settling ' +
         others +
         ' next time on the same river bend.</p>',
@@ -652,12 +705,18 @@ export function startSeigneury(root: Element) {
     run.trace.orders.push({ ...o, time: game.time })
     if (audioRig.enabled) {
       unlock()
-      audioRig.sounds?.cue(o.action === 'sledStone' || o.action === 'sledLogs' ? 'sled' : 'place')
+      audioRig.sounds?.cue(
+        o.action === 'openCrossing' ? 'bell' : o.action === 'sledStone' || o.action === 'sledLogs' ? 'sled' : 'place'
+      )
     }
     say(game.log[0] || seigSites[o.at].name)
     clearPreview()
     selected = -1
     view.selected = -1
+    if (o.action === 'openCrossing' && game.celebrated) {
+      hideAt = 0
+      ending(true)
+    }
     save()
     render()
     return true
@@ -670,20 +729,29 @@ export function startSeigneury(root: Element) {
     if (j) return j.what + ' · ' + (j.walk * 2 + j.work - j.age) + 's left'
     if (i === hearthSite) return seigPopulation(game) + ' settlers · ' + seigNeeds(game).fuel + ' logs/winter night'
     if (i === crossingSite) {
-      return p.building === 'crossing' ? 'Permanent stone crossing open' : '8 stone + 4 planks · joins both banks'
+      if (p.building === 'crossing') {
+        return seigCanOpenCrossing(game) ? 'Ready to open · 4 food + 2 logs' : 'Permanent stone crossing open'
+      }
+      return '8 stone + 6 planks · joins both banks'
     }
     if (i === farStoneSite || i === farWoodsSite) {
       const info = seigSledInfo(game, i)
       const yieldStr = i === farStoneSite ? '+' + info.stoneGain + ' stone' : '+' + info.logsGain + ' logs'
       if (!seigCanCrossIce(game)) return yieldStr + ' · opens when river freezes in ' + fmt(info.untilNight)
-      if (!info.fitsBeforeThaw) return 'Ice thaws before sled can return'
-      return yieldStr + ' · ' + info.duration + 's round-trip · ' + (info.beforeNextNight ? 'back before night' : 'returns after night')
+      if (!info.fitsBeforeThaw) return 'Ice thinned · wait for crossing or next winter'
+      return (
+        yieldStr +
+        ' · ' +
+        info.duration +
+        's · ' +
+        (seigCrossingBuilt(game) ? 'via crossing' : fmt(info.untilIceEnd) + ' thick ice left')
+      )
     }
     if (s.terrain === 'stream') return 'Fast water · boosts Millers on Mill Flat'
     if (p.family) {
       const m = familiesMeta[p.family]
       const bonus = seigHasBonus(game, p.family)
-      const shelter = seigIsCottageSheltered(game, i) ? ' · windbreak' : ''
+      const shelter = seigIsCottageSheltered(game, i) ? ' · sheltered (1 log)' : ' · exposed (2 logs)'
       const modeNote = p.family === 'millers' ? ' · ' + (p.mode === 'flour' ? 'Flour mode' : 'Planks mode') : ''
       const sledNote =
         p.family === 'voyageurs' && bonus
@@ -693,10 +761,15 @@ export function startSeigneury(root: Element) {
     }
     if (p.building) {
       if (p.building === 'field') return p.ripe && !seigFrozen(game) ? 'Wheat · ' + Math.max(0, p.ripe - game.time) + 's' : 'Replants in spring'
+      if (p.building === 'yard') {
+        const regrow = p.stock === 0 ? ' · regrows in ' + Math.max(1, p.next - game.time) + 's' : ' · ' + p.stock + ' left'
+        return (seigFrozen(game) ? 'Snowbound' : p.rest ? 'Paused' : 'Auto +' + seigLogYield(game, true) + ' logs/run') + regrow
+      }
       return (p.rest ? 'Paused · ' : 'Active · ') + seigPlans[p.building].info
     }
     if (s.terrain === 'woods' && !p.cleared) {
-      return (seigFrozen(game) ? 'Snowbound · ' : p.stock + ' logs standing · ') + 'Shelters nearby cottages'
+      if (p.stock === 0) return 'Regrowing · ' + Math.max(1, p.next - game.time) + 's · still shelters nearby homes'
+      return (seigFrozen(game) ? 'Snowbound · ' : p.stock + ' logs (+' + seigLogYield(game, false) + '/cut) · ') + 'Shelters nearby homes'
     }
     const tags: string[] = []
     if (s.waterfront) tags.push('Waterfront')
@@ -718,8 +791,7 @@ export function startSeigneury(root: Element) {
       previewStrip.className = matched ? 'wish-match' : 'wish-base'
       const lotName = seigSites[at].name
       const changeText = matched ? meta.previewDelta : 'Baseline · ' + meta.baselineText
-      const action = mode === 'invite' ? inviteActionFor(id) : moveActionFor(id)
-      const costStr = seigGoodsText(seigPrice(game, action))
+      const tradeoff = seigLotTradeoff(game, at)
       previewStrip.innerHTML =
         '<span class="wish-badge">' +
         meta.icon +
@@ -731,9 +803,9 @@ export function startSeigneury(root: Element) {
         lotName +
         ' · ' +
         changeText +
-        ' (' +
-        costStr +
-        ')</span>'
+        ' · ' +
+        tradeoff +
+        '</span>'
       return
     }
     if (confirmClear && selected >= 0) {
@@ -764,7 +836,7 @@ export function startSeigneury(root: Element) {
 
     if (a === 'cut') {
       label = 'Cut wood'
-      sub = why || '+' + (seigHasBonus(game, 'carpenters') ? 6 : 4) + ' logs'
+      sub = why || '+' + Math.min(p.stock, seigLogYield(game, false)) + ' logs'
     } else if (a === 'clear') {
       label = confirmClear ? 'Confirm: Clear land' : 'Clear land'
       sub = why || '+5 logs · permanent lot'
@@ -787,8 +859,11 @@ export function startSeigneury(root: Element) {
         (a === 'autoSledStone' && game.autoSled === 'stone') ||
         (a === 'autoSledLogs' && game.autoSled === 'logs') ||
         (a === 'autoSledOff' && game.autoSled === null)
-      label = a === 'autoSledStone' ? 'Auto: Stone' : a === 'autoSledLogs' ? 'Auto: Cedar' : 'Auto: Off'
-      sub = active ? 'Active' : why || 'Waterfront sled'
+      label = a === 'autoSledStone' ? 'Repeat: Stone' : a === 'autoSledLogs' ? 'Repeat: Cedar' : 'Stop repeat'
+      sub = active ? 'Active' : why || 'Auto-dispatch lone sled'
+    } else if (a === 'openCrossing') {
+      label = 'Open the Crossing'
+      sub = why || '4 food + 2 logs · celebrate'
     } else if (a === 'modePlanks' || a === 'modeFlour') {
       label = a === 'modeFlour' ? 'Switch to Flour' : 'Switch to Planks'
       sub = a === 'modeFlour' ? 'Grind wheat for food' : 'Saw logs for planks'
@@ -837,7 +912,7 @@ export function startSeigneury(root: Element) {
       !!why
     )
     b.dataset.action = a
-    if ((a === 'clear' && confirmClear) || (a === 'remove' && confirmRemove) || (a === 'crossing' && !why)) {
+    if ((a === 'clear' && confirmClear) || (a === 'remove' && confirmRemove) || ((a === 'crossing' || a === 'openCrossing') && !why)) {
       b.className = 'primary'
       b.dataset.confirmPlan = 'true'
     }
@@ -883,11 +958,13 @@ export function startSeigneury(root: Element) {
       ]
     } else if (choosingFamily) {
       const targetLot = i >= 0 && seigLotBuildable(game, i) ? i : -1
-      const availableFams = familyOrder.filter(id => !game.families.includes(id))
+      const pending = seigPendingInvites(game)
+      const booked = seigBookedCount(game)
+      const availableFams = familyOrder.filter(id => !game.families.includes(id) && !pending.includes(id))
       el('title').textContent =
         targetLot >= 0
-          ? 'Choose a household for ' + seigSites[targetLot].name + ' (' + game.families.length + '/2 settled)'
-          : 'Choose a craft household (' + game.families.length + '/2 settled) · Tap to preview'
+          ? 'Choose a household for ' + seigSites[targetLot].name + ' (' + booked + '/2 chosen)'
+          : 'Choose a craft household (' + booked + '/2 chosen) · Tap to preview'
       actions = [
         ...availableFams.map(id => {
           const m = familiesMeta[id]
@@ -909,30 +986,43 @@ export function startSeigneury(root: Element) {
       const frozen = seigFrozen(game)
       const f = frozen ? seigWinterForecast(game) : undefined
       const sledStone = seigSledInfo(game, farStoneSite)
+      const booked = seigBookedCount(game)
+      const crossingJob = seigBusy(game, crossingSite)
+      const crossingSub = seigCrossingBuilt(game)
+        ? seigCanOpenCrossing(game)
+          ? 'Open & celebrate!'
+          : 'Built'
+        : crossingJob?.plan === 'crossing'
+          ? 'Building · ' + (crossingJob.walk * 2 + crossingJob.work - crossingJob.age) + 's'
+          : game.stock.stone + '/8 stone'
       el('title').textContent = game.celebrated
         ? 'Both banks joined · Keep tending your persistent seigneury'
-        : frozen
-          ? 'Ice road open · Night in ' + fmt(seigNeeds(game).until) + ' · Sled ' + sledStone.duration + 's (' + (sledStone.fitsBeforeThaw ? 'fits before thaw' : 'thaw imminent') + ')'
-          : game.families.length < 2
-            ? 'Choose ' + (2 - game.families.length) + ' craft ' + (game.families.length === 1 ? 'household' : 'households') + ' · Pine Point fits Carpenters or Voyageurs'
-            : 'Prepare for winter freeze · Haul stone over the ice for the Stone Crossing'
+        : seigCanOpenCrossing(game)
+          ? 'Stone Crossing stands · Visit Crossing Footings (4 food + 2 logs) to celebrate'
+          : frozen
+            ? sledStone.fitsBeforeThaw
+              ? 'Thick ice ' + fmt(sledStone.untilIceEnd) + ' left · Night in ' + fmt(seigNeeds(game).until) + ' · Lone sled ' + sledStone.duration + 's'
+              : 'Ice thinned · Night in ' + fmt(seigNeeds(game).until) + ' · Thaw in ' + fmt(sledStone.untilThaw)
+            : booked < 2
+              ? 'Choose ' + (2 - booked) + ' craft ' + (booked === 1 ? 'household' : 'households') + ' before winter freeze'
+              : 'Prepare wood, food & 6 planks before freeze · Thick ice lasts 1:30'
       actions = [
-        game.families.length < 2
-          ? button('Households', game.families.length + '/2 · 4 offered', () => {
+        booked < 2
+          ? button('Households', booked + '/2 chosen', () => {
               choosingFamily = true
               render()
             })
-          : button('Crossing', seigCrossingBuilt(game) ? 'Built' : game.stock.stone + '/8 stone', () => select(crossingSite)),
+          : button('Crossing', crossingSub, () => select(crossingSite)),
         ...(frozen
           ? [
               button(
                 'Far stone',
-                sledStone.fitsBeforeThaw ? '+' + sledStone.stoneGain + ' · ' + sledStone.duration + 's' : 'Thaws soon',
+                sledStone.fitsBeforeThaw ? '+' + sledStone.stoneGain + ' · ' + sledStone.duration + 's' : 'Ice thinned',
                 () => select(farStoneSite)
               ),
               button(
                 'Far cedar',
-                sledStone.fitsBeforeThaw ? '+' + sledStone.logsGain + ' logs · ' + sledStone.duration + 's' : 'Thaws soon',
+                sledStone.fitsBeforeThaw ? '+' + sledStone.logsGain + ' logs · ' + sledStone.duration + 's' : 'Ice thinned',
                 () => select(farWoodsSite)
               ),
             ]
@@ -941,16 +1031,16 @@ export function startSeigneury(root: Element) {
               button('Shore', 'East Cove', () => select(eastCoveSite)),
             ]),
         f?.canSleep
-          ? button('To thaw', seigQty(f.nights, 'safe nights'), report)
-          : button('Goal', seigCrossingBuilt(game) ? 'Survive thaw' : 'First Thaw', goalSheet),
+          ? button('To thaw', f.skipsIceWindow ? 'Skips ice!' : seigQty(f.nights, 'safe nights'), report)
+          : button('Goal', seigCrossingBuilt(game) ? 'First Thaw' : 'Charter', goalSheet),
       ]
     } else {
       const p = game.plots[i]
       el('title').textContent = seigSites[i].name + ' · ' + caption(i)
       const siteActions = seigOptions(game, i).map(a => actionBtn(i, a))
       const extra: HTMLButtonElement[] = []
-      if (seigLotBuildable(game, i) && game.families.length < 2 && !seigBusy(game, i)) {
-        const settleBtn = button('Settle family', 'Preview 4 crafts here', () => {
+      if (seigLotBuildable(game, i) && seigBookedCount(game) < 2 && !seigBusy(game, i)) {
+        const settleBtn = button('Settle family', 'Preview crafts here', () => {
           choosingFamily = true
           render()
         })
@@ -1005,15 +1095,23 @@ export function startSeigneury(root: Element) {
     root.setAttribute('data-time', String(g.time))
     root.setAttribute('data-season', seigSeasons[k])
 
+    const booked = seigBookedCount(g)
+    const crossingJob = seigBusy(g, crossingSite)
+    const crossingTag = seigCrossingBuilt(g)
+      ? seigCanOpenCrossing(g)
+        ? 'Open Crossing!'
+        : '✓ Crossing'
+      : crossingJob?.plan === 'crossing'
+        ? 'Building ' + (crossingJob.walk * 2 + crossingJob.work - crossingJob.age) + 's'
+        : g.stock.stone + '/8 stone'
     el('date').textContent = 'Year ' + seigYear(g) + '   ·   ' + seigSeasons[k]
     el('goal').textContent = g.celebrated
       ? 'First Thaw · Revisit ›'
-      : 'Seigneury · ' +
-        g.families.length +
-        '/2 families · ' +
-        (seigCrossingBuilt(g) ? '✓ Crossing' : g.stock.stone + '/8 stone') +
-        ' ›'
-    el('goal').classList.toggle('ready', !g.celebrated && g.families.length === 2 && seigCrossingBuilt(g))
+      : 'Seigneury · ' + booked + '/2 families · ' + crossingTag + ' ›'
+    el('goal').classList.toggle(
+      'ready',
+      !g.celebrated && (seigCanOpenCrossing(g) || (g.families.length === 2 && seigCrossingBuilt(g)))
+    )
 
     const animate = !paused && !modal.open && !reducedMotion.matches
     for (const entry of storeCells) {
@@ -1112,23 +1210,29 @@ export function startSeigneury(root: Element) {
     orders()
   }
 
+  let lastFinishCue = 0
   function progress(n: number, stop: boolean) {
     if (modal.open || stale) return
     leaveParty()
+    let majorCue = false
+    let minorCue = false
     for (let i = 0; i < n; i++) {
       const before = game.log[0]
       const jobsBefore = game.jobs.length
       const famBefore = game.families.length
       const crossBefore = seigCrossingBuilt(game)
       seigTick(game)
-      if (audioRig.enabled && !document.hidden) {
-        if (game.families.length > famBefore || (!crossBefore && seigCrossingBuilt(game))) {
-          audioRig.sounds?.cue('welcome')
-        } else if (game.jobs.length < jobsBefore) {
-          audioRig.sounds?.cue('finish')
-        }
+      if (game.families.length > famBefore || (!crossBefore && seigCrossingBuilt(game))) {
+        majorCue = true
+      } else if (game.jobs.length < jobsBefore) {
+        minorCue = true
       }
-      if ([0, 80, 160, 240].includes(seigDay(game))) {
+      if ([0, 80, 160, 240, seigHeavyIceEnd].includes(seigDay(game))) {
+        if (seigDay(game) === seigHeavyIceEnd && !seigCrossingBuilt(game)) {
+          say('Heavy ice thinned · sled runs closed until crossing or next winter')
+          if (stop) break
+          continue
+        }
         save()
         milestone()
         break
@@ -1140,6 +1244,16 @@ export function startSeigneury(root: Element) {
       }
       if (before !== game.log[0]) say(game.log[0])
       if (stop && (before !== game.log[0] || jobsBefore !== game.jobs.length)) break
+    }
+    if (audioRig.enabled && !document.hidden) {
+      const now = performance.now()
+      if (majorCue) {
+        audioRig.sounds?.cue('bell')
+        lastFinishCue = now
+      } else if (minorCue && now - lastFinishCue > 1800) {
+        audioRig.sounds?.cue('step')
+        lastFinishCue = now
+      }
     }
     render()
   }
@@ -1303,7 +1417,8 @@ export function startSeigneury(root: Element) {
     audioRig.music?.update(audible && listening, audible && view.gathering, true, seigSeason(game))
     const news = view.gathering || now >= hideAt ? '' : message
     if (el('news').textContent !== news) el('news').textContent = news
-    const active = !modal.open && (!paused || view.gathering)
+    const settled = view.gathering && now - view.partyStart > 5000
+    const active = !modal.open && (!paused || (view.gathering && !settled && !reducedMotion.matches))
     if (!active && !frameDirty && now - lastInputAt >= 450) {
       if (modal.open || reducedMotion.matches || now - lastFrameAt < 125) return
     }

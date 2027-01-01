@@ -1,5 +1,5 @@
 // Track C — La Seigneurie: one persistent St. Lawrence village, 4 offered craft
-// households (choose 2), contested wooded waterfront, and an active winter ice road.
+// households (choose 2), contested wooded waterfront, and a tight winter ice-sled window.
 
 export type SeigResource = 'food' | 'logs' | 'grain' | 'planks' | 'stone'
 export type SeigStock = Record<SeigResource, number>
@@ -35,12 +35,17 @@ export type FamilyMeta = {
 export const seigTitle = 'La Seigneurie'
 export const seigYearLength = 400
 export const seigFreezeDay = 240
+// Thick mid-winter ice supports heavy stone/cedar sleds for 90s (day 240..330):
+// Founders' 28s lone sled fits 3 departures; waterfront Voyageurs' 20s sled fits 4.
+export const seigHeavyIceEnd = 330
 export const seigSeasons = ['Spring', 'Summer', 'Autumn', 'Winter'] as const
 export const hearthSite = 0
 export const pinePointSite = 1
 export const millFlatSite = 2
 export const southLoamSite = 3
 export const sunTerraceSite = 4
+export const cedarKnollSite = 5
+export const ridgeClearingSite = 6
 export const westPineSite = 7
 export const eastWoodsSite = 8
 export const streamChuteSite = 9
@@ -93,8 +98,8 @@ export const familiesMeta: Record<FamilyId, FamilyMeta> = {
     wishKind: 'waterfront',
     wishLabel: 'Waterfront',
     baselineText: 'Heavy ice sleds (+6 stone / +8 logs)',
-    bonusText: 'Waterfront: swift 18s sleds & Auto-sled toggle',
-    previewDelta: 'Shore · 18s & Auto-sled',
+    bonusText: 'Waterfront: swift 20s sled (4 runs) & auto-repeat',
+    previewDelta: 'Shore · 20s sled (4 runs)',
   },
 }
 
@@ -107,24 +112,26 @@ export const seigPlans: Record<
   field: { name: 'Wheat field', cost: { logs: 3 }, work: 10, info: 'Grows 12 grain on rich loam (8 elsewhere)' },
   sawmill: { name: 'Sawmill', cost: { logs: 6 }, work: 12, info: 'Auto-saws 2 logs → 4 planks' },
   oven: { name: 'Clay oven', cost: { logs: 4 }, work: 10, info: 'Auto-bakes 2 grain + 1 log → 6 food' },
-  crossing: { name: 'Stone crossing', cost: { stone: 8, planks: 4 }, work: 16, info: 'Permanent river crossing to both far banks' },
+  crossing: { name: 'Stone crossing', cost: { stone: 8, planks: 6 }, work: 16, info: 'Permanent river crossing to both far banks' },
 }
 
+// Tuned for 402x681 phone separation (East Cove vs Mill Flat, East Woods unclipped)
+// and sharper land contention (Pine Point is uniquely sheltered waterfront + beside West Pine).
 export const seigSites: readonly SeigSite[] = [
   { id: 0, name: 'Founding hearth', x: 0.0, z: -3.4, terrain: 'hearth' },
-  { id: 1, name: 'Pine Point', x: -4.4, z: -1.5, terrain: 'land', waterfront: true },
-  { id: 2, name: 'Mill Flat', x: 4.6, z: -2.5, terrain: 'land' },
-  { id: 3, name: 'South Loam', x: -2.0, z: -6.2, terrain: 'land', fertile: true },
+  { id: 1, name: 'Pine Point', x: -4.2, z: -1.5, terrain: 'land', waterfront: true },
+  { id: 2, name: 'Mill Flat', x: 5.2, z: -3.3, terrain: 'land' },
+  { id: 3, name: 'South Loam', x: -2.0, z: -6.1, terrain: 'land', fertile: true },
   { id: 4, name: 'Sun Terrace', x: 1.8, z: -6.0, terrain: 'land' },
-  { id: 5, name: 'Cedar Knoll', x: -6.2, z: -5.0, terrain: 'land' },
-  { id: 6, name: 'Ridge Clearing', x: 6.0, z: -5.6, terrain: 'land' },
-  { id: 7, name: 'West Pine', x: -7.0, z: -2.4, terrain: 'woods' },
-  { id: 8, name: 'East Woods', x: 8.8, z: -4.8, terrain: 'woods' },
-  { id: 9, name: 'Stream Chute', x: 7.2, z: -1.4, terrain: 'stream' },
-  { id: 10, name: 'East Cove', x: 3.8, z: -1.1, terrain: 'shore', waterfront: true, shoal: true },
+  { id: 5, name: 'Cedar Knoll', x: -5.4, z: -5.6, terrain: 'land' },
+  { id: 6, name: 'Ridge Clearing', x: 5.6, z: -6.0, terrain: 'land' },
+  { id: 7, name: 'West Pine', x: -6.7, z: -2.3, terrain: 'woods' },
+  { id: 8, name: 'East Woods', x: 7.4, z: -4.8, terrain: 'woods' },
+  { id: 9, name: 'Stream Chute', x: 6.7, z: -1.4, terrain: 'stream' },
+  { id: 10, name: 'East Cove', x: 3.3, z: -1.1, terrain: 'shore', waterfront: true, shoal: true },
   { id: 11, name: 'Crossing Footings', x: 0.0, z: -0.9, terrain: 'crossing' },
-  { id: 12, name: 'Far Slate Bluff', x: -3.6, z: 6.0, terrain: 'farStone' },
-  { id: 13, name: 'Far Cedar Stand', x: 3.8, z: 6.0, terrain: 'farWoods' },
+  { id: 12, name: 'Far Slate Bluff', x: -3.6, z: 5.8, terrain: 'farStone' },
+  { id: 13, name: 'Far Cedar Stand', x: 3.8, z: 5.8, terrain: 'farWoods' },
 ]
 
 export type SeigPlot = {
@@ -135,7 +142,7 @@ export type SeigPlot = {
   next: number
   ripe: number
   rest: boolean
-  mode?: 'planks' | 'flour' // Millers' switchable craft mode
+  mode?: 'planks' | 'flour'
 }
 
 export type SeigJob = {
@@ -172,6 +179,7 @@ export type SeigAction =
   | 'autoSledOff'
   | 'modePlanks'
   | 'modeFlour'
+  | 'openCrossing'
   | 'pause'
   | 'remove'
   | 'cancel'
@@ -191,12 +199,14 @@ export type SeigTrace = { version: 1; base: SeigGame; orders: SeigOrder[] }
 export type SeigArrival = {
   year: number
   time: number
+  warmWinter: boolean
   families: FamilyId[]
   bonuses: FamilyId[]
   sledTrips: number
   stoneTrips: number
   woodTrips: number
   moves: number
+  rescues: number
   hardNights: number
   stores: SeigStock
 }
@@ -214,6 +224,8 @@ export type SeigGame = {
   stoneTrips: number
   woodTrips: number
   moves: number
+  rescues: number
+  firstShortage?: { time: number; kind: 'food' | 'logs' | 'both' }
   hunger: number
   cold: number
   hardNights: number
@@ -236,16 +248,18 @@ export const seigSeason = (g: SeigGame) => {
 export const seigFrozen = (g: SeigGame) => seigDay(g) >= seigFreezeDay
 export const seigPopulation = (g: SeigGame) => 2 + g.families.length * 2
 
+export function seigPendingInvites(g: SeigGame): FamilyId[] {
+  return g.jobs.filter(j => j.kind === 'build' && !!j.family).map(j => j.family!)
+}
+
+export function seigBookedCount(g: SeigGame): number {
+  return g.families.length + seigPendingInvites(g).length
+}
+
 export function seigWorkerNames(g: SeigGame): string[] {
   const list = ['Jean', 'Marie']
   for (const id of g.families) list.push(...familiesMeta[id].names)
   return list
-}
-
-export function seigWorkerRole(g: SeigGame, workerId: number): string {
-  if (workerId < 2) return 'Founders'
-  const fam = g.families[Math.floor((workerId - 2) / 2)]
-  return fam ? familiesMeta[fam].title : 'Settler'
 }
 
 export function seigFamilySite(g: SeigGame, id: FamilyId): number {
@@ -256,7 +270,10 @@ export function seigHasStandingWood(g: SeigGame, i: number): boolean {
   return seigSites[i].terrain === 'woods' && !g.plots[i].cleared
 }
 
-// Find the qualifying landmark/feature site (if any) that grants a family's site bonus at lot `at`.
+// Qualifying landmark for a family's site bonus at lot `at`.
+// Pine Point [1] matches BOTH Carpenters (dist 2.62 to West Pine) & Voyageurs (waterfront).
+// Ridge Clearing [6] matches Carpenters (dist 2.16 to East Woods).
+// Cedar Knoll [5] is dist 3.55 to West Pine (NOT within 3.2 -> exposed open upland!).
 export function seigWishSource(g: SeigGame, id: FamilyId, at: number): number {
   const s = seigSites[at]
   if (id === 'carpenters') {
@@ -265,7 +282,7 @@ export function seigWishSource(g: SeigGame, id: FamilyId, at: number): number {
     for (const w of [westPineSite, eastWoodsSite]) {
       if (!seigHasStandingWood(g, w)) continue
       const d = seigDist(s, seigSites[w])
-      if (d <= 4.2 && d < bestD) {
+      if (d <= 3.1 && d < bestD) {
         best = w
         bestD = d
       }
@@ -273,10 +290,10 @@ export function seigWishSource(g: SeigGame, id: FamilyId, at: number): number {
     return best
   }
   if (id === 'millers') {
-    return seigDist(s, seigSites[streamChuteSite]) <= 4.2 ? streamChuteSite : -1
+    return seigDist(s, seigSites[streamChuteSite]) <= 3.2 ? streamChuteSite : -1
   }
   if (id === 'bakers') {
-    return at === southLoamSite || seigDist(s, seigSites[southLoamSite]) <= 4.2 ? southLoamSite : -1
+    return at === southLoamSite || seigDist(s, seigSites[southLoamSite]) <= 4.0 ? southLoamSite : -1
   }
   if (id === 'voyageurs') {
     return s.waterfront ? at : -1
@@ -293,33 +310,47 @@ export function seigCrossingBuilt(g: SeigGame): boolean {
   return g.plots[crossingSite].building === 'crossing'
 }
 
+export function seigCrossingOrdered(g: SeigGame): boolean {
+  return g.jobs.some(j => j.plan === 'crossing')
+}
+
+export function seigSledInUse(g: SeigGame): boolean {
+  return g.jobs.some(j => j.sled)
+}
+
 export function seigCanCrossIce(g: SeigGame): boolean {
   return seigFrozen(g) || seigCrossingBuilt(g)
 }
 
 export function seigWalk(i: number): number {
   if (i === hearthSite) return 0
-  if (i === farStoneSite || i === farWoodsSite) return 10
+  if (i === farStoneSite || i === farWoodsSite) return 11
   return Math.max(3, Math.round(seigDist(seigSites[i], seigSites[hearthSite]) * 0.95))
 }
 
 export function seigSledInfo(g: SeigGame, target: number) {
   const hasVoy = g.families.includes('voyageurs')
   const swift = seigHasBonus(g, 'voyageurs')
-  const walk = swift ? 6 : 10
+  const walk = swift ? 7 : 11
   const work = 6
-  const duration = walk * 2 + work // 18s with waterfront Voyageurs, 26s baseline/Founders
+  const duration = walk * 2 + work // 20s waterfront Voyageurs (fits 4 in 90s), 28s Founders/baseline (fits 3 in 90s)
   const stoneGain = hasVoy ? 6 : 4
   const logsGain = hasVoy ? 8 : 6
   const d = seigDay(g)
   const frozen = seigFrozen(g)
   const crossing = seigCrossingBuilt(g)
+  const untilIceEnd = frozen ? Math.max(0, seigHeavyIceEnd - d) : 0
   const untilThaw = frozen ? seigYearLength - d : 0
   const untilNight = frozen ? 40 - ((d - seigFreezeDay) % 40) : seigFreezeDay - d
   const returnsAt = d + duration
-  // On frozen ice without a permanent crossing, a sled must return safely before day 398!
-  const fitsBeforeThaw = crossing || (frozen && returnsAt <= seigYearLength - 2)
+  // Without a permanent Stone Crossing, heavy sleds must return within the 90s thick-ice window (day 240..330)!
+  const fitsBeforeThaw = crossing || (frozen && returnsAt <= seigHeavyIceEnd)
   const beforeNextNight = !frozen || duration <= untilNight
+  const maxRunsLeft = crossing
+    ? 99
+    : frozen && untilIceEnd >= duration
+      ? Math.floor(untilIceEnd / duration)
+      : 0
   return {
     target,
     duration,
@@ -329,11 +360,13 @@ export function seigSledInfo(g: SeigGame, target: number) {
     logsGain,
     swift,
     hasVoy,
+    untilIceEnd,
     untilThaw,
     untilNight,
     returnsAt,
     fitsBeforeThaw,
     beforeNextNight,
+    maxRunsLeft,
   }
 }
 
@@ -356,7 +389,7 @@ function nextFreeWorker(g: SeigGame): number {
 export function seigIsCottageSheltered(g: SeigGame, at: number): boolean {
   const s = seigSites[at]
   for (const w of [westPineSite, eastWoodsSite]) {
-    if (seigHasStandingWood(g, w) && seigDist(s, seigSites[w]) <= 4.2) return true
+    if (seigHasStandingWood(g, w) && seigDist(s, seigSites[w]) <= 3.1) return true
   }
   return false
 }
@@ -365,6 +398,7 @@ export function seigNightFuel(g: SeigGame): number {
   let fuel = 2 // Founding hearth
   for (let i = 0; i < seigSites.length; i++) {
     if (!g.plots[i].family) continue
+    // Exposed cottages cost 2 logs/night; sheltered cottages beside standing woods cost 1 log/night.
     fuel += seigIsCottageSheltered(g, i) ? 1 : 2
   }
   if (seigHasBonus(g, 'bakers')) fuel = Math.max(2, fuel - 1)
@@ -399,18 +433,17 @@ export function seigClearImpact(g: SeigGame, woodSite: number) {
   let fuelDelta = 0
   const carpAt = seigFamilySite(g, 'carpenters')
   if (carpAt >= 0 && seigWishSource(g, 'carpenters', carpAt) === woodSite) {
-    // Check if another standing wood still covers Carpenters
     const other = [westPineSite, eastWoodsSite].find(
-      w => w !== woodSite && seigHasStandingWood(g, w) && seigDist(seigSites[carpAt], seigSites[w]) <= 4.2
+      w => w !== woodSite && seigHasStandingWood(g, w) && seigDist(seigSites[carpAt], seigSites[w]) <= 3.1
     )
     if (!other) affected.push('Benoît & Luce lose +2 logs bonus')
   }
   for (let i = 0; i < seigSites.length; i++) {
     const fam = g.plots[i].family
     if (!fam) continue
-    if (seigDist(seigSites[i], seigSites[woodSite]) <= 4.2) {
+    if (seigDist(seigSites[i], seigSites[woodSite]) <= 3.1) {
       const other = [westPineSite, eastWoodsSite].find(
-        w => w !== woodSite && seigHasStandingWood(g, w) && seigDist(seigSites[i], seigSites[w]) <= 4.2
+        w => w !== woodSite && seigHasStandingWood(g, w) && seigDist(seigSites[i], seigSites[w]) <= 3.1
       )
       if (!other) {
         fuelDelta++
@@ -419,6 +452,22 @@ export function seigClearImpact(g: SeigGame, woodSite: number) {
     }
   }
   return { affected, fuelDelta }
+}
+
+// Describe the spatial tradeoff of placing a family cottage on lot `at` (lost use + winter shelter).
+export function seigLotTradeoff(g: SeigGame, at: number): string {
+  const parts: string[] = []
+  const s = seigSites[at]
+  if (at === eastCoveSite) parts.push('Uses rich cove')
+  else if (at === southLoamSite) parts.push('Uses wheat loam')
+  else if (s.waterfront) {
+    const otherShoreOpen = [pinePointSite, eastCoveSite].some(
+      idx => idx !== at && !g.plots[idx].family && !g.plots[idx].building
+    )
+    if (!otherShoreOpen) parts.push('Last fishing spot')
+  }
+  parts.push(seigIsCottageSheltered(g, at) ? 'Sheltered (1 log/night)' : 'Exposed (+1 log/night)')
+  return parts.join(' · ')
 }
 
 export function inviteActionFor(id: FamilyId): SeigAction {
@@ -457,9 +506,10 @@ export function seigPrice(g: SeigGame, a: SeigAction): SeigCost {
   const fam = familyFromAction(a)
   if (fam) {
     if (fam.mode === 'move') return { logs: 3 }
-    const count = g.families.length
+    const count = seigBookedCount(g)
     return count === 0 ? { logs: 4, food: 4 } : { logs: 6, food: 6 }
   }
+  if (a === 'openCrossing') return { food: 4, logs: 2 }
   if (a in seigPlans) {
     const base = { ...seigPlans[a as SeigBuilding].cost }
     if (base.logs && g.families.includes('carpenters') && a !== 'crossing') {
@@ -497,6 +547,17 @@ export function seigLotBuildable(g: SeigGame, i: number): boolean {
   return s.terrain === 'land' || s.terrain === 'shore' || (s.terrain === 'woods' && !!p.cleared)
 }
 
+export function seigCanOpenCrossing(g: SeigGame): boolean {
+  return (
+    !g.celebrated &&
+    g.winters >= 1 &&
+    g.families.length === 2 &&
+    seigCrossingBuilt(g) &&
+    g.hunger === 0 &&
+    g.cold === 0
+  )
+}
+
 export function seigIssue(g: SeigGame, o: SeigOrder): string | null {
   const { at, action } = o
   if (at < 0 || at >= seigSites.length) return 'Unknown site'
@@ -517,7 +578,23 @@ export function seigIssue(g: SeigGame, o: SeigOrder): string | null {
     return null
   }
   if (action === 'autoSledStone' || action === 'autoSledLogs' || action === 'autoSledOff') {
-    if (!seigHasBonus(g, 'voyageurs')) return 'Needs Voyageurs on waterfront'
+    if (action !== 'autoSledOff' && !seigCanCrossIce(g) && !seigHasBonus(g, 'voyageurs')) {
+      return 'Opens on winter ice'
+    }
+    if (action === 'autoSledStone' && (seigCrossingBuilt(g) || seigCrossingOrdered(g) || g.stock.stone >= 8)) {
+      return 'Crossing stone already funded'
+    }
+    return null
+  }
+  if (action === 'openCrossing') {
+    if (at !== crossingSite) return 'Open at Crossing Footings'
+    if (g.celebrated) return 'Already celebrated'
+    if (g.winters < 1) return 'Reaches celebration at First Thaw'
+    if (g.families.length < 2) return 'Settle 2 craft households first'
+    if (!seigCrossingBuilt(g)) return 'Build the Stone Crossing first'
+    if (g.hunger > 0 || g.cold > 0) return 'Clear winter debt first'
+    const cost = seigPrice(g, 'openCrossing')
+    if (!seigCanAfford(g.stock, cost)) return 'Need ' + seigGoodsText(cost)
     return null
   }
   if (action === 'remove') {
@@ -531,9 +608,8 @@ export function seigIssue(g: SeigGame, o: SeigOrder): string | null {
     if (j) return 'Site is busy'
     if (!seigLotBuildable(g, at)) return 'Choose an open lot'
     if (fam.mode === 'invite') {
-      if (g.families.includes(fam.id)) return 'Already settled'
-      if (g.families.length >= 2) return 'Two families already settled'
-      if (g.jobs.some(job => job.family === fam.id)) return 'Already building cottage'
+      if (g.families.includes(fam.id) || seigPendingInvites(g).includes(fam.id)) return 'Already invited'
+      if (seigBookedCount(g) >= 2) return 'Two families already chosen'
     } else {
       const current = seigFamilySite(g, fam.id)
       if (current < 0) return 'Not settled yet'
@@ -557,7 +633,7 @@ export function seigIssue(g: SeigGame, o: SeigOrder): string | null {
   if (action === 'cut' || action === 'clear') {
     if (s.terrain !== 'woods' || p.cleared) return 'No standing woods'
     if (seigFrozen(g)) return 'Snowbound until thaw'
-    if (action === 'cut' && p.stock < 2) return 'Regrowing'
+    if (action === 'cut' && p.stock < 1) return 'Regrowing · ' + Math.max(1, p.next - g.time) + 's'
     if (seigAvailable(g) < 1) return 'Everyone is working'
     return null
   }
@@ -578,8 +654,9 @@ export function seigIssue(g: SeigGame, o: SeigOrder): string | null {
     const expected = action === 'sledStone' ? farStoneSite : farWoodsSite
     if (at !== expected) return 'Wrong far-bank site'
     if (!seigCanCrossIce(g)) return 'Wait for winter freeze or stone crossing'
+    if (seigSledInUse(g)) return 'Lone sled is already on the ice'
     const info = seigSledInfo(g, at)
-    if (!info.fitsBeforeThaw) return 'Ice thaws before return'
+    if (!info.fitsBeforeThaw) return 'Ice thins before return'
     if (seigAvailable(g) < 1) return 'Everyone is working'
     return null
   }
@@ -630,12 +707,36 @@ export function seigOptions(g: SeigGame, at: number): SeigAction[] {
   const s = seigSites[at]
   const p = g.plots[at]
   const j = seigBusy(g, at)
-  if (j) return j.kind === 'rescue' ? [] : ['cancel']
+  if (j) {
+    if (j.kind === 'rescue') return []
+    if (j.sled) {
+      return [
+        j.at === farStoneSite
+          ? g.autoSled === 'stone'
+            ? 'autoSledOff'
+            : 'autoSledStone'
+          : g.autoSled === 'logs'
+            ? 'autoSledOff'
+            : 'autoSledLogs',
+        'cancel',
+      ]
+    }
+    return ['cancel']
+  }
 
   if (at === hearthSite) return ['driftwood']
-  if (at === crossingSite) return p.building === 'crossing' ? [] : ['crossing']
-  if (at === farStoneSite) return ['sledStone']
-  if (at === farWoodsSite) return ['sledLogs']
+  if (at === crossingSite) {
+    if (p.building === 'crossing') {
+      return seigCanOpenCrossing(g) ? ['openCrossing'] : []
+    }
+    return ['crossing']
+  }
+  if (at === farStoneSite) {
+    return ['sledStone', g.autoSled === 'stone' ? 'autoSledOff' : 'autoSledStone']
+  }
+  if (at === farWoodsSite) {
+    return ['sledLogs', g.autoSled === 'logs' ? 'autoSledOff' : 'autoSledLogs']
+  }
   if (s.terrain === 'stream') return []
 
   if (p.family) {
@@ -683,6 +784,24 @@ function logNote(g: SeigGame, text: string) {
   if (g.log.length > 14) g.log.length = 14
 }
 
+function recordArrival(g: SeigGame, warmWinter: boolean) {
+  g.celebrated = g.time
+  g.arrival = {
+    year: seigYear(g),
+    time: g.time,
+    warmWinter,
+    families: [...g.families],
+    bonuses: g.families.filter(id => seigHasBonus(g, id)),
+    sledTrips: g.sledTrips,
+    stoneTrips: g.stoneTrips,
+    woodTrips: g.woodTrips,
+    moves: g.moves,
+    rescues: g.rescues,
+    hardNights: g.lastHard,
+    stores: { ...g.stock },
+  }
+}
+
 export function seigApply(g: SeigGame, o: SeigOrder): boolean {
   if (seigIssue(g, o)) return false
   const { at, action } = o
@@ -693,6 +812,7 @@ export function seigApply(g: SeigGame, o: SeigOrder): boolean {
     if (idx < 0) return false
     const [job] = g.jobs.splice(idx, 1)
     refund(g.stock, job.cost)
+    if (job.sled) g.autoSled = null
     logNote(g, 'Order canceled · supplies returned')
     return true
   }
@@ -710,8 +830,14 @@ export function seigApply(g: SeigGame, o: SeigOrder): boolean {
     g.autoSled = action === 'autoSledStone' ? 'stone' : action === 'autoSledLogs' ? 'logs' : null
     logNote(
       g,
-      g.autoSled ? 'Auto-sled set to ' + (g.autoSled === 'stone' ? 'far stone' : 'far cedar') : 'Auto-sled paused'
+      g.autoSled ? 'Repeat sled set to ' + (g.autoSled === 'stone' ? 'far stone' : 'far cedar') : 'Repeat sled paused'
     )
+    return true
+  }
+  if (action === 'openCrossing') {
+    spend(g.stock, seigPrice(g, 'openCrossing'))
+    recordArrival(g, false)
+    logNote(g, 'Stone Crossing opened · both banks celebrate!')
     return true
   }
   if (action === 'remove') {
@@ -925,6 +1051,8 @@ export function seigApply(g: SeigGame, o: SeigOrder): boolean {
   if (action in seigPlans) {
     const b = action as SeigBuilding
     spend(g.stock, cost)
+    // Automatically stop stone auto-sledding the moment the Crossing is ordered!
+    if (b === 'crossing' && g.autoSled === 'stone') g.autoSled = null
     g.jobs.push({
       id: workerId,
       at,
@@ -945,6 +1073,8 @@ export function seigApply(g: SeigGame, o: SeigOrder): boolean {
 
 function finishJob(g: SeigGame, job: SeigJob) {
   const p = g.plots[job.at]
+  if (job.kind === 'rescue') g.rescues++
+
   if (job.kind === 'move' && job.family && job.fromSite !== undefined) {
     const old = g.plots[job.fromSite]
     const prevMode = old.mode
@@ -992,7 +1122,10 @@ function finishJob(g: SeigGame, job: SeigJob) {
     if (job.gain.logs) g.woodTrips++
   }
   refund(g.stock, job.gain)
-  // Satisfy urgent debt immediately upon delivery!
+  // Stop stone auto-sled as soon as 8 stone are in store!
+  if (g.autoSled === 'stone' && (g.stock.stone >= 8 || seigCrossingBuilt(g) || seigCrossingOrdered(g))) {
+    g.autoSled = null
+  }
   if (g.hunger > 0 && g.stock.food > 0) {
     const pay = Math.min(g.hunger, g.stock.food)
     g.hunger -= pay
@@ -1010,7 +1143,7 @@ function finishJob(g: SeigGame, job: SeigJob) {
 function dispatchAuto(g: SeigGame) {
   if (seigAvailable(g) < 1) return
 
-  // 1. Emergency relief when owing food or logs!
+  // 1. Emergency relief when owing food or logs (never soft-locks, tracked in g.rescues)
   if (g.hunger > 0 && !g.jobs.some(j => j.kind === 'rescue' && j.gain.food)) {
     const workerId = nextFreeWorker(g)
     if (workerId >= 0) {
@@ -1048,21 +1181,25 @@ function dispatchAuto(g: SeigGame) {
     }
   }
 
-  // 2. Waterfront Voyageurs Auto-sled during Winter (or across finished crossing)!
-  if (g.autoSled && seigHasBonus(g, 'voyageurs') && seigCanCrossIce(g)) {
-    const target = g.autoSled === 'stone' ? farStoneSite : farWoodsSite
-    const action = g.autoSled === 'stone' ? 'sledStone' : 'sledLogs'
-    const capOk = g.autoSled === 'stone' ? g.stock.stone < 12 : g.stock.logs < 24
-    if (capOk && !seigIssue(g, { at: target, action })) {
-      seigApply(g, { at: target, action })
-      if (seigAvailable(g) < 1) return
+  // 2. Scheduled repeat sled (for any player once enabled, or waterfront Voyageurs!)
+  if (g.autoSled && seigCanCrossIce(g) && !seigSledInUse(g)) {
+    if (g.autoSled === 'stone' && (g.stock.stone >= 8 || seigCrossingBuilt(g) || seigCrossingOrdered(g))) {
+      g.autoSled = null
+    } else {
+      const target = g.autoSled === 'stone' ? farStoneSite : farWoodsSite
+      const action = g.autoSled === 'stone' ? 'sledStone' : 'sledLogs'
+      const capOk = g.autoSled === 'stone' ? g.stock.stone < 8 : g.stock.logs < 24
+      if (capOk && !seigIssue(g, { at: target, action })) {
+        seigApply(g, { at: target, action })
+        if (seigAvailable(g) < 1) return
+      }
     }
   }
 
   const frozen = seigFrozen(g)
   const needs = seigNeeds(g)
   const logReserve = frozen ? needs.winterLogs : 4
-  const plankCap = seigCrossingBuilt(g) ? 4 : 8
+  const plankCap = seigCrossingBuilt(g) || seigCrossingOrdered(g) ? 4 : 6
 
   // 3. Automated workplaces & Craft Household cottages
   for (let i = 0; i < seigSites.length; i++) {
@@ -1070,7 +1207,6 @@ function dispatchAuto(g: SeigGame) {
     const p = g.plots[i]
     if (p.rest || seigBusy(g, i)) continue
 
-    // Wheat harvest
     if (p.building === 'field' && !frozen && p.ripe > 0 && g.time >= p.ripe) {
       const workerId = nextFreeWorker(g)
       if (workerId >= 0) {
@@ -1091,8 +1227,7 @@ function dispatchAuto(g: SeigGame) {
       }
     }
 
-    // Fishing pier (warm seasons)
-    if (p.building === 'pier' && !frozen && g.catchLeft > 0 && g.stock.food < 28) {
+    if (p.building === 'pier' && !frozen && g.catchLeft > 0 && g.stock.food < 26) {
       const workerId = nextFreeWorker(g)
       if (workerId >= 0) {
         g.jobs.push({
@@ -1111,8 +1246,8 @@ function dispatchAuto(g: SeigGame) {
       }
     }
 
-    // Wood yard (warm seasons)
-    if (p.building === 'yard' && !frozen && g.stock.logs < 24 && p.stock >= 2) {
+    // Allow harvesting down to the final 1 log so stock always reaches 0 and regrows cleanly!
+    if (p.building === 'yard' && !frozen && g.stock.logs < 24 && p.stock >= 1) {
       const workerId = nextFreeWorker(g)
       if (workerId >= 0) {
         g.jobs.push({
@@ -1131,8 +1266,7 @@ function dispatchAuto(g: SeigGame) {
       }
     }
 
-    // Bakers cottage or Clay oven
-    if ((p.family === 'bakers' || p.building === 'oven') && g.stock.grain >= 2 && g.stock.food < 30) {
+    if ((p.family === 'bakers' || p.building === 'oven') && g.stock.grain >= 2 && g.stock.food < 28) {
       const zeroFuel = p.family === 'bakers' && seigHasBonus(g, 'bakers')
       if (zeroFuel || g.stock.logs >= logReserve + 1) {
         seigApply(g, { at: i, action: 'bake' })
@@ -1140,9 +1274,8 @@ function dispatchAuto(g: SeigGame) {
       }
     }
 
-    // Millers cottage (planks or flour)
     if (p.family === 'millers') {
-      if (p.mode === 'flour' && g.stock.grain >= 2 && g.stock.food < 30) {
+      if (p.mode === 'flour' && g.stock.grain >= 2 && g.stock.food < 28) {
         seigApply(g, { at: i, action: 'grind' })
         continue
       }
@@ -1152,7 +1285,6 @@ function dispatchAuto(g: SeigGame) {
       }
     }
 
-    // Carpenters cottage or Sawmill
     if ((p.family === 'carpenters' || p.building === 'sawmill') && g.stock.planks < plankCap && g.stock.logs >= logReserve + 2) {
       seigApply(g, { at: i, action: 'saw' })
       continue
@@ -1160,15 +1292,11 @@ function dispatchAuto(g: SeigGame) {
   }
 }
 
-export function seigCanFinishThaw(g: SeigGame): boolean {
-  return g.families.length === 2 && seigCrossingBuilt(g) && g.hunger === 0 && g.cold === 0
-}
-
 export function seigTick(g: SeigGame) {
   g.time++
   const d = seigDay(g)
 
-  // Regrow depleted woodlots in warm seasons
+  // 1. Regrow depleted woodlots in warm seasons
   for (const w of [westPineSite, eastWoodsSite]) {
     const p = g.plots[w]
     if (!p.cleared && p.stock === 0 && !seigFrozen(g) && g.time >= p.next) {
@@ -1176,44 +1304,27 @@ export function seigTick(g: SeigGame) {
     }
   }
 
-  // Advance jobs
+  // 2. Finish jobs FIRST (never celebrate before meals/debts are settled!)
   for (let idx = g.jobs.length - 1; idx >= 0; idx--) {
     const job = g.jobs[idx]
     job.age++
     if (job.age >= job.walk * 2 + job.work) {
       g.jobs.splice(idx, 1)
       finishJob(g, job)
-      if (!g.celebrated && g.winters >= 1 && seigCanFinishThaw(g)) {
-        g.celebrated = g.time
-        g.arrival = {
-          year: seigYear(g),
-          time: g.time,
-          families: [...g.families],
-          bonuses: g.families.filter(id => seigHasBonus(g, id)),
-          sledTrips: g.sledTrips,
-          stoneTrips: g.stoneTrips,
-          woodTrips: g.woodTrips,
-          moves: g.moves,
-          hardNights: g.lastHard,
-          stores: { ...g.stock },
-        }
-        logNote(g, 'Stone Crossing complete · both banks joined!')
-      }
     }
   }
 
-  // Season transitions & fish shoal refill
+  // 3. Season refills (tighter 20-fish seasonal shoal so pier alone doesn't erase all craft choices)
   if (d === 0 || d === 80 || d === 160) {
-    g.catchLeft = 28
+    g.catchLeft = 20
     if (d === 0) {
-      // Replant existing wheat fields in Spring
       for (const p of g.plots) {
         if (p.building === 'field') p.ripe = g.time + 45
       }
     }
   }
 
-  // Warm-season regular meals (every 40s at days 40, 80, 120, 160, 200, 240)
+  // 4. Warm-season regular meals (every 40s at days 40, 80, 120, 160, 200, 240)
   if (d > 0 && d <= seigFreezeDay && d % 40 === 0) {
     const eat = Math.floor(seigPopulation(g) / 2)
     if (g.stock.food >= eat) {
@@ -1221,56 +1332,56 @@ export function seigTick(g: SeigGame) {
     } else {
       g.hunger += eat - g.stock.food
       g.stock.food = 0
+      if (!g.firstShortage) g.firstShortage = { time: g.time, kind: 'food' }
       logNote(g, 'Short on food · ' + g.hunger + ' owed')
     }
   }
 
-  // Winter cold nights: days 280, 320, 360, and 0 (day 400 = night 4 / First Thaw!)
+  // 5. Winter cold nights (days 280, 320, 360, and day 0 after winter = Night 4 / First Thaw)
   if ((d > seigFreezeDay && (d - seigFreezeDay) % 40 === 0) || (d === 0 && g.time > 0)) {
     const pop = seigPopulation(g)
     const fuel = seigNightFuel(g)
-    let hard = false
+    let shortFood = false
+    let shortLogs = false
     if (g.stock.food >= pop) {
       g.stock.food -= pop
     } else {
       g.hunger += pop - g.stock.food
       g.stock.food = 0
-      hard = true
+      shortFood = true
     }
     if (g.stock.logs >= fuel) {
       g.stock.logs -= fuel
     } else {
       g.cold += fuel - g.stock.logs
       g.stock.logs = 0
-      hard = true
+      shortLogs = true
     }
-    if (hard) {
+    if (shortFood || shortLogs) {
       g.hardNights++
-      logNote(g, 'Hard winter night · short ' + [g.hunger && g.hunger + ' food', g.cold && seigQty(g.cold, 'logs')].filter(Boolean).join(' & '))
+      if (!g.firstShortage) {
+        g.firstShortage = { time: g.time, kind: shortFood && shortLogs ? 'both' : shortFood ? 'food' : 'logs' }
+      }
+      logNote(
+        g,
+        'Hard winter night · short ' +
+          [g.hunger && g.hunger + ' food', g.cold && seigQty(g.cold, 'logs')].filter(Boolean).join(' & ')
+      )
     } else {
       logNote(g, 'Warm night · ' + pop + ' food, ' + seigQty(fuel, 'logs'))
     }
 
-    // First Thaw (day 0 after a winter)!
+    // 6. Single unified First Thaw win check AFTER all jobs, meals, and debts settle!
+    // Only a warm winter (0 hard nights, 0 debt) auto-celebrates at First Thaw.
+    // A recovering village unlocks the explicit "Open the Crossing" action instead!
     if (d === 0 && g.time > 0) {
       g.winters++
       g.lastHard = g.hardNights
       g.hardNights = 0
-      if (!g.celebrated && seigCanFinishThaw(g)) {
-        g.celebrated = g.time
-        g.arrival = {
-          year: seigYear(g),
-          time: g.time,
-          families: [...g.families],
-          bonuses: g.families.filter(id => seigHasBonus(g, id)),
-          sledTrips: g.sledTrips,
-          stoneTrips: g.stoneTrips,
-          woodTrips: g.woodTrips,
-          moves: g.moves,
-          hardNights: g.lastHard,
-          stores: { ...g.stock },
-        }
-        logNote(g, 'First Thaw · Stone Crossing holds across the river!')
+      g.autoSled = null
+      if (!g.celebrated && g.lastHard === 0 && g.families.length === 2 && seigCrossingBuilt(g) && g.hunger === 0 && g.cold === 0) {
+        recordArrival(g, true)
+        logNote(g, 'Warm First Thaw · Stone Crossing holds across the river!')
       }
     }
   }
@@ -1283,19 +1394,38 @@ export function seigWinterForecast(g: SeigGame) {
   const d = seigDay(copy)
   const rem = seigYearLength - d
   let hardNights = 0
+  let firstShort: { inSeconds: number; night: number; what: string } | undefined
   for (let t = 0; t < rem; t++) {
     const prevHard = copy.hardNights
+    const prevHunger = copy.hunger
+    const prevCold = copy.cold
     seigTick(copy)
-    if (copy.hardNights > prevHard) hardNights++
-    if (seigDay(copy) === 0 && copy.lastHard > prevHard) hardNights += copy.lastHard - prevHard
+    const gainedHard = seigDay(copy) === 0 ? copy.lastHard - prevHard : copy.hardNights - prevHard
+    if (gainedHard > 0) {
+      hardNights += gainedHard
+      if (!firstShort) {
+        const sd = seigDay(copy) === 0 ? seigYearLength : seigDay(copy)
+        const night = Math.max(1, Math.round((sd - seigFreezeDay) / 40))
+        const what =
+          copy.hunger > prevHunger && copy.cold > prevCold
+            ? 'food & logs'
+            : copy.hunger > prevHunger
+              ? 'food'
+              : 'logs'
+        firstShort = { inSeconds: t + 1, night, what }
+      }
+    }
   }
-  const hasActiveSled = g.jobs.some(j => j.sled)
+  const hasActiveSled = seigSledInUse(g)
   const canSleep = seigFrozen(g) && hardNights === 0 && copy.hunger === 0 && copy.cold === 0 && !hasActiveSled
+  const skipsIceWindow = seigFrozen(g) && !seigCrossingBuilt(g) && !seigCrossingOrdered(g) && g.stock.stone < 8 && seigDay(g) < seigHeavyIceEnd
   return {
     stock: copy.stock,
     hardNights,
+    firstShort,
     nights: seigNeeds(g).nights,
     canSleep,
+    skipsIceWindow,
     crossingBuilt: seigCrossingBuilt(copy),
   }
 }
@@ -1305,7 +1435,7 @@ export function freshSeigneury(): SeigGame {
     seigneury: true,
     time: 0,
     stock: { food: 10, logs: 8, grain: 0, planks: 0, stone: 0 },
-    catchLeft: 28,
+    catchLeft: 20,
     families: [],
     plots: seigSites.map(s => ({
       stock: s.terrain === 'woods' ? 16 : 0,
@@ -1319,6 +1449,7 @@ export function freshSeigneury(): SeigGame {
     stoneTrips: 0,
     woodTrips: 0,
     moves: 0,
+    rescues: 0,
     hunger: 0,
     cold: 0,
     hardNights: 0,

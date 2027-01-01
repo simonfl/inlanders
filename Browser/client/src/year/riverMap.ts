@@ -7,7 +7,7 @@ import { roadDay, roadReplay, openOutpostCount, type RoadGame, type RoadTrace } 
 import { lotHoused, lotPillarsDone, lotReplay, lotSeason, lotSeasons, lotYear, type LotGame, type LotTrace } from './longLots.ts'
 import { cargoName } from './headland.ts'
 import { convoyName } from './rapids.ts'
-import { familiesMeta, seigReplay, seigSeason, seigSeasons, seigYear, type SeigGame, type SeigTrace } from './seigneury.ts'
+import { familiesMeta, seigBookedCount, seigQty, seigReplay, seigSeason, seigSeasons, seigYear, type SeigGame, type SeigTrace } from './seigneury.ts'
 import { seigneuryStorage } from './seigneuryController.ts'
 
 export type ChapterState = 'unsettled' | 'active' | 'done'
@@ -214,15 +214,15 @@ function readSeigneury() {
     const pair = g.arrival.families.map(id => familiesMeta[id].title).join(' & ')
     return {
       state: 'done' as ChapterState,
-      badge: 'First Thaw',
-      stamp: pair + ' · ' + g.arrival.sledTrips + ' ice sleds',
+      badge: g.arrival.warmWinter ? 'Warm Thaw' : 'Joined',
+      stamp: pair + ' · ' + seigQty(g.arrival.sledTrips, 'ice sleds'),
     }
   }
   if (g && (g.time > 0 || (typeof saved?.revision === 'number' && saved.revision > 0))) {
     return {
       state: 'active' as ChapterState,
       badge: 'Year ' + seigYear(g) + ' · ' + seigSeasons[seigSeason(g)],
-      stamp: g.families.length + '/2 craft households',
+      stamp: seigBookedCount(g) + '/2 craft households',
     }
   }
   return {

@@ -70,7 +70,7 @@ export class SeigneuryView {
   private coldWindowMat: StandardMaterial
   private iceRoad: TransformNode
   private glints: Mesh[] = []
-  private wheels: Mesh[] = []
+  private wheels: TransformNode[] = []
   private plotNodes: Map<string, TransformNode> = new Map()
   private woodTrees: Map<number, TransformNode> = new Map()
   private people: { root: TransformNode; sled: TransformNode; stoneCargo: Mesh; logCargo: Mesh }[] = []
@@ -431,13 +431,25 @@ export class SeigneuryView {
       this.paint(log, '#6c492d')
       log.parent = node
     } else if (id === 'millers') {
-      // Turning wooden waterwheel on the east flank
-      const wheel = MeshBuilder.CreateTorus('wheel', { diameter: 1.05, thickness: 0.16, tessellation: 12 }, this.scene)
-      wheel.position.set(0.95, 0.62, 0)
-      wheel.rotation.y = Math.PI / 2
-      this.paint(wheel, '#6e492a')
-      wheel.parent = node
-      this.wheels.push(wheel)
+      // Turning spoked wooden waterwheel on the east flank (Sault-style axle & spokes)
+      const wheelRoot = new TransformNode('wheelRoot_' + at, this.scene)
+      wheelRoot.position.set(0.96, 0.62, 0)
+      wheelRoot.parent = node
+      const rim = MeshBuilder.CreateTorus('wheelRim', { diameter: 1.06, thickness: 0.14, tessellation: 14 }, this.scene)
+      rim.rotation.y = Math.PI / 2
+      this.paint(rim, '#6e492a')
+      rim.parent = wheelRoot
+      const axle = MeshBuilder.CreateCylinder('wheelAxle', { diameter: 0.16, height: 0.44, tessellation: 8 }, this.scene)
+      axle.rotation.z = Math.PI / 2
+      this.paint(axle, '#4c331d')
+      axle.parent = wheelRoot
+      for (let sp = 0; sp < 4; sp++) {
+        const spoke = MeshBuilder.CreateBox('spoke' + sp, { width: 0.08, height: 0.96, depth: 0.09 }, this.scene)
+        spoke.rotation.x = (sp * Math.PI) / 4
+        this.paint(spoke, '#7b5533')
+        spoke.parent = wheelRoot
+      }
+      this.wheels.push(wheelRoot)
       const stone = MeshBuilder.CreateCylinder('mstone', { diameter: 0.66, height: 0.18, tessellation: 12 }, this.scene)
       stone.position.set(-1.05, 0.34, -0.35)
       stone.rotation.z = 0.5
@@ -643,7 +655,14 @@ export class SeigneuryView {
 
   home() {
     this.zoom = 1
-    this.camera.target.set(0, 0, 0.25)
+    this.camera.target.set(0.2, 0, -0.2)
+    this.applyZoom()
+  }
+
+  celebrate() {
+    // Frame both settled cottages and the lantern-lit Stone Crossing cleanly on phone & desktop.
+    this.zoom = 0.84
+    this.camera.target.set(0.1, 0, -0.3)
     this.applyZoom()
   }
 
@@ -656,7 +675,7 @@ export class SeigneuryView {
     const w = this.canvas.clientWidth || 402
     const h = this.canvas.clientHeight || 500
     const aspect = w / h
-    const halfH = (aspect < 0.85 ? 11.4 : 8.8) / this.zoom
+    const halfH = (aspect < 0.85 ? 12.2 : 9.0) / this.zoom
     const halfW = halfH * aspect
     this.camera.orthoLeft = -halfW
     this.camera.orthoRight = halfW
@@ -734,9 +753,32 @@ export class SeigneuryView {
       this.linkRing.setEnabled(false)
     }
 
-    // Position villagers & gliding winter ice sleds
+    // Position villagers along real paths (lamp-lit ice tracks or Stone Crossing!)
     const pop = seigPopulation(g)
     const home = seigSites[hearthSite]
+    const bridgeBuilt = seigCrossingBuilt(g)
+
+    const samplePath = (pts: [number, number][], frac: number) => {
+      const segs: number[] = []
+      let total = 0
+      for (let k = 0; k < pts.length - 1; k++) {
+        const d = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1])
+        segs.push(d)
+        total += d
+      }
+      let target = Math.max(0, Math.min(1, frac)) * total
+      for (let k = 0; k < segs.length; k++) {
+        if (target <= segs[k] || k === segs.length - 1) {
+          const t = segs[k] > 0 ? target / segs[k] : 0
+          const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t
+          const z = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t
+          return { x, z, dx: pts[k + 1][0] - pts[k][0], dz: pts[k + 1][1] - pts[k][1] }
+        }
+        target -= segs[k]
+      }
+      return { x: pts[0][0], z: pts[0][1], dx: 0, dz: 1 }
+    }
+
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i]
       if (i >= pop) {
@@ -744,6 +786,23 @@ export class SeigneuryView {
         continue
       }
       p.root.setEnabled(true)
+      if (this.gathering && bridgeBuilt) {
+        // Populate the finished Stone Crossing during First Thaw celebration!
+        p.sled.setEnabled(false)
+        const spots: [number, number, number][] = [
+          [-0.35, 1.0, 0.2],
+          [0.35, 1.9, -0.3],
+          [-0.25, 2.8, 0.3],
+          [0.3, 3.6, -0.2],
+          [-0.8, -2.5, 0.1],
+          [0.9, -2.6, -0.1],
+        ]
+        const [bx, bz, rot] = spots[i % spots.length]
+        const sway = animate ? Math.sin(now * 1.4 + i) * 0.15 : 0
+        p.root.position.set(bx, bz > -0.4 && bz < 4.5 ? 0.38 : 0, bz + sway)
+        p.root.rotation.y = rot
+        continue
+      }
       const job = g.jobs.find(j => j.id === i)
       if (job) {
         const dest = seigSites[job.at]
@@ -758,14 +817,34 @@ export class SeigneuryView {
           returning = true
           frac = 1 - Math.min(1, (age - job.walk - job.work) / Math.max(1, job.walk))
         }
-        const x = home.x + (dest.x - home.x) * frac
-        const z = home.z + (dest.z - home.z) * frac
-        p.root.position.set(x, 0, z)
-        const dx = returning ? home.x - dest.x : dest.x - home.x
-        const dz = returning ? home.z - dest.z : dest.z - home.z
-        p.root.rotation.y = Math.atan2(dx, dz)
+        const isFar = job.at === farStoneSite || job.at === farWoodsSite
+        let pts: [number, number][]
+        if (isFar && bridgeBuilt) {
+          pts = [
+            [home.x, home.z],
+            [0, -0.6],
+            [0, 4.4],
+            [dest.x, dest.z - 0.5],
+          ]
+        } else if (isFar) {
+          // Follow the exact lantern-lit forked winter ice highway!
+          pts = [
+            [home.x, home.z],
+            [0, -0.6],
+            [dest.x, dest.z - 0.6],
+          ]
+        } else {
+          pts = [
+            [home.x, home.z],
+            [dest.x, dest.z],
+          ]
+        }
+        const pos = samplePath(pts, frac)
+        const onBridge = isFar && bridgeBuilt && pos.z > -0.5 && pos.z < 4.45
+        p.root.position.set(pos.x, onBridge ? 0.38 : 0, pos.z)
+        p.root.rotation.y = Math.atan2(returning ? -pos.dx : pos.dx, returning ? -pos.dz : pos.dz)
 
-        const showSled = !!job.sled
+        const showSled = !!job.sled && !bridgeBuilt
         p.sled.setEnabled(showSled)
         if (showSled) {
           p.stoneCargo.setEnabled(returning && !!job.gain.stone)
@@ -795,10 +874,8 @@ export class SeigneuryView {
       puff.mesh.scaling.set(sc, sc, sc)
     }
 
-    // Soft dusk warmth during the First Thaw lantern celebration
-    if (this.gathering) {
-      this.sun.intensity = 0.62
-    }
+    // Restore normal seasonal lighting immediately when leaving the First Thaw dusk scene!
+    this.sun.intensity = this.gathering ? 0.62 : season === 3 ? 0.56 : 0.88
 
     this.scene.render()
   }

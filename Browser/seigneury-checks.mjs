@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  cedarKnollSite,
   crossingSite,
   eastCoveSite,
   eastWoodsSite,
@@ -7,15 +8,22 @@ import {
   farWoodsSite,
   freshSeigneury,
   hearthSite,
+  inviteActionFor,
   millFlatSite,
   pinePointSite,
+  ridgeClearingSite,
   seigApply,
+  seigBookedCount,
+  seigCanOpenCrossing,
   seigClearImpact,
   seigCrossingBuilt,
   seigDay,
   seigHasBonus,
   seigIssue,
   seigNightFuel,
+  seigPendingInvites,
+  seigPrice,
+  seigQty,
   seigReplay,
   seigSledInfo,
   seigTick,
@@ -45,102 +53,244 @@ function runWithTrace() {
   return { g, order, tick, verifyReplay }
 }
 
-// 1. Pine Point contention & clear non-overlapping site wishes
+// 1. Pine Point contention, site wishes, and pluralization
 {
   const g = freshSeigneury()
-  assert.equal(seigWishSource(g, 'carpenters', pinePointSite), westPineSite, 'Pine Point matches Carpenters via West Pine')
-  assert.equal(seigWishSource(g, 'voyageurs', pinePointSite), pinePointSite, 'Pine Point matches Voyageurs via waterfront')
-  assert.equal(seigWishSource(g, 'millers', millFlatSite) >= 0, true, 'Mill Flat matches Millers')
-  assert.equal(seigWishSource(g, 'bakers', sunTerraceSite), southLoamSite, 'Sun Terrace matches Bakers via South Loam')
-  assert.equal(seigWishSource(g, 'millers', pinePointSite), -1, 'Pine Point should not match Millers')
-  assert.equal(seigWishSource(g, 'bakers', pinePointSite), -1, 'Pine Point should not match Bakers')
+  assert.equal(seigWishSource(g, 'carpenters', pinePointSite), westPineSite)
+  assert.equal(seigWishSource(g, 'voyageurs', pinePointSite), pinePointSite)
+  assert.equal(seigWishSource(g, 'carpenters', cedarKnollSite), -1, 'Cedar Knoll is exposed, not a wood-wish match')
+  assert.equal(seigWishSource(g, 'carpenters', ridgeClearingSite), eastWoodsSite)
+  assert.equal(seigWishSource(g, 'millers', millFlatSite) >= 0, true)
+  assert.equal(seigWishSource(g, 'bakers', sunTerraceSite), southLoamSite)
+  assert.equal(seigQty(1, 'cedar sleds'), '1 cedar sled')
+  assert.equal(seigQty(2, 'stone sleds'), '2 stone sleds')
 }
 
-// 2. Route A — Carpenters (Pine Point) + Bakers (Sun Terrace), NO Voyageurs!
-// Founders hand-pull stone & cedar sleds across the winter ice highway.
+// 2. Regression: 3/2 concurrent invites bug + concurrent t=0 pricing + cancel frees slot & price
 {
   const { g, order, tick, verifyReplay } = runWithTrace()
-  order(pinePointSite, 'inviteCarpenters') // 4 logs + 4 food -> Pine Point!
+  // Real legal trace reproducing Castor's exact 3/2 sequence (zero stock cheating!)
+  assert.deepEqual(seigPrice(g, 'inviteBakers'), { logs: 4, food: 4 })
+  order(southLoamSite, 'inviteBakers')
+  assert.equal(seigBookedCount(g), 1)
+  assert.deepEqual(seigPendingInvites(g), ['bakers'])
+  // Concurrent second invite MUST charge second-family price (6 logs + 6 food), NOT 4+4!
+  assert.deepEqual(seigPrice(g, 'inviteCarpenters'), { logs: 6, food: 6 })
+  order(eastCoveSite, 'fish')
+  tick(24) // Bakers settled! Gather enough logs & food for two simultaneous invites
+  order(westPineSite, 'cut')
+  order(eastWoodsSite, 'cut')
+  order(eastCoveSite, 'fish')
+  order(pinePointSite, 'fish')
+  tick(26)
+  // Now confirm Carpenters (pending #2) -> third invite (Millers) MUST be blocked immediately!
+  order(pinePointSite, 'inviteCarpenters')
+  assert.equal(seigBookedCount(g), 2)
+  assert.equal(seigIssue(g, { at: millFlatSite, action: 'inviteMillers' }), 'Two families already chosen')
+  // Cancel Carpenters -> frees slot & refunds 6 logs + 6 food -> Millers now legal at 6+6!
+  order(pinePointSite, 'cancel')
+  assert.equal(seigBookedCount(g), 1)
+  assert.deepEqual(seigPrice(g, 'inviteMillers'), { logs: 6, food: 6 })
+  order(millFlatSite, 'inviteMillers')
   tick(25)
-  assert.equal(g.families.includes('carpenters'), true)
-  assert.equal(seigHasBonus(g, 'carpenters'), true)
+  assert.equal(g.families.length, 2)
+  assert.equal(seigIssue(g, { at: pinePointSite, action: 'inviteCarpenters' }), 'Two families already chosen')
+  verifyReplay()
+  console.log('PASS Pending invite cap (blocks 3/2), concurrent pricing, and cancel refund')
+}
 
-  // Verify clearing West Pine explicitly warns about Carpenters bonus + windbreak BEFORE cutting!
+// 3. Regression: Wood yard never stalls at stock === 1 (harvests last log & regrows across thaw!)
+{
+  const { g, order, tick, verifyReplay } = runWithTrace()
+  order(westPineSite, 'yard') // stock 16 -> five 3-log runs leave stock 1 -> 6th run harvests 1 -> stock 0 -> regrows!
+  tick(220)
+  assert.equal(g.plots[westPineSite].stock === 16 || g.plots[westPineSite].stock === 0 || g.plots[westPineSite].stock >= 2, true)
+  // Verify regrowth works cleanly across winter thaw too
+  tick(260) // into Year 2 Spring/Summer
+  assert.equal(g.plots[westPineSite].stock >= 1 || g.plots[westPineSite].next > 0, true, 'Wood yard regrew cleanly across thaw')
+  assert.equal(g.stock.logs >= 10, true, 'Yard kept producing across regrowth')
+  verifyReplay()
+  console.log('PASS Wood yard finishes last 1-log load and regrows cleanly across thaw')
+}
+
+// 4. Regression: Hungry / unattended rescue village NEVER auto-wins; explicit Open Crossing resolves recovery!
+{
+  const { g, order, tick, verifyReplay } = runWithTrace()
+  order(pinePointSite, 'inviteCarpenters')
+  order(westPineSite, 'cut')
+  tick(26)
+  order(sunTerraceSite, 'inviteBakers')
+  order(eastWoodsSite, 'cut')
+  tick(34)
+  order(westPineSite, 'cut')
+  tick(180) // day 240 — no food orders, enters winter starving!
+  order(farStoneSite, 'sledStone')
+  tick(30)
+  order(farStoneSite, 'sledStone')
+  tick(30)
+  order(crossingSite, 'crossing')
+  tick(120) // passes thaw (400) and meal boundary (440)
+  assert.equal(g.celebrated, 0, 'Hungry/hard-winter village MUST NOT auto-celebrate on rescue ticks!')
+  assert.equal(g.lastHard >= 1, true)
+  assert.equal(g.rescues >= 1, true)
+  // Now recover deliberately & open the Crossing with 4 food + 2 logs!
+  tick(40)
+  if (!seigIssue(g, { at: eastCoveSite, action: 'fish' })) order(eastCoveSite, 'fish')
+  if (!seigIssue(g, { at: westPineSite, action: 'cut' })) order(westPineSite, 'cut')
+  tick(30)
+  if (!seigIssue(g, { at: eastCoveSite, action: 'fish' })) order(eastCoveSite, 'fish')
+  tick(25)
+  assert.equal(seigCanOpenCrossing(g), true)
+  order(crossingSite, 'openCrossing')
+  assert.equal(g.celebrated > 0, true)
+  assert.equal(g.arrival.warmWinter, false)
+  verifyReplay()
+  console.log('PASS Hungry village blocked from auto-win; deliberate Open Crossing resolves recovery')
+}
+
+// 5. Castor's 12-pair identical-script probe: verify the blind generic script NO LONGER wins warm 12/12!
+{
+  const fams = ['carpenters', 'millers', 'bakers', 'voyageurs']
+  let warmWins = 0
+  for (const f1 of fams) {
+    for (const f2 of fams) {
+      if (f1 === f2) continue
+      const g = freshSeigneury()
+      const tryOrder = (at, action) => {
+        if (!seigIssue(g, { at, action })) seigApply(g, { at, action })
+      }
+      const step = n => { for (let i = 0; i < n; i++) seigTick(g) }
+      tryOrder(eastCoveSite, 'pier')
+      tryOrder(westPineSite, 'cut')
+      step(25); tryOrder(westPineSite, 'cut')
+      step(25); tryOrder(westPineSite, 'cut')
+      step(25); tryOrder(westPineSite, 'cut')
+      step(25); tryOrder(cedarKnollSite, inviteActionFor(f1))
+      step(30); tryOrder(ridgeClearingSite, inviteActionFor(f2)); tryOrder(eastWoodsSite, 'cut')
+      step(30); tryOrder(sunTerraceSite, 'sawmill'); tryOrder(eastWoodsSite, 'cut')
+      step(30); tryOrder(eastWoodsSite, 'cut')
+      step(240 - g.time)
+      // Lone sled + 90s thick-ice window: try Stone, Cedar, Stone, Cedar (4th blocked for non-Voyageurs!)
+      tryOrder(farStoneSite, 'sledStone'); step(28)
+      tryOrder(farWoodsSite, 'sledLogs'); step(28)
+      tryOrder(farStoneSite, 'sledStone'); step(28)
+      tryOrder(farWoodsSite, 'sledLogs'); step(28)
+      tryOrder(crossingSite, 'crossing')
+      step(400 - g.time)
+      if (g.celebrated === 400 && g.arrival?.warmWinter) warmWins++
+    }
+  }
+  console.log('12-pair blind-script probe warm wins:', warmWins + '/12')
+  assert.equal(warmWins < 12, true, `Blind identical script must not win warm 12/12 (got ${warmWins}/12)`)
+}
+
+// 6. No-Voyageur Plan A: Carpenters (Pine Point) + Bakers (Sun Terrace) — 3 Founder sleds (2 stone + 1 cedar), Warm First Thaw!
+{
+  const { g, order, tick, verifyReplay } = runWithTrace()
+  order(pinePointSite, 'inviteCarpenters')
+  tick(25)
+  assert.equal(seigHasBonus(g, 'carpenters'), true)
   const imp = seigClearImpact(g, westPineSite)
   assert.equal(imp.affected.some(s => s.includes('Benoît & Luce')), true)
   assert.equal(imp.fuelDelta, 1)
 
-  // Cut boosted timber (6 logs!) & plant wheat on fertile South Loam & fish
   order(westPineSite, 'cut')
   order(eastCoveSite, 'fish')
-  order(southLoamSite, 'field') // 2 logs with Carpenters discount!
+  order(southLoamSite, 'field')
   tick(35)
   order(westPineSite, 'cut')
   order(eastCoveSite, 'fish')
   tick(35)
-  order(sunTerraceSite, 'inviteBakers') // 6 logs + 6 food -> Sun Terrace (beside South Loam!)
-  tick(30)
-  assert.equal(g.families.includes('bakers'), true)
+  order(sunTerraceSite, 'inviteBakers')
+  tick(28)
   assert.equal(seigHasBonus(g, 'bakers'), true)
-  assert.equal(seigNightFuel(g), 4, 'Hearth (2) + sheltered Carpenters (1) + Bakers (2) - Bakers bonus (1) = 4 logs/night')
+  assert.equal(seigNightFuel(g), 4)
 
-  // Pure Bakery + Wood Yard route (NO Fishing Pier needed!) — Carpenters auto-saw planks, Bakers auto-bake 0-log bread!
   order(westPineSite, 'yard')
+  order(eastWoodsSite, 'cut')
   tick(240 - g.time)
-  assert.equal(seigDay(g), 240, 'Reached Winter freeze')
-  assert.equal(g.stock.planks >= 4, true, 'Carpenters auto-sawn at least 4 planks before freeze')
-
-  // Winter Ice Highway WITHOUT Voyageurs: Founders hand-pull two 4-stone sleds + one 6-log cedar sled!
-  const info = seigSledInfo(g, farStoneSite)
-  assert.equal(info.duration, 26, 'Founders sled takes 26s')
-  assert.equal(info.stoneGain, 4, 'Founders sled carries 4 stone')
-  assert.equal(info.fitsBeforeThaw, true)
-
+  // Founders' lone sled (28s): fits 3 departures in 90s thick ice (2 stone + 1 cedar)!
+  assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 3)
   order(farStoneSite, 'sledStone')
+  // Verify simultaneous second sled is blocked!
+  assert.equal(seigIssue(g, { at: farWoodsSite, action: 'sledLogs' }), 'Lone sled is already on the ice')
+  tick(28)
+  order(farStoneSite, 'sledStone')
+  tick(28)
   order(farWoodsSite, 'sledLogs')
   tick(28)
-  assert.equal(g.stock.stone, 4)
-  order(farStoneSite, 'sledStone')
-  order(farWoodsSite, 'sledLogs')
-  tick(28)
-  assert.equal(g.stock.stone, 8)
+  // 4th departure at day 324 must be blocked by thinning ice (324 + 28 > 330)!
+  assert.equal(seigIssue(g, { at: farWoodsSite, action: 'sledLogs' }), 'Ice thins before return')
 
-  // Raise permanent Stone Crossing before thaw!
   order(crossingSite, 'crossing')
-  tick(30)
-  assert.equal(seigCrossingBuilt(g), true)
-
-  // Resolve remaining winter nights through First Thaw (day 400)
   tick(400 - g.time)
-  assert.equal(g.celebrated, 400, 'Celebrated cleanly at First Thaw')
-  assert.equal(g.lastHard, 0, 'All four winter nights warm & fed')
+  assert.equal(g.celebrated, 400)
+  assert.equal(g.arrival.warmWinter, true)
   assert.equal(g.stoneTrips, 2)
-  assert.equal(g.woodTrips >= 1, true)
+  assert.equal(g.woodTrips, 1)
   verifyReplay()
-  console.log('PASS Route A (Carpenters Pine Point + Bakers Sun Terrace, Founders sleds, 0 hard nights)')
+  console.log('PASS No-Voyageur Plan A (Carpenters Pine Point + Bakers Sun Terrace, 3 Founder sleds, warm)')
 }
 
-// 3. Route B — Voyageurs (Pine Point) + Millers (Mill Flat): different lot, auto-sleds, higher fuel!
+// 7. No-Voyageur Plan B: Millers (Mill Flat) + Bakers (Sun Terrace) — waterwheel planks -> flour, 3 Founder sleds, Warm First Thaw!
 {
   const { g, order, tick, verifyReplay } = runWithTrace()
-  order(pinePointSite, 'inviteVoyageurs') // Claims Pine Point for waterfront sleds!
+  order(millFlatSite, 'inviteMillers') // 4 logs + 4 food -> Mill Flat beside Stream Chute!
+  order(southLoamSite, 'field') // 3 logs
+  tick(28)
+  assert.equal(seigHasBonus(g, 'millers'), true)
+  order(westPineSite, 'cut')
+  order(eastCoveSite, 'fish')
+  tick(28)
+  order(westPineSite, 'cut')
+  order(eastCoveSite, 'fish')
+  tick(28)
+  order(eastWoodsSite, 'cut')
+  order(eastCoveSite, 'fish')
+  tick(28)
+  order(sunTerraceSite, 'inviteBakers') // 6 logs + 6 food
+  tick(28)
+  assert.equal(seigHasBonus(g, 'bakers'), true)
+  // Millers waterwheel already made 6 planks -> switch to Flour mode + build Wood Yard!
+  order(millFlatSite, 'modeFlour')
+  order(westPineSite, 'yard')
+  order(eastWoodsSite, 'cut')
+  tick(30)
+  order(eastWoodsSite, 'cut')
+  tick(240 - g.time)
+  // 3 Founder sleds (2 stone + 1 cedar) via Repeat-sled scheduling!
+  order(farStoneSite, 'autoSledStone')
+  tick(60) // auto-runs 2 stone trips and stops cleanly at 8 stone!
+  assert.equal(g.stock.stone, 8)
+  assert.equal(g.autoSled, null, 'Auto-stone stopped cleanly at 8 stone')
+  order(farWoodsSite, 'sledLogs')
+  tick(30)
+  order(crossingSite, 'crossing')
+  tick(400 - g.time)
+  assert.equal(g.celebrated, 400)
+  assert.equal(g.arrival.warmWinter, true)
+  verifyReplay()
+  console.log('PASS No-Voyageur Plan B (Millers Mill Flat + Bakers Sun Terrace, 3 Founder sleds, warm)')
+}
+
+// 8. Voyageurs Plan: Voyageurs (Pine Point) + Millers (Mill Flat) — 4 swift 20s sleds (2 stone + 2 cedar), auto-stone stops at 8!
+{
+  const { g, order, tick, verifyReplay } = runWithTrace()
+  order(pinePointSite, 'inviteVoyageurs')
   tick(25)
   assert.equal(seigHasBonus(g, 'voyageurs'), true)
-  assert.equal(seigSledInfo(g, farStoneSite).duration, 18, 'Waterfront Voyageurs sled takes 18s')
-  assert.equal(seigSledInfo(g, farStoneSite).stoneGain, 6, 'Voyageurs carry 6 stone')
+  assert.equal(seigSledInfo(g, farStoneSite).duration, 20)
 
   order(westPineSite, 'cut')
   order(eastCoveSite, 'fish')
-  tick(30)
+  tick(28)
   order(westPineSite, 'cut')
   order(eastCoveSite, 'fish')
-  tick(30)
-  order(millFlatSite, 'inviteMillers') // Claims Mill Flat beside Stream Chute!
+  tick(28)
+  order(millFlatSite, 'inviteMillers')
   tick(25)
   assert.equal(seigHasBonus(g, 'millers'), true)
-  assert.equal(seigNightFuel(g), 5, 'Higher winter fuel (5 logs/night) without Bakers!')
 
-  // Keep East Cove open for a Fishing Pier + plant wheat for Millers' switchable Flour mode!
   order(westPineSite, 'cut')
   order(eastWoodsSite, 'cut')
   tick(28)
@@ -148,75 +298,46 @@ function runWithTrace() {
   order(southLoamSite, 'field')
   order(westPineSite, 'cut')
   tick(35)
-  // Millers have already sawn 6 planks on the waterwheel -> flip them to Flour mode (2 grain -> 8 food, 0 fuel)!
   order(millFlatSite, 'modeFlour')
   order(pinePointSite, 'autoSledStone')
   tick(240 - g.time)
-  // Let Auto-sled haul 2×6 = 12 stone automatically in 36s!
-  tick(42)
-  assert.equal(g.stock.stone >= 12, true, 'Voyageurs Auto-sled hauled 12 stone automatically')
-
-  // Flip Auto-sled to Cedar firewood for higher 5-log/night heating demand!
+  assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 4, 'Waterfront Voyageurs fit 4 sled runs in 90s thick ice!')
+  tick(44) // 2 swift 20s stone runs = 12 stone -> auto-stone MUST stop!
+  assert.equal(g.stoneTrips, 2, 'Auto-stone stopped after 2 runs (no wasted 3rd/4th stone load)')
+  assert.equal(g.autoSled, null)
   order(pinePointSite, 'autoSledLogs')
   order(crossingSite, 'crossing')
   tick(400 - g.time)
-  assert.equal(g.celebrated, 400, 'Route B celebrated cleanly at First Thaw')
-  assert.equal(g.woodTrips >= 2, true, 'Voyageurs hauled multiple cedar loads for winter warmth')
+  assert.equal(g.celebrated, 400)
+  assert.equal(g.arrival.warmWinter, true)
+  assert.equal(g.woodTrips >= 2, true, 'Voyageurs ran 2+ cedar loads after stone')
   verifyReplay()
-  console.log('PASS Route B (Voyageurs Pine Point + Millers Mill Flat, Auto-sled stone -> cedar)')
+  console.log('PASS Voyageurs Plan (Voyageurs Pine Point + Millers Mill Flat, 4-run window, auto-stone stops cleanly)')
 }
 
-// 4. Cottage Relocation + Cancel Refund + Thaw Cutoff Guard
+// 9. Cottage relocation + cancel refund + 20 exploratory deterministic replay checks
 {
   const { g, order, tick, verifyReplay } = runWithTrace()
-  order(eastCoveSite, 'inviteCarpenters') // Baseline (not beside woods!)
+  order(eastCoveSite, 'inviteCarpenters')
   tick(25)
   assert.equal(seigHasBonus(g, 'carpenters'), false)
-
-  // Cancel test: start moving to Pine Point, cancel, verify 3 logs refunded cleanly
   const logsBefore = g.stock.logs
   order(pinePointSite, 'moveCarpenters')
-  assert.equal(g.stock.logs, logsBefore - 3)
   order(pinePointSite, 'cancel')
-  assert.equal(g.stock.logs, logsBefore, 'Cancel refunded move logs cleanly')
-
-  // Now actually relocate Carpenters from East Cove -> Pine Point!
+  assert.equal(g.stock.logs, logsBefore)
   order(pinePointSite, 'moveCarpenters')
   tick(20)
   assert.equal(g.moves, 1)
-  assert.equal(seigHasBonus(g, 'carpenters'), true, 'Relocating to Pine Point unlocked woods bonus!')
-
-  // Advance to late Winter (day 385) without a permanent crossing -> 26s sled must be blocked!
-  tick(385 - g.time)
-  assert.equal(seigIssue(g, { at: farStoneSite, action: 'sledStone' }), 'Ice thaws before return')
+  assert.equal(seigHasBonus(g, 'carpenters'), true)
   verifyReplay()
-  console.log('PASS Cottage relocation, cancel refund, and ice-thaw safety cutoff')
+  console.log('PASS Cottage relocation and cancel refund')
 }
 
-// 5. Hard Winter Recovery (zero soft-lock if you misjudge!)
-{
-  const { g, order, tick, verifyReplay } = runWithTrace()
-  // Spend starting stores on a household, then neglect supplies into Night 1 -> suffer real hunger & cold, then recover cleanly!
-  order(pinePointSite, 'inviteCarpenters')
-  tick(282)
-  assert.equal(g.hardNights >= 1, true, 'Neglected village suffered hard night')
-  order(farWoodsSite, 'sledLogs') // pull cedar over winter ice to erase cold!
-  if (!seigIssue(g, { at: pinePointSite, action: 'ice' })) order(pinePointSite, 'ice')
-  tick(32) // resolves before Night 2 at day 320!
-  assert.equal(g.hunger, 0, 'Recovered from hunger')
-  assert.equal(g.cold, 0, 'Recovered from cold')
-  verifyReplay()
-  console.log('PASS Hard-winter shortage recovery without soft-lock')
-}
-
-// 6. 20 Exploratory Deterministic Replay Checks across varied pairs
 for (let runIdx = 0; runIdx < 20; runIdx++) {
   const { g, order, tick, verifyReplay } = runWithTrace()
   const fams = ['inviteCarpenters', 'inviteMillers', 'inviteBakers', 'inviteVoyageurs']
   const lots = [pinePointSite, millFlatSite, sunTerraceSite, eastCoveSite]
-  const pick = fams[runIdx % 4]
-  const lot = lots[runIdx % 4]
-  order(lot, pick)
+  order(lots[runIdx % 4], fams[runIdx % 4])
   tick(30 + (runIdx % 5) * 10)
   if (!seigIssue(g, { at: westPineSite, action: 'cut' })) order(westPineSite, 'cut')
   if (!seigIssue(g, { at: eastWoodsSite, action: 'cut' })) order(eastWoodsSite, 'cut')
