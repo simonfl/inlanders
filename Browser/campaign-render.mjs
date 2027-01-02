@@ -79,6 +79,7 @@ export async function checkJourney({ url, call, value, wait, click }) {
   await value('Storage.prototype.setItem = window.originalWrite')
   await click('#onward')
   await wait('window.inlandersYear?.observe().map === "rapids"')
+  await wait('document.querySelector("#news")?.textContent.includes("Island boat at Basin landing")')
   assert.deepEqual(await value('inlandersYear.observe().stock'), stock)
   await click('#actions button:first-child')
   await click('#sheet [data-exchange="island"]')
