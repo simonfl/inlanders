@@ -24,17 +24,23 @@ The Cape teaches clearing, quarry investment and scale. It also repeats the supp
 
 **What skipping the Cape costs.** Vigie verified a charter can be won without stone. Castor checked the space it takes. The parish has seven open land lots. Ten beds need four houses, and the hall needs a fifth lot. The bakery pillar adds two fields, a granary and an oven. That makes nine lots even if the sawmill comes down. Clearing at least two woods is essential for this path. The alternative trade pillar needs six stone to build its wharf. A new player must therefore learn clearing, quarrying or both. Make that bargain legible at the parish. The Cape gives extra practice.
 
+**Keep the Cape optional for now.** On `a4cbe5a` / `FA7533FB9D70` a fresh onboarding reviewer received only the starting village's basic skills. Using visible phone controls, they picked trade over baking to save land, discovered the automatic mill, opened the quarry and invited three pairs after thaw. Two exports and a warm winter earned the charter on the first attempt in Year 3 spring. They caught and retried two unconfirmed orders. The visible control labels helped them locate lots. This tests whether the parish can teach itself, leaving map icon recognition and human enjoyment open.
+
 **Why the two shorter winters come last.** On the road, walking ties up six hands and a sled ties up two. Both plans can win without opening the unused trail. One scripted rescue took 200 seconds on foot and another 188 by sled. At the bend, the single sled connects two scarce things, enough cedar for heat and enough stone for a permanent crossing. Founders have time for three 28-second stone trips in 105 seconds of heavy ice. Waterfront Voyageurs need two 20-second trips. The last chapter asks the player to plan that difference in spring. It is a test of foresight. It may still feel too easy as a finale.
 
 ## Where the middle still repeats
 
 The clearest warning comes from **when the sixth neighbor moves in**. In the latest compatible completion at each of the three coastal villages before this revision, that happened within 16 seconds of the same first thaw. All three started four people with two beds, 8 food and 6 logs. Two houses and an invitation lead to six settled. The river closes to invitations during winter. The new order alone cannot fix a shared opening.
 
-| Village | Six housed | Ten housed | Finish | Ice fishing orders with a safe forecast |
-| --- | ---: | ---: | ---: | ---: |
-| The long lots | 404 | 441 | 802 | 15 of 15 |
-| Pointe-aux-Roches | 404 | 578 | 584 | None placed |
-| Sault-au-Moulin | 416 | 569 | 569 | 4 of 7 |
+| Village | Six beds ready | Seconds available to invite | Six housed | Ten housed | Finish | Ice fishing orders with a safe forecast |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| The long lots | 279 | 5 | 404 | 441 | 802 | 15 of 15 |
+| Pointe-aux-Roches | 281 | 4 | 404 | 578 | 584 | None placed |
+| Sault-au-Moulin | 331 | 16 | 416 | 569 | 569 | 4 of 7 |
+
+**The river explains most of that delay.** Two shores teaches players to invite at thaw. The parish accepts families in the first spring, but in this run the sixth bed was ready one second before freeze. Pointe and Sault finished theirs during winter. Counting only seconds when either kind of welcome was possible brings the apparent 125-second delay in the parish down to five. Another parish recording had 101 such seconds. The traces cannot say why. To change the rhythm, compare when players can afford a second house and what they give up to build it. At Pointe, do they spend the salvaged planks on a home or on a wharf?
+
+**Does starting stock change the season?** We ran the same early repair plan at Pointe with the old supplies and with the salvage. At one order every 20 seconds, the sixth bed was ready at 264 and the next decision fell exactly on freeze. The first family arrived at 400. With salvage the bed was ready at 204 and the family arrived at 220. In both cases the invitation was available for just 16 seconds before it was used. The new village opened its quarry before winter and sent repairs at thaw. Only one of 17 tested intervals moved the arrival across the first winter. At the other 16, both villages welcomed the family before freeze.
 
 Times are simulation seconds. The [read-only report](../Browser/campaign-review.mjs) checks each recording against the simulation and evaluates winter **before** an ice order. Safe means no hard nights forecast for the rest of that winter. Surplus may still be worth gathering. In the other Long lots completion all 11 ice orders also came with a safe forecast. Before adding automation, check whether players know when they can stop, and whether stockpiling is a deliberate plan.
 

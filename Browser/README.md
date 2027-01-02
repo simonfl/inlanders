@@ -10,7 +10,11 @@ In [The long lots](http://127.0.0.1:5180/seasons/?level=4), open **Charter** to 
 
 Run `node --experimental-strip-types Browser/campaign-checks.mjs` from the repository root to test the route, save isolation, recovery and the island relief requirement. It uses in-memory saves only.
 
-Run `node --experimental-strip-types Browser/campaign-review.mjs` from the same directory to compare the latest full completion per settlement. The report reads local seasonal journals, verifies replays, and shows order gaps, housing milestones and boat timing in simulation seconds. `alreadySafe` counts ice orders placed while the winter forecast showed no hard nights remaining. A gap may include time watching, planning or skipping ahead. The report cannot tell who played or whether they enjoyed it.
+Run `node --experimental-strip-types Browser/campaign-review.mjs` from the same directory to compare the latest full completion per settlement. The report reads local seasonal journals, verifies replays, and shows order gaps, housing milestones and boat timing in simulation seconds. A gap may include time watching, planning or skipping ahead. The report cannot tell who played or whether they enjoyed it.
+
+- `sixBeds` records when the sixth bed was first ready. `sixHoused` records when six people were actually housed.
+- `inviteWindow` counts seconds before the first pair moved in when either welcome was possible, after all orders at that instant. Winter, shortages and same-tick invitations add no time.
+- `alreadySafe` counts ice orders placed while the winter forecast showed no hard nights remaining.
 
 Run `node --experimental-strip-types Browser/seigneury-review.mjs` to compare the four families without recordings. It swaps cottages between the same two lots in each invitation order. The plans vary the first invitation time in seconds, one ice fishing order and one cedar trip. Of the swaps that change how many site wishes are met, `helped` and `hurt` count how often the better match gained or lost a warm first thaw. See the [campaign review](../docs/CAMPAIGN_REVIEW.md) for the limits of that comparison.
 

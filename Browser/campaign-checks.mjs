@@ -1,6 +1,6 @@
 // Run with node --experimental-strip-types Browser/campaign-checks.mjs.
 import assert from 'node:assert/strict'
-import { reviewRun } from './campaign-review.mjs'
+import { coastalPacing, reviewRun } from './campaign-review.mjs'
 import { fresh } from './client/src/year/game.ts'
 import { freshRoad } from './client/src/year/winterRoad.ts'
 import { reliefFixture } from './campaign-render.mjs'
@@ -134,9 +134,27 @@ data.set(key, first)
 assert.equal(relievedIsland(), false)
 const done = reliefFixture(true)
 assert.deepEqual(reviewRun(JSON.parse(done)), {
-  id: 5, finish: 40, orders: 9, longestGap: 40, sixHoused: 40, tenHoused: 40,
+  id: 5, finish: 40, orders: 9, longestGap: 40, sixBeds: 24, inviteWindow: 16, sixHoused: 40, tenHoused: 40,
   iceOrders: 0, alreadySafe: 0, firstBoat: 40, betweenBoats: 2,
 })
+// One second to invite before freeze, then four seconds after thaw.
+// The closed river must not look like two minutes of player hesitation.
+{
+  const base = freshLots()
+  base.time = 279
+  base.plots[5].building = base.plots[6].building = 'house'
+  Object.assign(base.stock, { food: 40, logs: 40 })
+  const orders = [{ time: 404, at: 0, action: 'invite' }]
+  assert.equal(coastalPacing({ base, orders }, 405).inviteWindow, 5)
+  assert.equal(coastalPacing({ base, orders: [] }, 400).inviteWindow, 1)
+  // Bread still makes the invitation possible when the stores cannot pay.
+  base.stock.food = 0
+  assert.equal(coastalPacing({ base, orders: [] }, 280).inviteWindow, 0)
+  base.plots[7].building = 'oven'
+  base.stock.grain = 2
+  assert.equal(coastalPacing({ base, orders: [] }, 280).inviteWindow, 1)
+  assert.equal(coastalPacing({ base, orders: [{ time: 279, at: 0, action: 'inviteBread' }] }, 280).inviteWindow, 0)
+}
 assert.deepEqual(reviewRun(JSON.parse(first)), { id: 5 })
 assert.throws(() => reviewRun({ ...JSON.parse(done), sum: 'bad' }), /no longer matches/)
 data.set(key, done)

@@ -8,16 +8,18 @@ import { stateChecksum } from './client/src/year/villageSave.ts'
 import { replay } from './client/src/year/game.ts'
 import { roadReplay } from './client/src/year/winterRoad.ts'
 import { seigReplay } from './client/src/year/seigneury.ts'
+import { canWelcome } from './client/src/year/headland.ts'
 import {
-  lotApply, lotHoused, lotReplay, lotTick, lotWinterForecast,
+  lotApply, lotBeds, lotHoused, lotReplay, lotTick, lotWinterForecast,
 } from './client/src/year/longLots.ts'
 
 // Check the outlook BEFORE each ice order, including earlier orders on
 // the same tick. A safe outlook doesn't imply surplus has no further use.
 export function coastalPacing(trace, through) {
   const g = structuredClone(trace.base)
-  const summary = { sixHoused: null, tenHoused: null, iceOrders: 0, alreadySafe: 0 }
+  const summary = { sixBeds: null, inviteWindow: 0, sixHoused: null, tenHoused: null, iceOrders: 0, alreadySafe: 0 }
   const observe = () => {
+    if (lotBeds(g) >= 6) summary.sixBeds ??= g.time
     if (lotHoused(g) >= 6) summary.sixHoused ??= g.time
     if (lotHoused(g) >= 10) summary.tenHoused ??= g.time
   }
@@ -34,6 +36,9 @@ export function coastalPacing(trace, through) {
       observe()
     }
     if (g.time === through) break
+    // Measure elapsed seconds only. A legal welcome followed by an invite
+    // or spending its cost at the same instant adds no time to the window.
+    if (g.population === 4 && canWelcome(g)) summary.inviteWindow++
     lotTick(g)
     observe()
   }
