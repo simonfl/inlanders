@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { rapidsRoute } from './rapids-routes.mjs'
-import { departureReview } from './rapids-review.mjs'
+import { departureReview, islandReview } from './rapids-review.mjs'
 import {
   bridgeDeck, castOff, convoyWalk, dockArrival, followApproach, granaryTrip, landingSpot, rapidsApproach, rapidsShoreZ,
 } from './client/src/year/coast.ts'
@@ -695,6 +695,35 @@ for (const mill of ['gristMill', 'waterMill']) {
   assert.equal(dualWin.tradesDone, 0)
   assert.equal(dualWin.lastHard, 0)
   assert(dualWin.time < canoeWin.time, `Dual-pier Gristmill (${dualWin.time}s) improves over 1-wharf route (${canoeWin.time}s)`)
+
+  // Replay the recorded plan without the trade. Either opening would need
+  // a different source of stone to build the bridge at the same moment.
+  for (const [trace, win] of [[plankTrace, plankWin], [dualTrace, dualWin]]) {
+    const result = islandReview(trace, win)
+    assert.equal(result.sent, win.islandVisit)
+    assert.equal(result.firstBlockedWithoutTrade.action, 'bridge')
+    assert.equal(result.firstBlockedWithoutTrade.time, trace.orders.find(o => o.action === 'bridge').time)
+    assert.match(result.firstBlockedWithoutTrade.issue, /stone/)
+    assert.deepEqual(lotReplay(trace, win.time), win)
+  }
+}
+
+{
+  const base = freshLots('rapids')
+  base.stock.planks = 6
+  const trace = { version: 1, base, orders: [] }
+  const read = time => islandReview(trace, lotReplay(trace, time))
+  assert.equal(read(0), null)
+  trace.orders.push({ at: hearthLot, action: 'islandPlanks', time: 0 })
+  assert.equal(read(2).status, 'in transit')
+  trace.orders.push({ at: hearthLot, action: 'cancel', time: 3 })
+  assert.equal(read(3).status, 'returned without delivery')
+  trace.orders.push({ at: hearthLot, action: 'islandPlanks', time: 3 })
+  const result = read(21)
+  assert.equal(result.time, 3, 'Keep the earlier cancellation even on a same-second retry')
+  assert.equal(result.firstBlockedWithoutTrade, null, 'The player made no later orders')
+  const delivered = lotReplay(trace, 21)
+  assert.match(islandReview({ base: delivered, orders: [] }, delivered).detail, /predates/)
 }
 
 // 6. 25 deterministic exploratory runs verifying exact lotReplay stability

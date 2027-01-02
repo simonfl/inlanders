@@ -2,7 +2,9 @@
 // A mark has second precision, so include all orders at that second.
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {departureReview} from './rapids-review.mjs'
+import {departureReview,islandReview} from './rapids-review.mjs'
+import {chapterLabel} from './client/src/year/levels.ts'
+import {stateChecksum} from './client/src/year/villageSave.ts'
 import {roadReplay} from './client/src/year/winterRoad.ts'
 import {lotPillars,lotReplay,lotYear,lotBridgeBuilt,lotWaterMillType,isRapids} from './client/src/year/longLots.ts'
 import {seigCrossingBuilt,seigHasBonus,seigReplay,seigYear} from './client/src/year/seigneury.ts'
@@ -28,9 +30,8 @@ async function summarize(input){
   const isLots=trace.base.lots===true
   const restore=isSeig?seigReplay:isRoad?roadReplay:isLots?lotReplay:replay
   const end=restore(trace,time)
-  let sum=17
-  for(const c of JSON.stringify(end))sum=(Math.imul(sum,31)+c.charCodeAt(0))>>>0
-  if(sum.toString(16)!==run.sum)throw Error('Replay mismatch for '+id+'. Check the game version and recording.')
+  if(stateChecksum(end)!==run.sum)throw Error('Replay mismatch for '+id+'. Check the game version and recording.')
+  const header=level=>({id,level,chapter:chapterLabel(level),revision:run.revision,from:trace.base.time,through:time})
   if(isSeig){
     const describe=g=>({
       year:seigYear(g),pair:g.families,wishes:g.families.filter(f=>seigHasBonus(g,f)),
@@ -42,7 +43,7 @@ async function summarize(input){
       if(t<trace.base.time)return {time:t,detail:'Before the retained checkpoint'}
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
-    console.log(JSON.stringify({id,level:'seigneury',revision:run.revision,from:trace.base.time,through:time,
+    console.log(JSON.stringify({...header('seigneury'),
       celebrated:end.celebrated||null,arrival:end.arrival??null,...describe(end),retainedOrders:trace.orders,moments},null,2))
     return
   }
@@ -58,8 +59,8 @@ async function summarize(input){
       if(t<trace.base.time)return {time:t,detail:'Before the retained checkpoint'}
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
-    console.log(JSON.stringify({id,level:isRapids(end)?6:end.map==='headland'?5:4,revision:run.revision,from:trace.base.time,through:time,
-      ...(isRapids(end) ? {launched:end.celebrated||null,departure:departureReview(run)} : end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
+    console.log(JSON.stringify({...header(isRapids(end)?6:end.map==='headland'?5:4),
+      ...(isRapids(end) ? {launched:end.celebrated||null,departure:departureReview(run),islandExchange:islandReview(trace,end)} : end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
       ...describe(end),retainedOrders:trace.orders,moments},null,2))
     return
   }
@@ -74,7 +75,7 @@ async function summarize(input){
       if(t<trace.base.time)return {time:t,detail:'Before the retained checkpoint'}
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
-    console.log(JSON.stringify({id,level:3,revision:run.revision,from:trace.base.time,through:time,
+    console.log(JSON.stringify({...header(3),
       rescue:end.celebrated||null,arrival:end.arrival,forecast:end.convoyStores,
       ...describe(end),retainedOrders:trace.orders,moments},null,2))
     return
@@ -99,7 +100,7 @@ async function summarize(input){
       jobs:g.jobs.map(j=>j.what),guests:homes(g),hall:g.hall,owed:{food:g.hunger,logs:g.cold},
       nearby:trace.orders.filter(o=>Math.abs(o.time-t)<=10)}
   })
-  console.log(JSON.stringify({id,level:end.upriver?2:1,revision:run.revision,from:trace.base.time,through:time,
+  console.log(JSON.stringify({...header(end.upriver?2:1),
     served:end.celebrated||null,menu:end.meal,hall:end.hallAt,forecast:end.supperStores,
     retainedThroughSupper:counts(orders),retainedAfterFirstThaw:counts(orders.filter(o=>o.time>=540)),moments},null,2))
 }

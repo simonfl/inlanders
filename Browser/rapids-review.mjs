@@ -1,5 +1,32 @@
-import { isConvoy, lotReplay, lotWinterForecast } from './client/src/year/longLots.ts'
-import { convoyChoices, convoyOffer, loadedConvoy } from './client/src/year/rapids.ts'
+import { isConvoy, isIslandReturn, lotAdvance, lotApply, lotIssue, lotReplay, lotWinterForecast } from './client/src/year/longLots.ts'
+import { convoyChoices, convoyOffer, islandVisitJob, loadedConvoy } from './client/src/year/rapids.ts'
+
+// Could the *same* orders still have been placed at the same times without
+// the islanders? Preserve earlier cancellations and re-run automatic work.
+// This cannot tell us which other plan a player would have chosen.
+export function islandReview(trace, end) {
+  const index = trace.orders.findLastIndex(o => o.time <= end.time && isIslandReturn(o.action))
+  if (!end.islandVisit) {
+    if (islandVisitJob(end)) return { status: 'in transit' }
+    if (index >= 0 || islandVisitJob(trace.base)) return { status: 'returned without delivery' }
+    return null
+  }
+  const receipt = { status: 'delivered', sent: end.islandVisit }
+  if (index < 0) return { ...receipt, detail: 'Order predates the retained checkpoint' }
+
+  const { time } = trace.orders[index]
+  const village = lotReplay({ ...trace, orders: trace.orders.slice(0, index) }, time)
+  const through = end.celebrated || end.time
+  for (const order of trace.orders.slice(index + 1)) {
+    if (order.time > through) break
+    lotAdvance(village, order.time - village.time)
+    if (!lotApply(village, order)) {
+      return { ...receipt, time, through, firstBlockedWithoutTrade: { ...order, issue: lotIssue(village, order) } }
+    }
+    if (isConvoy(order.action)) break
+  }
+  return { ...receipt, time, through, firstBlockedWithoutTrade: null }
+}
 
 // A mark describes the end of its second. The decision needs the state
 // before dispatch, including a barge ordered earlier that same second.

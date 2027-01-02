@@ -22,6 +22,8 @@ Use **Mark** to flag a moment. In PowerShell, pass the recording filename withou
 
 For Sault-au-Moulin (chapter 4, `level=6`), `departure` reconstructs the choice immediately before dispatch, including any trade ordered earlier in the same second. It compares both loads with staying home, reports what blocked an alternative and gives the winter forecasts assuming no further orders. `readyNoticeAt` is null if the recording lacks that event. The time since the previous order can include deliveries, inspection and fast-forwarding.
 
+`islandExchange` checks what the trade from Pointe enabled. After delivery it replays the same orders without that exchange up to the convoy or the last recorded second. `firstBlockedWithoutTrade` identifies the first order that could no longer be placed on time. A null result there means the same orders were still legal, even if stock or winter outcomes differed. A null `islandExchange` means no trip appears in the retained record. It cannot tell us whether the player saw the offer.
+
 For isolated review, use a separate browser profile and `/seasons/?test` or append a level number as in `/seasons/?test&level=6`. This suppresses uploads and still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run the rules and local recovery checks from the repository root with Node 24.
 
 ```powershell
