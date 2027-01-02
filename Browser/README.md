@@ -10,6 +10,8 @@ Run `node --experimental-strip-types Browser/campaign-checks.mjs` from the repos
 
 Run `node --experimental-strip-types Browser/campaign-review.mjs` from the same directory to compare the latest full completion per settlement. The report reads local seasonal journals, verifies replays, and shows order gaps, housing milestones and boat timing in simulation seconds. `alreadySafe` counts ice orders placed while the winter forecast showed no hard nights remaining. A gap may include time watching, planning or skipping ahead. The report cannot tell who played or whether they enjoyed it.
 
+Run `node --experimental-strip-types Browser/seigneury-review.mjs` to compare the four families without recordings. It swaps cottages between the same two lots in each invitation order. The plans vary the first invitation time in seconds, one ice fishing order and one cedar trip. Of the swaps that change how many site wishes are met, `helped` and `hurt` count how often the better match gained or lost a warm first thaw. See the [campaign review](../docs/CAMPAIGN_REVIEW.md) for the limits of that comparison.
+
 In [Sault-au-Moulin](http://127.0.0.1:5180/seasons/?level=6), tap **Falls** to compare the two mills and **Convoy** to see what each voyage needs. The portage reaches the far bank from the start. Build a mill, span the gorge, house ten neighbors and send **one** cargo. Compare what stays home before casting off. The first chance to sail pauses the clock. You can keep preparing or tend the village after departure.
 
 On this configured Windows laptop, run `./Browser.ps1 Status` from the repository root. Use `./Browser.ps1 Start` if stopped. For a changed build run Stop, Build and Start in that order. Check **Village** for the build ID. The launcher needs the project-local tools described below.
@@ -18,12 +20,12 @@ The first online visit installs an offline copy. Wait for **Ready offline** befo
 
 Use **Mark** to flag a moment. In PowerShell, pass the recording filename without its extension to `node Browser/year-summary.mjs <id>`. Files are in `artifacts/browser/years/`. Pass several IDs to review a batch. A failed replay reports the ID and sets a failing exit code while the other recordings still run. The summary verifies replay and shows stocks, jobs and nearby orders at each mark. It includes every order in the marked second. Once a long recording rolls forward, only the retained interval can be reconstructed. Order counts use simulation time and do not measure player attention.
 
-For Level 6, `departure` reconstructs the choice immediately before dispatch, including any trade ordered earlier in the same second. It compares both loads with staying home, reports what blocked an alternative and gives the winter forecasts assuming no further orders. `readyNoticeAt` is null if the recording lacks that event. The time since the previous order can include deliveries, inspection and fast-forwarding.
+For Sault-au-Moulin (chapter 4, `level=6`), `departure` reconstructs the choice immediately before dispatch, including any trade ordered earlier in the same second. It compares both loads with staying home, reports what blocked an alternative and gives the winter forecasts assuming no further orders. `readyNoticeAt` is null if the recording lacks that event. The time since the previous order can include deliveries, inspection and fast-forwarding.
 
 For isolated review, use a separate browser profile and `/seasons/?test` or append a level number as in `/seasons/?test&level=6`. This suppresses uploads and still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run the rules and local recovery checks from the repository root with Node 24.
 
 ```powershell
-foreach ($suite in 'season','upriver','road','lots','headland','rapids','seigneury','checkpoint','gesture') {
+foreach ($suite in 'season','upriver','road','lots','headland','rapids','seigneury','checkpoint','gesture','campaign') {
     node --experimental-strip-types "Browser/$suite-checks.mjs"
     if ($LASTEXITCODE) { throw "$suite checks failed" }
 }

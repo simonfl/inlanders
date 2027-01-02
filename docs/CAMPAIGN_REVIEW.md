@@ -82,6 +82,23 @@ At 375 × 630 Castor placed the west wharf, restarted the isolated settlement an
 
 We considered rewarding the winter rescue with iron runners at La Seigneurie. In memory, we charged four planks and two logs for either six seconds off each round trip or extra cargo. Vigie found every scripted non-Voyageur pair could buy the upgrade, and the cargo variant copied the Voyageurs' main advantage. Castor separately tried waiting before dispatch and then taking every available cedar trip. With immediate dispatch, the six ordered pairs without Voyageurs already reached a warm thaw. Faster trips raised their remaining logs from 3–11 to 15–25. The upgrade rescued late starts, too. It made winter more forgiving where Simon had wanted more challenge. **Drop the runners.** Keep practicing sled scheduling across the two chapters, and let the family choice determine the advantage.
 
+### Do the families need their favorite lots?
+
+**Usually they can manage without them.** Vigie found placements that satisfied both wishes for every pair while leaving the best field and fishing site open. In a separate simulation five of six pairs achieved a warm first thaw with both wishes missed. Even away from the waterfront, Voyageurs bring home six stone per trip. In the 84 seconds founders spend hauling stone, Voyageurs can bring home all the stone and a load of cedar.
+
+Castor [swapped the same two cottage sites](../Browser/seigneury-review.mjs) while keeping the invitation order and the other buildings fixed. Each plan covers 12 invitation orders × 30 placements, including the swaps. A pier provides food. The village builds a sawmill only if neither family saws planks. Of 180 swaps, 112 change how many wishes are met.
+
+| Winter plan | Warm first thaws out of 360 | More wishes turned a loss into a win | More wishes turned a win into a loss |
+| --- | ---: | ---: | ---: |
+| Haul cedar after the crossing | 236 | 13 | 13 |
+| Same, invite the first pair five seconds later | 348 | 0 | 0 |
+| Haul cedar and fish once through the ice | 348 | 0 | 0 |
+| Fish once and skip cedar | 198 | 42 | 0 |
+
+The clock can outweigh the land. Millers at Mill Flat followed by Carpenters at Pine Point missed the final meal by one food. Inviting the Millers at second 105 instead of 100 put their arrival just after the meal at 120. That saved exactly one food. The player can also fix it by fishing once. The same two sites can have different walking times, so a swap measures the overall decision, including arrival timing.
+
+**Keep the recovery option.** A useful site can save a trip, yet a player who can spare a trip has little reason to care where the cottage goes. The comparison measures four specific plans. It tells us nothing about how satisfying it is to choose a family. If the finale still feels too easy after human play, try making the best waterfront lot double as the best fishing site. Would the player give it up for the Voyageurs?
+
 ## What we checked
 
 - **Recorded play.** Castor checked 78 local journals by replay and checksum on the fixed build. 43 matched, including 14 completions across all six classic chapters. The two La Seigneurie journals used earlier rules. Exclude incompatible replays. These are local recordings, not a count of unique players or a controlled study.
