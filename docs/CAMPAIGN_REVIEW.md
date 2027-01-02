@@ -88,6 +88,20 @@ Castor compared the same three scripted strategies at five decision intervals (1
 
 At 375 × 630 Castor placed the west wharf, restarted the isolated settlement and placed a sheltered house instead. Both previews showed the cost and both spent exactly four planks. A restored victory led to the new island offer at the falls. Human interest in that trip is still open.
 
+### When to take a job back
+
+**Pointe can save every tree.** Put the wharf on the west shelf. Fish in the east, trade food for building materials, build a quarry and trade stone for winter logs. Three scripted runs made the same first 20 decisions, then varied when to automate fishing. All housed ten, sent two repair boats and stayed warm and fed.
+
+| East cove | First relief | Second relief | Fishing orders including ice |
+| --- | ---: | ---: | ---: |
+| Fish by hand throughout | 468s | 1,020s | 39 |
+| Order the pier 34 seconds before freeze | 654s | 1,020s | 17 |
+| Order it just after the first boat | 468s | 1,026s | 20 |
+
+With 34 seconds left, one hand catch takes 18 seconds. The pier needs 22 to build and another 16 to load its first catch. The preview now shows when that catch has to wait for spring. These results reflect one decision every six seconds. In phone-sized Chrome we used the actual controls for each fork and replayed the other orders.
+
+**Sault brings back a skill from Two shores.** With a gristmill at the falls, a regular sawmill stops taking automatic orders once stores reach 12 planks. The raft needs 16. In 68 simulations with two fishing piers and a quarry, waiting for the raft stalled every time. One manual batch finished the planks in all 68. We varied the decision interval from four to twenty seconds, with and without a wheat field and the island trade. The convoy now links to the sawmill when that final batch is available. The player can still switch cargoes.
+
 ### Two continuous runs through the recommended order
 
 On `925ff00` / `ECA2822EB126`, we played two overlapping halves in separate 402 × 681 Chrome profiles using the regular controls. These are agent observations. Simon has yet to try the revised route.

@@ -53,6 +53,7 @@ import {
   lotQty,
   lotSalvage,
   lotSawReserve,
+  lotSawTarget,
   lotSeason,
   lotSeasons,
   lotTick,
@@ -976,7 +977,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           : 'Replants in spring · ' + lotGrainYield(i, game) + ' grain'
       }
       if (p.building === 'mill') {
-        return (p.autoSaw ? 'Auto-saw ON (to 12, keep ' + lotSawReserve(game) + ' logs)' : 'Manual batches only') + ' · ' + hubTag(i)
+        return (p.autoSaw ? 'Auto-saw ON (to ' + lotSawTarget + ', keep ' + lotSawReserve(game) + ' logs)' : 'Manual batches only') + ' · ' + hubTag(i)
       }
       if (p.building === 'quarry') {
         return (p.rest ? 'Paused · ' : p.brace ? 'Shored · 6 stone (4 planks at 8+)' : 'Auto · 3 stone/run') + ' · ' + hubTag(i)
@@ -1335,7 +1336,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       sub = why || '2 logs · ' + ((water ? 10 : 14) + 2 * lotWalk(game, i)) + 's'
     } else if (a === 'autoSaw') {
       title = 'Start auto-saw'
-      sub = 'Keep ' + (p.building === 'waterMill' ? 16 : 12) + ' planks, protect fuel'
+      sub = 'Keep ' + (p.building === 'waterMill' ? 16 : lotSawTarget) + ' planks, protect fuel'
     } else if (a === 'stopSaw') {
       const batch = lotBusy(game, i)
       title = batch ? 'Finish then stop' : 'Stop auto-saw'

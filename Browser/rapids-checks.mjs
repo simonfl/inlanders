@@ -567,6 +567,39 @@ for (const mill of ['gristMill', 'waterMill']) {
   }
 }
 
+// The gristmill can leave the last batch to a regular sawmill. Waiting
+// won't load the raft. One deliberate order does, without changing policy.
+for (const planks of [12, 14]) {
+  const g = freshLots('rapids')
+  g.population = 10
+  for (const at of [3, 9, 10, 13]) g.plots[at].building = 'house'
+  g.plots[rapidsSpanLot].building = 'bridge'
+  g.plots[rapidsChuteLot].building = 'gristMill'
+  Object.assign(g.plots[4], { building: 'mill', autoSaw: true })
+  Object.assign(g.plots[12], { building: 'quarry', brace: true })
+  Object.assign(g.stock, { planks, stone: 18, logs: 12, food: 30 })
+  lotAdvance(g, 30)
+  assert.equal(g.stock.planks, planks)
+  assert.deepEqual(launchOptions(g), [])
+  const job = convoyWork(g)
+  assert.equal(job.at, 4)
+  assert.match(job.detail, /below 12 planks/)
+  for (const stock of [{ food: 9 }, { logs: 11 }, { stone: 11 }, { planks: 10 }]) {
+    const short = structuredClone(g)
+    Object.assign(short.stock, stock)
+    assert.notEqual(convoyWork(short)?.at, 4)
+  }
+  const shoring = structuredClone(g)
+  shoring.stock.stone = 12
+  assert.equal(convoyWork(shoring)?.at, 12)
+  assert.ok(lotApply(g, { at: job.at, action: 'saw' }))
+  assert.equal(convoyWork(g), undefined)
+  lotAdvance(g, 22)
+  assert.deepEqual(launchOptions(g), ['sendTimberRaft'])
+  assert.equal(convoyWork(g), undefined)
+  assert.equal(g.plots[4].autoSaw, true)
+}
+
 // 5b. Paid Île aux Pommiers return visit (Pointe -> Sault): prices, home reserve,
 // exact 2s+14s freeze cutoff, loaded-at-freeze delivery, abort refund, cancel/switch,
 // simultaneous convoy safety, no tradesDone inflation, and counterfactual routes.

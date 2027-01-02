@@ -715,6 +715,11 @@ export function lotFoodTarget(g: LotGame) {
   return Math.max(normal, provisions + g.population)
 }
 
+// Ordinary sawmills stop below the raft's cargo requirement. The water
+// sawmill has a separate standing order for the full shipment.
+export const lotSawTarget = 12
+export const lotQuarryTarget = 18
+
 export function lotSawReserve(g: LotGame) {
   return lotSeason(g) < 2 ? 4 : lotNeeds(g).winterLogs
 }
@@ -1041,7 +1046,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     note(g, lotPlans[p.building!].name + (p.rest ? ' · paused' : ' · resumed'))
   } else if (action === 'autoSaw' || action === 'stopSaw') {
     p.autoSaw = action === 'autoSaw'
-    const cap = p.building === 'waterMill' ? 16 : 12
+    const cap = p.building === 'waterMill' ? 16 : lotSawTarget
     const label = p.building === 'waterMill' ? 'Water sawmill' : 'Sawmill'
     note(g, p.autoSaw ? label + ' · Auto-saw on (keeping ' + cap + ' planks, protecting winter fuel)' : label + ' · manual batches only')
   } else if (action === 'hold' || action === 'release') {
@@ -1234,13 +1239,13 @@ function automateLots(g: LotGame) {
         break
       }
       case 'quarry':
-        if (g.stock.stone < 18) {
+        if (g.stock.stone < lotQuarryTarget) {
           const shore = !!p.brace && g.stock.planks >= 8
           startJob(g, i, 'auto', shore ? 'Shored quarrying' : 'Quarrying', 'chisel', 18, shore ? { planks: 4 } : {}, { stone: shore ? 6 : 3 })
         }
         break
       case 'mill':
-        if (p.autoSaw && g.stock.planks < 12 && g.stock.logs >= lotSawReserve(g) + 2) {
+        if (p.autoSaw && g.stock.planks < lotSawTarget && g.stock.logs >= lotSawReserve(g) + 2) {
           startJob(g, i, 'auto', 'Auto-sawing', 'saw', 14, { logs: 2 }, { planks: 4 })
         }
         break

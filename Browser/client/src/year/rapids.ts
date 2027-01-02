@@ -14,7 +14,9 @@ import {
   lotIssue,
   lotPrice,
   lotQty,
+  lotQuarryTarget,
   lotSawReserve,
+  lotSawTarget,
   lotSeason,
   lotSitesFor,
   lotWaterMillType,
@@ -209,8 +211,17 @@ export function convoyWork(g: LotGame, islandEligible = false) {
   if (lotHoused(g) < 10 || !lotHasWaterPower(g) || launchOptions(g).length) return
   const raft = lotPrice('sendTimberRaft', g, rapidsLandingLot)
   const quarry = g.plots.findIndex(p => p.building === 'quarry' && p.brace && !p.rest)
-  if (quarry !== -1 && g.stock.planks < raft.planks! && g.stock.stone >= raft.stone!) {
+  if (quarry !== -1 && g.stock.planks < raft.planks! && g.stock.stone >= raft.stone! && g.stock.stone < lotQuarryTarget) {
     return { at: quarry, label: 'Quarry orders', detail: 'Shoring can use 4 planks per trip.' }
+  }
+  // With the falls grinding grain, the ordinary sawmill can sit idle
+  // forever just short of the raft. Keep the last batch a player order.
+  if (lotWaterMillType(g) === 'gristMill' && g.stock.planks >= lotSawTarget && g.stock.planks < raft.planks! &&
+      g.stock.food >= g.population && g.stock.stone >= raft.stone! && !g.jobs.some(j => j.gain.planks)) {
+    const mill = g.plots.findIndex((p, at) => p.building === 'mill' && p.autoSaw && !lotIssue(g, { at, action: 'saw' }))
+    if (mill !== -1 && g.stock.logs >= raft.logs! + lotPrice('saw', g, mill).logs!) {
+      return { at: mill, label: 'Sawmill orders', detail: 'Auto-saw only runs below ' + lotSawTarget + ' planks. Saw one batch for the raft.' }
+    }
   }
   const saw = g.plots.findIndex(p => p.autoSaw && (p.building === 'mill' || p.building === 'waterMill'))
   const auto = saw !== -1 && !lotIssue(g, { at: saw, action: 'stopSaw' })
