@@ -141,15 +141,36 @@ export async function check({url,call,value,folder,sleep}){
       const rect=await value("document.querySelector('canvas').getBoundingClientRect().toJSON()")
       const frame=async (x,y,w,h)=>(await call('Page.captureScreenshot',{format:'png',clip:{
         x:rect.x+x*rect.width,y:rect.y+y*rect.height,width:w*rect.width,height:h*rect.height,scale:1}})).data
+      // Chrome can round an unchanged composited channel up or down by one.
+      // Compare decoded pixels so that noise cannot pass as wind or water.
+      const changedPixels=async frames=>{
+        const [a,b]=await Promise.all(frames.map(async png=>{
+          const img=new Image()
+          img.src='data:image/png;base64,'+png
+          await img.decode()
+          const {width,height}=img
+          const ctx=new OffscreenCanvas(width,height).getContext('2d')
+          ctx.drawImage(img,0,0)
+          return ctx.getImageData(0,0,width,height).data
+        }))
+        if(a.length!==b.length)throw Error('Crop dimensions changed')
+        let count=0
+        for(let i=0;i<a.length;i+=4){
+          if(Math.abs(a[i]-b[i])>1||Math.abs(a[i+1]-b[i+1])>1||Math.abs(a[i+2]-b[i+2])>1)count++
+        }
+        return count
+      }
       const compare=async reduced=>{
         await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]})
         await sleep(900)
-        const photos=async()=>[await frame(.04,.21,.26,.37),await frame(.53,.82,.45,.17)]
+        const photos=async()=>[await frame(.04,.21,.26,.37),await frame(.36,.8,.62,.19)]
         const a=await photos()
         await sleep(1250)
         const b=await photos()
-        assert.equal(a[0]===b[0],reduced,'wind in crowns')
-        assert.equal(a[1]===b[1],reduced,'current along coast')
+        for(const [i,part] of ['wind in crowns','current along coast'].entries()){
+          const pixels=await value('('+changedPixels.toString()+')('+JSON.stringify([a[i],b[i]])+')')
+          assert(Number.isInteger(pixels)&&(reduced?pixels===0:pixels>0),part+' (reduced='+reduced+', changed pixels='+pixels+')')
+        }
       }
       await compare(true)
       await compare(false)
