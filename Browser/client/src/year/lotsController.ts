@@ -45,6 +45,7 @@ import {
   lotNeeds,
   lotNightFuel,
   lotOptions,
+  lotPierPreview,
   lotPillars,
   lotPillarsDone,
   lotPlans,
@@ -490,7 +491,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     sheet(rapids ? 'Lower basin' : 'Two coves', '<p>' + catchStatus(game) +
       (rapids ? '</p><p class="fine">The west eddy has more fish. At a wharf, trade ' + bargeDeal() + '.</p>' +
         (!game.celebrated && !game.islandVisit && !islandHelp && !islandVisitJob(game) ? '<p class="fine">' + unlockHint + '</p>' : '') :
-        '</p><p class="fine">Each pier adds 4 fish at refill. A wharf lets you trade. Dismantle either to change plans.</p>'),
+        '</p><p class="fine">Piers add 4 fish each refill. Export food, stone or logs at a wharf. Dismantle either to change plans.</p>'),
       [...choices, ...(islandWaiting() ? [islandButton()] : []), back()])
   }
 
@@ -1164,8 +1165,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       : 'Auto-grind wheat for food. Get planks from a sawmill or wharf.'
     if (rapids && b === 'wharf') return 'Trade ' + bargeDeal() + ' · replaces fishing here'
     if (headland && b === 'wharf') {
-      return 'Trade logs, stone or food · gives up ' + lotFishYield(game, i) + ' food/trip here' +
-        (sites[i].naturalQuay ? ' · stone shelf saves 6 stone' : '')
+      return 'Trade ' + bargeDeal() + ' · gives up ' + lotFishYield(game, i) + ' food/trip' +
+        (sites[i].naturalQuay ? ' · saves 6 stone' : '')
     }
     if (b === 'granary') {
       const imp = granaryImpact(i)
@@ -1218,16 +1219,13 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return sites[i].fertile ? 'Wheat field · Rich loam! Yields 14 grain per harvest' : 'Wheat field · Yields 10 grain per harvest'
     }
     if (b === 'pier') {
+      const { interval, afterThaw } = lotPierPreview(game, i)
+      const rate = lotFishYield(game, i, true) + ' food every ' + interval + 's'
+      const work = (afterThaw ? 'First catch after thaw' : 'Auto') + ' · up to ' + rate
       const otherPier = (headland || rapids) && game.plots.some((pl, idx) =>
         idx !== i && (pl.building === 'pier' || lotBusy(game, idx)?.plan === 'pier'))
-      if (headland || rapids) return lotFishYield(game, i) + ' food/trip · +4 fish next refill' +
-        (otherPier ? ' · last cove, dismantle a pier to trade' : sites[i].naturalQuay ? ' · uses the natural quay' : '')
-      return (
-        'Fishing pier · Auto-catches +' +
-        lotFishYield(game, i, true) +
-        ' food/run' +
-        (sites[i].shoal ? ' (rich shoal cove!)' : '')
-      )
+      return work + ' · +4 fish next refill' +
+        (otherPier ? ' · last cove, remove a pier to trade' : sites[i].naturalQuay ? ' · uses the natural quay' : '')
     }
     return base
   }
@@ -1259,8 +1257,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         extra = ' · 2× speed'
       } else if (b === 'field' && sites[i].fertile) {
         extra = ' · 14 grain'
-      } else if (b === 'pier') {
-        extra = ' · +' + lotFishYield(game, i, true) + ' food'
+      } else if (b === 'pier' && !confirming) {
+        const { interval, afterThaw } = lotPierPreview(game, i)
+        extra = afterThaw ? ' · fish\u00a0in\u00a0spring' : ' · ' + lotFishYield(game, i, true) + '\u00a0food/' + interval + 's'
       }
       // Keep both recipes visible even when we can't afford the wheel yet.
       // The construction price is shared and shown above the choices.

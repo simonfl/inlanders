@@ -611,6 +611,28 @@ export function lotGrainYield(at: number, g?: LotGame) {
   return sites[at].fertile ? 14 : 10
 }
 
+// Workloads in seconds. A catch loaded on the freeze tick can still be brought home.
+const buildWork = 14
+const pierWork = 12
+const autoRest = 12
+
+export function lotPierPreview(g: LotGame, at: number) {
+  let walk = lotWalk(g, at)
+  const build = 2 * walk + buildWork
+  // Construction keeps its original route. A granary ready when the pier
+  // opens can shorten the first fishing trip, even on the same tick.
+  for (const j of g.jobs) {
+    if (j.plan === 'granary' && 2 * j.walk + j.work - j.age <= build) {
+      walk = Math.min(walk, lotWalk(g, at, j.at))
+    }
+  }
+  const day = lotDay(g)
+  return {
+    interval: 2 * walk + pierWork + autoRest,
+    afterThaw: 280 - day < build + walk + pierWork || (day >= 200 && !g.catchLeft),
+  }
+}
+
 export function lotFishYield(g: LotGame, at: number, includePending = false) {
   const sites = lotSitesFor(g)
   if (g.map === 'headland') return sites[at].shoal ? 7 : 4
@@ -1110,7 +1132,7 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
     if (!g.boats && !isRapids(g)) note(g, 'La Fête des Côtes · Parish chartered!')
   } else {
     const b = action as LotBuilding
-    startJob(g, at, 'build', 'Building ' + lotBuildingName(g, at, b).toLowerCase(), 'hammer', b === 'bridge' ? 16 : 14, lotPrice(b, g, at), {}, b)
+    startJob(g, at, 'build', 'Building ' + lotBuildingName(g, at, b).toLowerCase(), 'hammer', b === 'bridge' ? 16 : buildWork, lotPrice(b, g, at), {}, b)
   }
   return true
 }
@@ -1149,7 +1171,7 @@ function finishJob(g: LotGame, j: LotJob) {
   if (j.what === 'Baking') g.totalBread += 6
   if (j.what === 'Grinding') g.totalBread += 8
   if (j.what === 'Harvesting') p.ripe = 0
-  if (j.kind === 'auto') p.next = g.time + (j.what === 'Logging' ? 16 : 12)
+  if (j.kind === 'auto') p.next = g.time + (j.what === 'Logging' ? 16 : autoRest)
   const first = Object.entries(j.gain)[0]
   if (first) note(g, first[1] + ' ' + first[0] + ' to ' + sites[j.hub].name.split(' ')[0] + ' · ' + lotNames[j.id])
 }
@@ -1197,7 +1219,7 @@ function automateLots(g: LotGame) {
         if (!foodWorkWait(g, p)) {
           const food = Math.min(lotFishYield(g, i), g.catchLeft)
           g.catchLeft -= food
-          startJob(g, i, 'auto', 'Fishing', 'paddle', 12, {}, { food })
+          startJob(g, i, 'auto', 'Fishing', 'paddle', pierWork, {}, { food })
         }
         break
       case 'field':

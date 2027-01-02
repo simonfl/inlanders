@@ -28,6 +28,7 @@ import {
   lotNeeds,
   lotNightFuel,
   lotOptions,
+  lotPierPreview,
   lotPillars,
   lotPillarsDone,
   lotReplay,
@@ -191,6 +192,46 @@ function makeRunner(stockOverride = {}) {
   assert.equal(lotFrozen(dis.g), true)
   assert.ok(lotOptions(dis.g, 1).includes('remove'), 'Pier should be dismantlable in winter to prep cove for Wharf')
   dis.checkReplay()
+}
+
+// A pier frees up orders, but won't always beat a hand catch before the ice.
+{
+  const east = freshLots('headland')
+  east.time = 242
+  east.stock.logs = 10
+  east.stock.food = 14
+  for (const delay of [0, 1]) {
+    const g = structuredClone(east)
+    g.time += delay
+    assert.deepEqual(lotPierPreview(g, 2), { interval: 32, afterThaw: !!delay })
+    assert.equal(lotIssue(g, { at: 2, action: 'fish' }), null)
+    assert.ok(lotApply(g, { at: 2, action: 'pier' }))
+    lotAdvance(g, 285 - g.time)
+    assert.equal(g.stock.food, delay ? 14 : 18)
+  }
+  east.catchLeft = 0
+  assert.equal(lotPierPreview(east, 2).afterThaw, true)
+  east.time = 199
+  assert.equal(lotPierPreview(east, 2).afterThaw, false)
+
+  const west = freshLots()
+  west.time = 237
+  west.stock.planks = 20
+  west.stock.stone = 20
+  west.stock.logs = 20
+  assert.equal(lotPierPreview(west, 1).afterThaw, true)
+  assert.ok(lotApply(west, { at: 6, action: 'granary' }))
+  assert.deepEqual(lotPierPreview(west, 1), { interval: 32, afterThaw: false })
+
+  const eddy = freshLots('rapids')
+  const { interval } = lotPierPreview(eddy, 1)
+  assert.ok(lotApply(eddy, { at: 1, action: 'pier' }))
+  lotAdvance(eddy, 24)
+  assert.equal(lotBusy(eddy, 1)?.what, 'Fishing')
+  lotAdvance(eddy, interval - 1)
+  assert.ok(!lotBusy(eddy, 1))
+  lotTick(eddy)
+  assert.equal(lotBusy(eddy, 1)?.what, 'Fishing')
 }
 
 // The winter target in the HUD isn't the point where producers restart.
