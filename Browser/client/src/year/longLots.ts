@@ -931,6 +931,16 @@ export function lotOptions(g: LotGame, at: number): LotAction[] {
   return builds
 }
 
+// Prices and free hands can change while a plan is open. Don't offer a
+// second copy of a unique building or project more beds than the village allows.
+export function lotBuildLimit(g: LotGame, action: LotAction) {
+  if (action === 'house' && lotBeds(g) + 2 * g.jobs.filter(j => j.plan === 'house').length >= 12) return 'Twelve beds are enough'
+  if ((action === 'mill' || action === 'hall' || action === 'wharf') && (lotBuilt(g, action) || g.jobs.some(j => j.plan === action))) {
+    return 'Already built'
+  }
+  return null
+}
+
 export function lotIssue(g: LotGame, o: LotOrder): string | null {
   const { at, action } = o
   if (!lotOptions(g, at).includes(action)) return 'Choose another site.'
@@ -979,10 +989,8 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
   }
   if (action === 'ice' && lotYearLength - lotDay(g) < 2 * lotWalk(g, at) + 14) return 'Thaw approaching'
   if (action === 'field' && lotSeason(g) > 1) return 'Plant in spring or summer'
-  if (action === 'house' && lotBeds(g) + 2 * g.jobs.filter(j => j.plan === 'house').length >= 12) return 'Twelve beds are enough'
-  if ((action === 'mill' || action === 'hall' || action === 'wharf') && (lotBuilt(g, action) || g.jobs.some(j => j.plan === action))) {
-    return 'Already built'
-  }
+  const limit = lotBuildLimit(g, action)
+  if (limit) return limit
   if (isTrade(action) || isIslandReturn(action)) {
     const walk = at === hearthLot ? 2 : lotWalk(g, at)
     if (lotFrozen(g)) return 'River frozen until spring'

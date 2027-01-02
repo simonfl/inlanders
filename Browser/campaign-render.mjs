@@ -53,6 +53,20 @@ export async function checkJourney({ url, call, value, wait, click }) {
   assert.equal(await value('(' + prepare.toString() + ')(' + JSON.stringify(orders.slice(0, i + 1)) + ')'), true)
   const stock = await value('inlandersYear.observe().stock')
   assert(stock.planks >= 6)
+  // Compare the two uses of the six planks. Inspecting the bridge before
+  // we have stone and planning a quarry must leave the island payment intact.
+  await click('[data-site="7"]')
+  await click('#actions [data-action="bridge"]')
+  const plan = 'document.querySelector("#actions [data-confirm-plan]")'
+  assert.equal(await value(plan + '.disabled'), true)
+  assert.match(await value(plan + '.innerText'), /6 planks \+ 4 stone · Short 4 stone/)
+  await click('[data-site="12"]')
+  await click('#actions [data-action="quarry"]')
+  assert.equal(await value(plan + '.disabled'), false)
+  assert.match(await value('document.getElementById("title").innerText'), /3 stone/)
+  await click('#actions button:last-child')
+  assert.equal(await value('!!' + plan), false)
+  assert.deepEqual(await value('inlandersYear.observe().stock'), stock)
   await click('#menu')
   const index = await value('[...document.querySelectorAll("#sheet > button")].findIndex(b=>b.innerText.includes("St. Lawrence map"))')
   assert(index >= 0)

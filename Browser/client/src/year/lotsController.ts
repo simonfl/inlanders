@@ -25,6 +25,7 @@ import {
   lotBeds,
   lotHoused,
   lotBuildingName,
+  lotBuildLimit,
   lotBuilt,
   lotBusy,
   lotCharterReady,
@@ -983,7 +984,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       if (headland || rapids) return (s.naturalQuay ? 'Natural quay · ' : '') + lotFishYield(game, i) + ' food/pier trip · ' + game.catchLeft + ' fish shared'
       return (s.shoal ? 'Sheltered shoal cove (+6 food/pier) · ' : 'Riverfront · ') + game.catchLeft + ' fish left'
     }
-    if (s.terrain === 'rock') return s.name + ' · ' + hubTag(i)
+    if (s.terrain === 'rock') return 'Quarry site · ' + hubTag(i)
     if (s.terrain === 'woods' && !p.cleared) {
       return (lotFrozen(game) ? 'Snowbound · ' : p.stock + ' logs standing · ') + 'Yard here yields ' + lotYardYield(game, i) + ' logs/run'
     }
@@ -1146,6 +1147,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       )
     }
     const base = lotPlans[b].name + ' · ' + lotPlans[b].info
+    if (b === 'quarry') return 'Cuts 3 stone per trip automatically. Shore up with planks for larger loads.'
     if (b === 'bridge') {
       const { lotsShortened, savedPerTrip } = lotBridgePreview(game)
       return 'Permanent bridge · opens Upper landing' +
@@ -1222,20 +1224,39 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     return base
   }
 
+  // Like Two shores, let players inspect a plan before they can pay.
+  // Only the second tap can order work, at the current price and availability.
+  function planButton(i: number, action: LotBuilding | 'clear', title: string, detail: string, why: string | null) {
+    const confirming = previewAction === action
+    const limited = !!why && !!lotBuildLimit(game, action)
+    const label = confirming || limited ? title : title + '\u00a0›'
+    const btn = button(label, detail, () => {
+      if (confirming) return execute({ at: i, action })
+      if (audioRig.enabled) audioRig.sounds?.cue('select')
+      previewAction = action
+      render()
+    }, confirming ? !!why : limited)
+    btn.dataset.action = action
+    if (confirming) {
+      btn.dataset.confirmPlan = 'true'
+      btn.className = 'primary'
+    } else if (!limited) {
+      btn.dataset.preview = why ? 'later' : 'ready'
+    }
+    return btn
+  }
+
   function actionBtn(i: number, a: LotAction) {
     const p = game.plots[i]
     const o: LotOrder = { at: i, action: a }
     const why = lotIssue(game, o)
-    const isPlan = a in lotPlans
-    // Consistent spatial preview across land, shore, and woods (single-option rock Quarry builds directly).
-    const needsPreview = (isPlan && sites[i].terrain !== 'rock') || a === 'clear'
-
-    if (isPlan) {
+    if (a in lotPlans) {
       const b = a as LotBuilding
-      const costStr = resources(lotPrice(b, game, i))
+      const cost = lotPrice(b, game, i)
+      const costStr = resources(cost)
       const confirming = previewAction === b
       const name = lotBuildingName(game, i, b)
-      const title = confirming ? 'Confirm: Build ' + name : sites[i].terrain === 'rock' ? 'Build ' + name : name
+      const title = confirming ? 'Build ' + name : name
       let extra = ''
       if (b === 'granary') {
         const imp = granaryImpact(i)
@@ -1256,27 +1277,19 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       // Keep both recipes visible even when we can't afford the wheel yet.
       // The construction price is shared and shown above the choices.
       const recipe = b === 'waterMill' ? '2 logs → 6 planks' : b === 'gristMill' ? '2 grain → 8 food · no fuel' : ''
-      const detail = recipe && !confirming ? recipe
+      let detail = recipe && !confirming ? recipe
         : why === 'Everyone is working' ? costStr + ' · no free hands' : why || costStr + extra
-      const btn = button(
-        title,
-        detail,
-        () => {
-          if (needsPreview && !confirming) {
-            previewAction = b
-            render()
-          } else {
-            execute(o)
-          }
-        },
-        !!why
-      )
-      btn.dataset.action = a
-      if (confirming) {
-        btn.dataset.confirmPlan = 'true'
-        btn.className = 'primary'
+      if (confirming && why) {
+        detail = costStr + ' · ' + why
+        if (why.startsWith('Need ')) {
+          const short = Object.entries(cost).flatMap(([k, n]) => {
+            const missing = n - game.stock[k as LotResource]
+            return missing > 0 ? [lotQty(missing, k)] : []
+          }).join(' + ')
+          detail = short === costStr ? 'Need ' + costStr : costStr + ' · Short ' + short
+        }
       }
-      return btn
+      return planButton(i, b, title, detail, why)
     }
 
     let title = ''
@@ -1291,27 +1304,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const lossTags: string[] = []
       if (imp.yards.length) lossTags.push('−1 yard log')
       if (imp.windbreakHouses.length) lossTags.push('−' + imp.windbreakHouses.length + ' windbreak')
-      title = confirming ? 'Confirm: Clear land' : 'Clear land'
+      title = confirming ? 'Clear ' + sites[i].name : 'Clear land'
       sub = why || '+4 logs · opens lot' + (lossTags.length ? ' (' + lossTags.join(', ') + ')' : '')
-      const btn = button(
-        title,
-        sub,
-        () => {
-          if (!confirming) {
-            previewAction = 'clear'
-            render()
-          } else {
-            execute(o)
-          }
-        },
-        !!why
-      )
-      btn.dataset.action = a
-      if (confirming) {
-        btn.dataset.confirmPlan = 'true'
-        btn.className = 'primary'
-      }
-      return btn
+      return planButton(i, a, title, sub, why)
     } else if (a === 'driftwood') {
       title = 'Gather driftwood'
       sub = why || '+2 logs · 26s (coastal fallback)'
@@ -1416,6 +1411,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const i = selected
     const relief = watchedJob?.kind === 'rescue' && watchedJob.at === i ? watchedJob : undefined
     el('title').classList.toggle('letter', !!islandReply && i < 0 && !game.celebrated)
+    el('title').classList.toggle('preview', !!previewAction)
     el('title').textContent = relief
       ? lotNames[relief.id] + ' · ' + (game.jobs.includes(relief) ? 'Relief · ' + relief.what : 'Relief delivered')
       : i < 0
@@ -1483,7 +1479,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
             ...(i === hearthLot && islandWaiting() ? [islandButton()] : []),
             ...(rapids && i === rapidsSpanLot && lotBridgeBuilt(game) ? [goalButton()] : []),
             ...(headland && i === hearthLot ? [goalButton()] : []),
-            button('Back', '', () => {
+            button(previewAction ? 'Cancel plan' : 'Back', '', () => {
               if (confirmRemove) {
                 confirmRemove = false
                 render()

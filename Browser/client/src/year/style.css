@@ -375,6 +375,9 @@ dialog[data-sheet="Parish Charter"] p{margin:7px 0}
 .lots #actions button[data-action=remove]:enabled{--brick:#8a3c27;color:var(--brick)}
 .lots #actions button[data-action=remove].primary:enabled{background:var(--brick);border-color:var(--brick);color:var(--linen)}
 .lots #actions [data-confirm-plan=true]:enabled{background:var(--pine);color:#fff9e9}
+.lots #title.preview::before{content:"Preview";display:inline-block;margin-right:6px;border-radius:4px;padding:2px 5px;background:#f7dfa2;color:#59360c;font-size:11px;font-weight:750}
+.lots #actions [data-preview=later]{color:#705631;border-style:dashed}
+.lots #actions [data-confirm-plan]:disabled{opacity:1;color:#665941;background:#eee8d6;border-color:var(--rim)}
 :is(.lots,.road,.river) button:focus-visible{outline:3px solid #ca7615;outline-offset:-3px}
 :is(.lots,.road,.river) #mark .engraving{width:14px}
 :is(.lots,.road,.river) #activity{gap:6px;align-content:start}
