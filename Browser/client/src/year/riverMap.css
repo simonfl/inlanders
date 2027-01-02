@@ -46,7 +46,7 @@
   border: 1px solid rgba(255, 249, 233, 0.28);
   border-radius: 12px;
   padding: 6px 12px;
-  min-width: 68px;
+  min-width: 72px;
 }
 
 .map-tally b {
@@ -57,6 +57,7 @@
 .map-tally small {
   font: 600 11px/1.2 system-ui, sans-serif;
   color: #e4dec9;
+  white-space: nowrap;
 }
 
 .valley-frame {
@@ -113,16 +114,28 @@
   transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
+.valley-pin.side .pin-dot {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  background: #f5ecd5;
+  color: #6b4b22;
+  border-color: #8c632b;
+  border-style: dashed;
+}
+
 .valley-pin.active .pin-dot {
   background: #ffcf68;
   color: #20372d;
   border-color: #7e4b1c;
+  border-style: solid;
 }
 
 .valley-pin.done .pin-dot {
   background: #204638;
   color: #ffe299;
   border-color: #f6dca1;
+  border-style: solid;
 }
 
 .valley-pin:hover .pin-dot,
@@ -147,46 +160,7 @@
 
 .map-hero {
   margin: 14px 0 12px;
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 10px;
-}
-
-.seigneury-banner {
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  padding: 11px 14px;
-  border-radius: 13px;
-  border: 2px solid #9e6b2b;
-  background: linear-gradient(135deg, #fff8e6, #f4e6c4);
-  color: #20372d;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(126, 75, 28, 0.14);
-}
-
-.seigneury-banner strong {
-  font: 700 17px/1.2 Georgia, serif;
-  color: #1c3a2e;
-}
-
-.seigneury-banner small {
-  font: 500 12px/1.25 system-ui, sans-serif;
-  color: #54452b;
-}
-
-.seigneury-banner:hover,
-.seigneury-banner:focus-visible {
-  border-color: #204638;
-  background: #fffaf0;
-}
-
-@media (max-width: 680px) {
-  .map-hero {
-    grid-template-columns: 1fr;
-  }
+  display: block;
 }
 
 .hero-btn {
@@ -210,8 +184,9 @@
 }
 
 .hero-btn small {
-  font: 500 12.5px/1.25 system-ui, sans-serif;
+  font: 500 12.5px/1.3 system-ui, sans-serif;
   color: #e4d9b8;
+  text-align: center;
 }
 
 .hero-btn:hover,
@@ -261,6 +236,10 @@
 .chapter-card.done {
   border-color: #4f7b68;
   background: #f6f9f2;
+}
+
+.chapter-card.recent {
+  box-shadow: 0 0 0 2px rgba(32, 70, 56, 0.18), 0 4px 12px rgba(32, 55, 45, 0.1);
 }
 
 .chapter-card:active {
@@ -313,6 +292,26 @@
   color: #46534b;
 }
 
+.card-unlock {
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(32, 70, 56, 0.06);
+  font: 500 12px/1.35 system-ui, sans-serif;
+  color: #27463a;
+}
+
+.card-unlock b {
+  font-weight: 700;
+  color: #1a3a2d;
+}
+
+.card-rule {
+  margin: 2px 0 0;
+  font: 600 11.5px/1.3 system-ui, sans-serif;
+  color: #7c5628;
+}
+
 .card-stamp {
   margin: 5px 0 0;
   padding-top: 6px;
@@ -325,6 +324,39 @@
   margin: 1px 0 0;
   font: 500 11.5px/1.3 system-ui, sans-serif;
   color: #7c5628;
+}
+
+.side-section {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-heading {
+  font: 700 11px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b5a3c;
+  padding: 0 2px;
+}
+
+.side-card {
+  width: 100%;
+  border-style: dashed;
+  border-color: #bca579;
+  background: #f9f3e3;
+}
+
+.side-card.done {
+  border-style: solid;
+}
+
+.side-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
 }
 
 .map-foot {
