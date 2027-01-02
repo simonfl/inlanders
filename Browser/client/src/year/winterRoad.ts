@@ -15,6 +15,7 @@ export type RoadSite = RoadPoint & {
 
 export const roadTitle = 'The winter road'
 export const turnLength = 50
+export const roadGatherRest = 10
 export const roadNames = ['Jeanne', 'Louis', 'Rose', 'Pierre', 'Anne', 'Jacques', 'Luc', 'Marie', 'Émile', 'Margot']
 
 export const relaySite = 0
@@ -811,7 +812,7 @@ function finishJob(g: RoadGame, j: RoadJob) {
     }
     return
   }
-  if (j.kind === 'auto') p.next = g.time + 10
+  if (j.kind === 'auto') p.next = g.time + roadGatherRest
   const first = Object.entries(j.gain)[0]
   if (first) note(g, first[1] + ' ' + first[0] + ' home · ' + roadNames[j.id])
 }

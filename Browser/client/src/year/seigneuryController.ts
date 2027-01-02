@@ -59,6 +59,7 @@ import {
   seigPopulation,
   seigPrice,
   seigQty,
+  seigRepeatOffer,
   seigSeason,
   seigSeasons,
   seigSites,
@@ -736,11 +737,16 @@ export function startSeigneury(root: Element) {
     render()
   }
 
+  function preview(o: SeigOrder, repeat = seigRepeatOffer(game, o.action)) {
+    return seigIssue(game, o) || (repeat?.blocked ? repeat.text : null)
+  }
+
   function execute(o: SeigOrder) {
     if (stale || modal.open) return false
     leaveParty()
-    if (!seigApply(game, o)) {
-      say(seigIssue(game, o) || 'Unavailable')
+    const why = preview(o)
+    if (why || !seigApply(game, o)) {
+      say(why || 'Unavailable')
       render()
       return false
     }
@@ -872,7 +878,8 @@ export function startSeigneury(root: Element) {
 
   function actionBtn(i: number, a: SeigAction, fromSheet = false) {
     const o: SeigOrder = { at: i, action: a }
-    const why = seigIssue(game, o)
+    const repeat = seigRepeatOffer(game, a)
+    const why = preview(o, repeat)
     const p = game.plots[i]
     let label = ''
     let sub = why || ''
@@ -906,7 +913,8 @@ export function startSeigneury(root: Element) {
         (a === 'autoSledLogs' && game.autoSled === 'logs') ||
         (a === 'autoSledOff' && game.autoSled === null)
       label = a === 'autoSledStone' ? 'Repeat: Stone' : a === 'autoSledLogs' ? 'Repeat: Cedar' : 'Stop repeat'
-      sub = active ? (a === 'autoSledOff' ? 'Already off' : 'Active') : why || (a === 'autoSledOff' ? 'After this trip' : 'Send again automatically')
+      sub = active ? (a === 'autoSledOff' ? 'Already off' : 'Active') : why ||
+        repeat?.text || (a === 'autoSledOff' ? 'After this trip' : 'Send again automatically')
     } else if (a === 'openCrossing') {
       label = 'Open the Crossing'
       const cost = seigGoodsText(seigPrice(game, a))
@@ -1363,7 +1371,7 @@ export function startSeigneury(root: Element) {
       inlandersYear: {
         observe: () => structuredClone(game),
         trace: () => structuredClone(run),
-        preview: (o: SeigOrder) => seigIssue(game, o),
+        preview: (o: SeigOrder) => preview(o),
         order: execute,
         advance: (seconds: number) => {
           if (!Number.isInteger(seconds) || seconds < 0 || seconds > 540) return

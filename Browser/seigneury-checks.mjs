@@ -26,6 +26,7 @@ import {
   seigPendingInvites,
   seigPrice,
   seigQty,
+  seigRepeatOffer,
   seigReplay,
   seigSledInfo,
   seigTick,
@@ -53,6 +54,34 @@ function runWithTrace() {
     assert.deepEqual(replayed, g, 'Exact deterministic replay parity failed')
   }
   return { g, order, tick, verifyReplay }
+}
+
+// Manual departure is immediate. Repeat needs one tick unless the sled is out.
+{
+  const { g, tick, order, verifyReplay } = runWithTrace()
+  const stone = () => seigRepeatOffer(g, 'autoSledStone')
+  tick(260)
+  assert.match(stone().text, /3 trips/)
+  tick(1)
+  assert.match(stone().text, /2 trips/)
+  assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 3)
+  order(farStoneSite, 'sledStone')
+  assert.match(stone().text, /2 trips/)
+  order(farStoneSite, 'autoSledStone')
+  tick(84)
+  assert.equal(g.stock.stone, 12)
+  assert.equal(seigRepeatOffer(g, 'autoSledOff'), null)
+  verifyReplay()
+}
+{
+  const { g, tick } = runWithTrace()
+  tick(316)
+  for (const a of ['autoSledLogs', 'autoSledStone']) assert.match(seigRepeatOffer(g, a).text, /1 trip on ice/)
+  tick(1)
+  assert.equal(seigIssue(g, { at: farStoneSite, action: 'sledStone' }), null)
+  assert.equal(seigRepeatOffer(g, 'autoSledStone').blocked, true)
+  tick(1)
+  for (const a of ['autoSledLogs', 'autoSledStone']) assert.equal(seigRepeatOffer(g, a).blocked, true)
 }
 
 // 1. Pine Point contention, site wishes, and pluralization
@@ -369,6 +398,7 @@ function runWithTrace() {
   tick(35)
   order(millFlatSite, 'modeFlour')
   order(pinePointSite, 'autoSledStone')
+  assert.equal(seigRepeatOffer(g, 'autoSledStone'), null, 'Waterfront Voyageurs can schedule before freeze')
   tick(240 - g.time)
   assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 5, 'Waterfront Voyageurs fit 5 sled runs in 105s thick ice!')
   tick(15)
@@ -386,6 +416,7 @@ function runWithTrace() {
   assert.equal(seigSledInfo(g, farWoodsSite).fitsBeforeThaw, true, 'Bridge haul remains open past day 345')
   tick(350 - g.time)
   assert.equal(seigSledInfo(g, farWoodsSite).fitsBeforeThaw, true, 'Bridge haul works at day 350 after thick ice')
+  assert.equal(seigRepeatOffer(g, 'autoSledLogs'), null, 'Cedar can repeat across a finished crossing')
   tick(400 - g.time)
   assert.equal(g.celebrated, 400)
   assert.equal(g.arrival.warmWinter, true)

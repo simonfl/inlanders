@@ -96,6 +96,8 @@ At Pointe the wharf took the salvaged planks and the best fishing cove. It becam
 
 **After a hard winter.** The old final chapter lit the “Open Crossing!” goal once the village had repaid its debt, even if the celebration was still unaffordable. In 72 of 360 scripted placements without a cedar trip, waiting another 200 seconds still left the village short. A single cedar trip at thaw let all 72 open the crossing 28 seconds later. Use the bridge you just built. The goal now shows the shortfall and points to the far cedar stand when logs are missing. This changes guidance only. A player can still cut local wood or use an existing yard.
 
+**One connected save check.** Starting at 0/6 in a clean 375 × 630 Chrome profile on build `7525D7471E65`, Castor used the game’s test interface for orders and time, and the visible buttons to travel. Both repair boats earned the return trip. Sault paid in planks. The sled rescue included all three families on the road. After a hard winter at the bend, the last cedar delivery made the goal button open the crossing directly. The map showed 6/6 and offered La Seigneurie again. Finishing the Cape added one side charter. All seven villages matched their individual replay checksums on return.
+
 ## What to reuse
 
 **Keep** the parts Simon has singled out in play. Repetitive gathering becomes automation. A tree can be land, heat or a permanent windbreak. Trade uses things the village might still need. A household can do a job that would otherwise cost a plot. The previous two La Seigneurie runs support household choice. They predate the revised winter and cannot establish that the latest balance works.
@@ -122,7 +124,7 @@ Castor replayed the same six opening orders with [the road rules](../Browser/cli
 | Ride via Forge bend | Safe in 212s, 24 orders | 236s, 19 orders, two hard nights and one cold outpost |
 | Ride and open Creek mill too | Safe in 212s, 26 orders | Safe in 204s, 24 orders |
 
-Safe means no hard nights or cold outposts and enough for the first cold turn after the convoy. These examples show that opening the optional trail can pay for automation. The result depends on timing. Keep the choice, and let players see both work rates before they spend six logs.
+Safe means no hard nights or cold outposts and enough for the first cold turn after the convoy. These examples show that opening the optional trail can pay for automation. The result depends on timing. The ice hole and spruce stand now show both work rates before you spend six logs.
 
 At La Seigneurie the question becomes **can I spare the sled for cedar first?** Without Voyageurs, one load of cedar and three loads of stone take 112 seconds. Heavy ice lasts only 105. With Voyageurs two loads bring all 12 stone home. Start a cedar run within 21 seconds of freeze inland or 45 seconds at Pine Point and queue stone while the sled travels. You can have both. It still takes planks, workers and a warm winter to finish by the first thaw.
 

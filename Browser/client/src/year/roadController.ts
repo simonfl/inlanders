@@ -29,6 +29,7 @@ import {
   roadConvoyPreview,
   roadConvoyReady,
   roadDay,
+  roadGatherRest,
   roadIssue,
   roadNames,
   roadNeeds,
@@ -557,13 +558,13 @@ export function startWinterRoad(root: Element) {
       const n = roadNeeds(game)
       return totalPopulation(game) + ' neighbors · next cold: ' + n.turnFood + ' food, ' + roadQty(n.turnLogs, 'logs')
     }
-    if (site.terrain === 'trees') {
-      if (p.building === 'shed') return p.rest ? 'Paused' : 'Auto · +4 logs up to 18'
-      return 'Cut +4 logs (' + roadActionDuration(game, i, 'cut') + 's) · or Wood shed (6 logs)'
-    }
-    if (site.terrain === 'fish') {
-      if (p.building === 'shanty') return p.rest ? 'Paused' : 'Auto · +4 food up to 18'
-      return 'Ice fish +4 food (' + roadActionDuration(game, i, 'fish') + 's) · or Ice shanty (6 logs)'
+    if (site.terrain === 'trees' || site.terrain === 'fish') {
+      const fish = site.terrain === 'fish'
+      const goods = fish ? '4 food' : '4 logs'
+      const trip = roadActionDuration(game, i, fish ? 'fish' : 'cut')
+      const cycle = trip + roadGatherRest
+      if (p.building) return p.rest ? 'Paused' : 'Auto · ' + goods + ' every ' + cycle + 's · up to 18'
+      return goods + ' · ' + trip + 's by hand or ' + cycle + 's on auto'
     }
     if (site.terrain === 'barn') {
       if (p.building === 'barn') {

@@ -25,6 +25,7 @@ import {
   roadAvailable,
   roadConvoyPreview,
   roadConvoyReady,
+  roadGatherRest,
   roadIssue,
   roadNextStep,
   roadOptions,
@@ -58,6 +59,26 @@ import {
 
   assert(!roadApply(g,{at:passSite, action:'ride'}))
   assert(!roadApply(g,{at:passSite, action:'convoy'}))
+}
+
+// Verify the work rates players compare before upgrading either gathering site.
+for (const [at, action, plan] of [[iceSite, 'fish', 'shanty'], [spruceSite, 'cut', 'shed']]) {
+  const g = freshRoad()
+  assert(roadApply(g, { at: iceSite, action: 'fish' }))
+  assert(roadApply(g, { at: spruceSite, action: 'cut' }))
+  const trip = roadActionDuration(g, at, action)
+  roadAdvance(g, trip)
+  assert(roadOptions(g, at).includes(action))
+  assert(roadApply(g, { at, action: plan }))
+  roadAdvance(g, roadActionDuration(g, at, plan))
+  const deliveries = []
+  for (let i = 0; i < 2 * trip + roadGatherRest; i++) {
+    const job = g.jobs.find(j => j.at === at && j.kind === 'auto')
+    roadTick(g)
+    if (job && !g.jobs.includes(job)) deliveries.push(g.time)
+  }
+  assert.equal(deliveries.length, 2)
+  assert.equal(deliveries[1] - deliveries[0], trip + roadGatherRest)
 }
 
 // The same guides and opening can sustain two different rescues.

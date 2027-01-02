@@ -373,6 +373,27 @@ export function seigSledInfo(g: SeigGame, target: number) {
   }
 }
 
+// Live orders only. A repeat can be recorded even if it never dispatches.
+// Keep those traces replayable, but don't offer a trip that cannot return.
+export function seigRepeatOffer(g: SeigGame, action: SeigAction) {
+  if (action !== 'autoSledStone' && action !== 'autoSledLogs') return null
+  if (!seigFrozen(g) || seigCrossingBuilt(g) || seigCrossingOrdered(g)) return null
+  const stone = action === 'autoSledStone'
+  const info = seigSledInfo(g, stone ? farStoneSite : farWoodsSite)
+  const inbound = g.jobs.find(j => j.sled)?.gain.stone ?? 0
+  const needed = Math.ceil((bridgeStone - g.stock.stone - inbound) / info.stoneGain)
+  if (stone && needed <= 0) return { blocked: true, text: 'Last load on its way' }
+  // A manual pull starts now. Repeat starts on the next tick, or as the sled returns.
+  const budget = info.untilIceEnd - (info.returnIn || 1)
+  const runs = Math.floor(budget / info.duration)
+  if (runs < 1) {
+    if (!info.returnIn && info.fitsBeforeThaw) return { blocked: true, text: 'Pull now instead' }
+    return { blocked: true, text: 'No more ice trips' }
+  }
+  const count = stone ? Math.min(needed, runs) : runs
+  return { blocked: false, text: 'Up to ' + seigQty(count, 'trips') + ' on ice' }
+}
+
 export function seigBusy(g: SeigGame, at: number) {
   return g.jobs.find(j => j.at === at)
 }
