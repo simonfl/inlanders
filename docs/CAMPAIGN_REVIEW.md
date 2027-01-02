@@ -112,6 +112,12 @@ At Pointe the wharf took the salvaged planks and the best fishing cove. It becam
 
 We considered rewarding the winter rescue with iron runners at La Seigneurie. In memory, we charged four planks and two logs for either six seconds off each round trip or extra cargo. Vigie found every scripted non-Voyageur pair could buy the upgrade, and the cargo variant copied the Voyageurs' main advantage. Castor separately tried waiting before dispatch and then taking every available cedar trip. With immediate dispatch, the six ordered pairs without Voyageurs already reached a warm thaw. Faster trips raised their remaining logs from 3–11 to 15–25. The upgrade rescued late starts, too. It made winter more forgiving where Simon had wanted more challenge. **Drop the runners.** Keep practicing sled scheduling across the two chapters, and let the family choice determine the advantage.
 
+### Can a food surplus slow down the bakery?
+
+Yes. Vigie flagged the wait for a warm winter in The long lots. In a replay, ten people had 79 food and only 18 of 24 bread baked. They needed 40 food for winter. The oven would start again only below 44. Left alone, they could earn the charter at thaw with trade and a warm winter.
+
+Castor tried a different ending in the browser. Exporting 14 food twice before freeze made room for one more batch after the first winter meal. The same village celebrated with trade and baking 66 game seconds before thaw. The oven and pier now show why work has stopped. Look for that rule again when loading relief at Pointe and stocking the convoy at Sault.
+
 ### When is it worth handing off a job?
 
 On The winter road, an ice fisher returns four food in 24 seconds. The shanty frees you from sending them again but takes ten seconds between trips. The difference matters if the sled crew visits the forge and skips the mill. Creek mill feeds the walking party and also sends four food each cold turn to **either** rescue.

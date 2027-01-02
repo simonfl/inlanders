@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { aidStatus, cargoOffer, catchStatus, crewStatus, homeReserve, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus } from './client/src/year/headland.ts'
+import { aidStatus, cargoOffer, catchStatus, crewStatus, foodWorkStatus, homeReserve, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast } from './client/src/year/headland.ts'
 import { coastWalk, headlandShoreZ, landingSpot } from './client/src/year/coast.ts'
 import {
   freshLots,
@@ -188,7 +188,7 @@ function makeRunner(stockOverride = {}) {
   assert.match(catchStatus(g), /fish shared · 28/)
   act(2, 'pause')
   assert.ok(waitUntil(() => !lotBusy(g, 2), 60))
-  assert.equal(pierStatus(g, 2), 'Paused')
+  assert.equal(foodWorkStatus(g, 2), 'Paused')
   const preview = lotDismantlePreview(g, 2)
   assert.equal(preview.pierYield, 4)
   assert.deepEqual(preview.salvage, { logs: 2 })

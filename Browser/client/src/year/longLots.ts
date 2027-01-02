@@ -697,6 +697,23 @@ export function lotSawReserve(g: LotGame) {
   return lotSeason(g) < 2 ? 4 : lotNeeds(g).winterLogs
 }
 
+// Use the same restart conditions in the scheduler and the selected workplace.
+// The winter HUD shows what the village needs, not the production target.
+export function foodWorkWait(g: LotGame, p: LotPlot) {
+  if (p.building === 'pier' && lotFrozen(g)) return 'frozen'
+  if (p.rest) return 'paused'
+  if (p.building === 'pier' && g.catchLeft <= 0) return 'fishedOut'
+  if (g.stock.food >= lotFoodTarget(g)) return 'food'
+  if (p.building === 'oven') {
+    if (g.stock.grain < (p.hold ? 6 : 2)) return 'grain'
+    if (g.stock.logs <= 0) return 'logs'
+    // Spend heating logs only when the next meal is at risk.
+    if (lotFrozen(g) && g.stock.food >= g.population && g.stock.logs <= lotNeeds(g).winterLogs) return 'heat'
+  }
+  if (p.next > g.time) return 'between'
+  if (!lotAvailable(g)) return 'hands'
+}
+
 const wheelWork = { waterMill: 10, gristMill: 8 }
 
 // The last batch must leave the wheel before ice stops it. A finished
@@ -1167,7 +1184,6 @@ function recoverLots(g: LotGame) {
 }
 
 function automateLots(g: LotGame) {
-  const targetFood = lotFoodTarget(g)
   for (const [i, p] of g.plots.entries()) {
     if (!lotAvailable(g)) break
     if (!p.building || p.rest || lotBusy(g, i) || p.next > g.time) continue
@@ -1178,7 +1194,7 @@ function automateLots(g: LotGame) {
         }
         break
       case 'pier':
-        if (!lotFrozen(g) && g.stock.food < targetFood && g.catchLeft > 0) {
+        if (!foodWorkWait(g, p)) {
           const food = Math.min(lotFishYield(g, i), g.catchLeft)
           g.catchLeft -= food
           startJob(g, i, 'auto', 'Fishing', 'paddle', 12, {}, { food })
@@ -1190,11 +1206,7 @@ function automateLots(g: LotGame) {
         }
         break
       case 'oven': {
-        const minGrain = 2 + (p.hold ? 4 : 0)
-        // Protect winter heating logs once frozen whenever food already covers at least one night;
-        // still allow baking if food is critically low (< population) so hunger can be averted.
-        const protectHeat = lotFrozen(g) && g.stock.food >= g.population && g.stock.logs <= lotNeeds(g).winterLogs
-        if (g.stock.grain >= minGrain && g.stock.logs > 0 && g.stock.food < targetFood && !protectHeat) {
+        if (!foodWorkWait(g, p)) {
           startJob(g, i, 'auto', 'Baking', 'soil', lotNearWheat(g, i) ? 8 : 18, { grain: 2, logs: 1 }, { food: 6 })
         }
         break

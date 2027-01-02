@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { foodWorkStatus } from './client/src/year/headland.ts'
 import { approach, followApproach, landingSpot, terraceShoreZ } from './client/src/year/coast.ts'
 import {
   bluffLot,
@@ -192,6 +193,25 @@ function makeRunner(stockOverride = {}) {
   dis.checkReplay()
 }
 
+// The winter target in the HUD isn't the point where producers restart.
+// Check both sides of that boundary, including the extra Sault convoy buffer.
+for (const [map, people, target] of [[false, 4, 28], [false, 10, 44], ['headland', 10, 44], ['rapids', 10, 46]]) {
+  for (const [at, building] of [[7, 'oven'], [1, 'pier']]) {
+    const g = freshLots(map)
+    g.population = people
+    g.plots[at].building = building
+    Object.assign(g.stock, { food: target, logs: 4, grain: 2 })
+    lotTick(g)
+    assert.equal(lotBusy(g, at), undefined)
+    assert.match(foodWorkStatus(g, at), new RegExp('below ' + target + ' food'))
+    g.stock.food--
+    lotTick(g)
+    assert.ok(lotBusy(g, at))
+    g.stock.food += 14 // a shipment shouldn't disguise the active trip
+    assert.match(foodWorkStatus(g, at), /s left/)
+  }
+}
+
 // 3. Clay oven speed bonus beside wheat & Hold 4 grain
 {
   const { g, act, waitUntil, checkReplay } = makeRunner({ logs: 12 })
@@ -206,6 +226,9 @@ function makeRunner(stockOverride = {}) {
   act(6, 'hold')
   assert.ok(waitUntil(() => !g.jobs.some(j => j.what === 'Baking') && g.stock.grain <= 5, 160))
   assert.ok(g.stock.grain >= 4, `Expected oven hold to preserve >=4 grain, got ${g.stock.grain}`)
+  const held = structuredClone(g)
+  held.stock.food = 10 // isolate the hold policy from the food target
+  assert.match(foodWorkStatus(held, 6), /Holding 4 grain/)
   checkReplay()
 
   // Oven winter heating-log protection: in Winter with food >= population and logs <= winterLogs, oven must NOT burn heating logs!
@@ -219,6 +242,7 @@ function makeRunner(stockOverride = {}) {
   winterOven.g.stock.grain = 14
   winterOven.step(20)
   assert.equal(winterOven.g.stock.logs, 4, 'Oven must not burn winter heating logs when food already covers a night')
+  assert.match(foodWorkStatus(winterOven.g, 6), /heating/)
   // Conversely, when food drops below population (< 4), oven STILL bakes to avert hunger!
   winterOven.g.stock.food = 2
   assert.ok(winterOven.waitUntil(() => winterOven.g.jobs.some(j => j.what === 'Baking'), 20), 'Oven must still bake when food is critically low')

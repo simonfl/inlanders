@@ -74,7 +74,7 @@ import {
 } from './longLots.ts'
 import {
   aidStatus, canWelcome, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, firstLetter, goodsText as resources,
-  homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
+  foodWorkStatus, homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast,
 } from './headland.ts'
 import { markPlayed, riverMapButton, stopMeta } from './levels.ts'
 import { installOnward, openingLabel } from './journey.ts'
@@ -950,12 +950,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       if (p.building === 'yard') {
         return (lotFrozen(game) ? 'Closed for winter' : p.rest ? 'Paused' : 'Auto · ' + lotYardYield(game, i) + ' logs/run (to 24)') + ' · ' + hubTag(i)
       }
-      if (p.building === 'pier') {
-        if (headland) return pierStatus(game, i)
-        return lotFrozen(game)
-          ? 'Frozen · ice fish +3 food'
-          : (p.rest ? 'Paused · ' : 'Auto · +' + lotFishYield(game, i) + ' food/run · ') + game.catchLeft + ' fish left'
-      }
+      if (p.building === 'pier' || p.building === 'oven') return foodWorkStatus(game, i)
       if (p.building === 'wharf') {
         const debt = owed(game)
         if (debt && !lotFrozen(game)) return 'All trade paused · Deliver ' + debt + ' at home first'
@@ -967,11 +962,6 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         return p.ripe && !lotFrozen(game)
           ? 'Wheat (' + lotGrainYield(i, game) + ' grain) · ' + Math.max(0, p.ripe - game.time) + 's'
           : 'Replants in spring · ' + lotGrainYield(i, game) + ' grain'
-      }
-      if (p.building === 'oven') {
-        const speedNote = lotNearWheat(game, i) ? '2× speed beside wheat' : '18s/batch'
-        const heldNote = p.hold ? ' · holding 4 grain' : ''
-        return (p.rest ? 'Paused · ' : 'Auto · 2 grain + 1 log → 6 food · ') + speedNote + heldNote
       }
       if (p.building === 'mill') {
         return (p.autoSaw ? 'Auto-saw ON (to 12, keep ' + lotSawReserve(game) + ' logs)' : 'Manual batches only') + ' · ' + hubTag(i)

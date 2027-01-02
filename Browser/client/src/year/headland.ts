@@ -1,6 +1,6 @@
 // The headland's short, player-facing summaries all read the live settlement rules.
 import {
-  hearthLot, lotApply, lotBeds, lotBuilt, lotBusy, lotCatchQuota, lotDay, lotFishYield, lotFoodTarget,
+  foodWorkWait, hearthLot, lotApply, lotBeds, lotBuilt, lotBusy, lotCatchQuota, lotDay, lotFishYield, lotFoodTarget, lotNearWheat,
   lotFrozen, lotHoused, lotIssue, lotPrice, lotQty, lotWinterForecast, lotYearLength, reliefGoal,
   type LotGame, type LotGoods, type LotJob, type LotResource, type ReliefAction,
 } from './longLots.ts'
@@ -92,14 +92,25 @@ export function catchStatus(g: LotGame) {
   return (lotFrozen(g) ? 'Ice fishing · 3 food per trip' : g.catchLeft + ' fish shared') + ' · ' + refill(g)
 }
 
-export function pierStatus(g: LotGame, at: number) {
+export function foodWorkStatus(g: LotGame, at: number) {
   const job = lotBusy(g, at)
   if (job) return job.what + ' · ' + (job.walk * 2 + job.work - job.age) + 's left'
-  if (lotFrozen(g)) return 'Frozen · ice fish for 3 food'
-  if (g.plots[at].rest) return 'Paused'
-  if (!g.catchLeft) return 'Fished out · ' + refill(g)
-  if (g.stock.food >= lotFoodTarget(g)) return 'Stores full · resumes below ' + lotFoodTarget(g) + ' food'
-  return 'Auto · ' + lotFishYield(g, at) + ' food/trip · ' + g.catchLeft + ' fish shared'
+  const p = g.plots[at]
+  const pier = p.building === 'pier'
+  const wait = foodWorkWait(g, p)
+  switch (wait) {
+    case 'frozen': return 'Frozen · ice fish for 3 food'
+    case 'paused': return 'Paused'
+    case 'fishedOut': return 'Fished out · ' + refill(g)
+    case 'food': return (pier ? 'Fishes' : 'Bakes') + ' only below ' + lotFoodTarget(g) + ' food'
+    case 'grain': return p.hold ? 'Holding 4 grain · bake at 6' : 'Needs 2 grain + 1 log to bake'
+    case 'logs': return 'Needs 1 log to bake'
+    case 'heat': return 'Saving logs for heating'
+    case 'hands': return 'Waiting for a free hand'
+  }
+  const next = wait === 'between' ? 'Resting ' + (p.next - g.time) + 's' : 'Auto'
+  if (pier) return next + ' · ' + Math.min(g.catchLeft, lotFishYield(g, at)) + ' food/trip · ' + g.catchLeft + ' fish shared'
+  return next + ' · 2 grain + 1 log → 6 food · ' + (lotNearWheat(g, at) ? '2× beside wheat' : '18s/batch')
 }
 
 export function firstLetter(action: ReliefAction) {
