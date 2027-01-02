@@ -371,8 +371,12 @@ export function startSeigneury(root: Element) {
   function openingHint(opening = seigOpening(game)) {
     if (!opening) return null
     if (opening.ready) return 'Open the Crossing · ' + opening.cost
-    const cedar = opening.logs && !game.jobs.some(j => j.sled && j.gain.logs)
-    return 'To celebrate, bring in ' + opening.missing + (cedar ? ' · Haul cedar across the bridge' : '')
+    const item = opening.logs ? 'logs' : 'food'
+    const delivery = game.jobs.find(j => opening.logs ? (j.gain.logs ?? 0) >= opening.logs : j.gain.food)
+    const next = delivery
+      ? ' · ' + seigQty(delivery.gain[item]!, item) + ' in ' + (delivery.walk * 2 + delivery.work - delivery.age) + 's'
+      : opening.logs ? ' · Haul cedar across the bridge' : ''
+    return 'To celebrate, bring in ' + opening.missing + next
   }
 
   function goalSheet() {
@@ -390,7 +394,7 @@ export function startSeigneury(root: Element) {
         ? '○ Building Stone Crossing · ' + (crossingJob.walk * 2 + crossingJob.work - crossingJob.age) + 's left'
         : '○ Raise the Stone Crossing at Crossing Footings (' + bridgeCost + ')'
     const opening = seigOpening(game)
-    const thawLine = opening
+    const thawLine = opening?.ready ? '✓ Food and firewood ready' : opening
       ? '○ ' + openingHint(opening)
       : game.winters ? '✓ Reached thaw' : '○ Reach First Thaw warm and fed'
     const lines = [
@@ -404,9 +408,9 @@ export function startSeigneury(root: Element) {
     const btns = [
       back(),
       button('Winter plan', 'Check cold nights & sleds', report),
-      button(
-        opening?.logs ? 'Far Cedar Stand' : opening?.ready ? 'Open the Crossing' : 'Crossing Footings',
-        opening?.logs ? 'Across the bridge' : opening ? opening.cost + ' · celebrate' : seigCrossingBuilt(game) ? 'Complete' : bridgeCost,
+      opening?.ready ? actionBtn(crossingSite, 'openCrossing', true) : button(
+        opening?.logs ? 'Far Cedar Stand' : 'Crossing Footings',
+        opening?.logs ? 'Across the bridge' : opening ? opening.missing + ' short' : seigCrossingBuilt(game) ? 'Complete' : bridgeCost,
         () => {
           modal.close()
           select(opening?.logs ? farWoodsSite : crossingSite)
@@ -866,7 +870,7 @@ export function startSeigneury(root: Element) {
     previewStrip.hidden = true
   }
 
-  function actionBtn(i: number, a: SeigAction) {
+  function actionBtn(i: number, a: SeigAction, fromSheet = false) {
     const o: SeigOrder = { at: i, action: a }
     const why = seigIssue(game, o)
     const p = game.plots[i]
@@ -950,6 +954,7 @@ export function startSeigneury(root: Element) {
           render()
           return
         }
+        if (fromSheet) modal.close()
         execute(o)
       },
       !!why
