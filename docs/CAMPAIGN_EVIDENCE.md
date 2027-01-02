@@ -106,9 +106,11 @@ Pointe’s first forecast used to hide the larger second cargo. Both villages be
 | 528s, orders every 8s | 26 | 15 | 536s | 632s |
 | 560s, orders every 14s | 27 | 6 | 868s | 672s |
 
-For each interval from 4 to 20 seconds we took the [shared Pointe opening](../Browser/coast-review.mjs) with ice fishing up to the first shipment. We waited until both options were affordable, tried each and sent the next affordable load with no intervening orders. Provisions first finished sooner in 13 pairs, supplies first in four. Each pair used the same starting state. The rows have different timings and stocks.
+For each interval from 4 to 20 seconds we took the [shared Pointe opening](../Browser/coast-review.mjs) with ice fishing up to the first shipment. We waited until both options were affordable, tried each and sent the next affordable load with no intervening orders. Provisions first finished sooner in 13 pairs. Supplies first won all four starts with only six stone in stock. Each pair used the same starting state. The rows have different timings and stocks.
 
-**One order reversed the result again.** At 560, sending food left nine stone missing. **Shore up** at 574 spent planks for larger loads. The last boat sailed at 630, ahead of either passive plan. The forecast still showed one hard night. These were scripted comparisons with replay checks.
+**One order reversed the result again.** At 560, sending food left nine stone missing. Turning on **Shore up** at 574 let the next crew spend four planks for a larger load. The last boat sailed at 630, ahead of either passive plan. The forecast still showed one hard night. These were scripted comparisons with replay checks.
+
+Shoring reversed three of those four starts. In the fourth, the order came after the next quarry crew had left. Their three stone brought the stock to 12. The larger load arrived at 682, two seconds after freeze. Run `node --experimental-strip-types Browser/coast-review.mjs` and compare the 14s and 18s rows in the final table. The useful question is whether the crew will leave in time.
 
 **In Chrome after scripted setup**, the first confirmation now shows the next crew and both load sizes. With ten housed it shows what would be ready or short after payment, accounting for home reserves. At 560 Castor sent building supplies, then food at 672 with only one safe night predicted. The visit was earned anyway.
 

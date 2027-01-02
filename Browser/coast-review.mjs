@@ -1,8 +1,9 @@
 // Can a player repeat one build order in all three coastal villages?
 // Run with Node 24. All starts, payments, jobs and victories use the game rules.
 import assert from 'node:assert/strict'
+import { cargoes, cargoOffer, loadingForecast } from './client/src/year/headland.ts'
 import {
-  freshLots, lotApply, lotFrozen, lotIssue, lotReplay, lotTick, lotWinterForecast,
+  freshLots, hearthLot, lotApply, lotFrozen, lotIssue, lotReplay, lotTick, lotWinterForecast,
   lotYearLength, bluffLot, headlandBluffLot, rapidsBluffLot, rapidsChuteLot,
   rapidsSpanLot, rapidsLandingLot,
 } from './client/src/year/longLots.ts'
@@ -147,7 +148,59 @@ function compareShoring() {
   console.table(rows)
 }
 
+// Both first cargoes must be affordable at the same instant. Replay the
+// opening up to (but excluding) the first departure, then let the village
+// work until both choices are available on the player's decision clock.
+function compareCargo(interval) {
+  const { trace } = attempt('pointe', 'shared', interval, true)
+  const first = trace.orders.findIndex(o => cargoes.includes(o.action))
+  assert.ok(first > 0, 'No Pointe departure at interval ' + interval)
+  const prefix = { ...trace, orders: trace.orders.slice(0, first) }
+  const start = lotReplay(prefix, prefix.orders.at(-1).time)
+  const limit = 4 * lotYearLength
+  do {
+    lotTick(start)
+    assert.ok(start.time < limit, 'No paired choice at interval ' + interval)
+  } while (start.time % interval || cargoes.some(a => cargoOffer(start, a).issue))
+
+  function sail(action, shore = false) {
+    const game = structuredClone(start)
+    const orders = prefix.orders.slice()
+    function order(at, action) {
+      const o = { at, action, time: game.time }
+      assert.ok(lotApply(game, o))
+      orders.push(o)
+    }
+    const forecast = loadingForecast(game, action).after.hardNights
+    order(hearthLot, action)
+    while (!game.celebrated && game.time < limit) {
+      lotTick(game)
+      if (game.time % interval) continue
+      const next = cargoes.find(a => !lotIssue(game, { at: hearthLot, action: a }))
+      if (next) order(hearthLot, next)
+      else if (shore && game.time === start.time + interval) {
+        order(headlandBluffLot, 'brace')
+      }
+    }
+    assert.deepEqual(lotReplay({ ...prefix, orders }, game.time), game)
+    assert.ok(game.celebrated, 'No second boat after ' + action + ' at interval ' + interval)
+    return { finish: game.celebrated, forecast, brace: orders.find(o => o.action === 'brace')?.time }
+  }
+
+  const food = sail('sendProvisions')
+  const supplies = sail('sendRepairs')
+  const shored = sail('sendProvisions', true)
+  return {
+    interval, first: start.time, food: start.stock.food, stone: start.stock.stone,
+    brace: shored.brace ?? '',
+    foodFirst: food.finish, suppliesFirst: supplies.finish, foodThenShore: shored.finish,
+    forecastAfterFood: food.forecast, forecastAfterSupplies: supplies.forecast,
+  }
+}
+
 if (import.meta.main) {
   for (const village of Object.keys(sites)) compare(village)
   compareShoring()
+  console.log('Pointe · second departure time by first cargo · forecasts count hard nights after the first load')
+  console.table(intervals.map(compareCargo))
 }
