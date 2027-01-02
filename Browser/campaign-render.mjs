@@ -1,0 +1,103 @@
+// Exercise the same two local departures as the campaign save checks. Only
+// the starting stock is synthetic. No player journal or desktop save needed.
+import assert from 'node:assert/strict'
+import { freshLots, lotReplay } from './client/src/year/longLots.ts'
+import { stopMeta } from './client/src/year/levels.ts'
+import { stateChecksum } from './client/src/year/villageSave.ts'
+import { rapidsRoute } from './rapids-routes.mjs'
+
+export function reliefFixture(complete) {
+  const base = freshLots('headland')
+  Object.assign(base.stock, { planks: 40, stone: 30, food: 80 })
+  const orders = [3, 4, 5, 8].map(at => ({ at, action: 'house', time: 0 }))
+  const send = action => orders.push({ time: 40, at: 0, action })
+  send('invite')
+  send('sendRepairs')
+  if (complete) {
+    send('invite')
+    send('invite')
+    send('sendRepairs')
+  }
+  const trace = { version: 1, base, orders }
+  return JSON.stringify({
+    trace, time: 40, sum: stateChecksum(lotReplay(trace, 40)), id: 'test-pointe',
+    revision: 1, marks: [], events: [], gathering: complete,
+  })
+}
+
+export async function checkJourney({ url, call, value, wait, click }) {
+  assert(url.searchParams.has('test'), 'Use ?test&level=map in a fresh render profile')
+  await wait('!!window.inlandersMap')
+  assert.equal(await value('localStorage.length'), 0, 'Journey checks need a disposable empty profile')
+  assert.deepEqual(await value('inlandersMap.summary().map(s => s.id)'), [1, 4, 5, 6, 3, 'seigneury', 2])
+  assert.equal(await value('inlandersMap.heroTarget()'), 1)
+
+  // A direct start must not let even a fully stocked settlement order the visit.
+  const orders = rapidsRoute('watermill_raft', { islandDeal: 'islandPlanks' }).orders
+  const i = orders.findIndex(o => o.action === 'islandPlanks')
+  assert(i > 0)
+  await click('[data-map-level="6"]')
+  await wait('!!window.inlandersYear && !!document.querySelector("dialog[open]")')
+  const prepare = orders => {
+    const api = window.inlandersYear
+    document.querySelector('#sheet button').click()
+    api.advance(0)
+    for (const { at, action, time } of orders) {
+      api.advance(time - api.observe().time)
+      if (api.observe().time !== time) return false
+      if (action === 'islandPlanks') return !!api.preview({ at, action }) && !api.order({ at, action })
+      if (!api.order({ at, action })) return false
+    }
+    return false
+  }
+  assert.equal(await value('(' + prepare.toString() + ')(' + JSON.stringify(orders.slice(0, i + 1)) + ')'), true)
+  const stock = await value('inlandersYear.observe().stock')
+  assert(stock.planks >= 6)
+  await click('#menu')
+  const index = await value('[...document.querySelectorAll("#sheet > button")].findIndex(b=>b.innerText.includes("St. Lawrence map"))')
+  assert(index >= 0)
+  await click('#sheet > button:nth-of-type(' + (index + 1) + ')')
+  await wait('!!window.inlandersMap')
+  assert.equal(await value('inlandersMap.heroTarget()'), 6)
+
+  // Read a valid backup even with a damaged primary. Then exercise the
+  // actual celebration, including a failed write on the way out.
+  const key = JSON.stringify(stopMeta(5).storage)
+  await value(`localStorage.setItem(${key}+"-old",${JSON.stringify(reliefFixture(true))});localStorage.setItem(${key},"bad")`)
+  await call('Page.reload')
+  await wait('window.inlandersMap?.summary().find(s => s.id === 5)?.state === "done"')
+  await click('[data-map-level="5"]')
+  await wait('!!document.querySelector(".gathering #onward")')
+  await value(`window.originalWrite = Storage.prototype.setItem
+    Storage.prototype.setItem = function(k,v){
+      if(k===${key}) throw new DOMException('Quota test','QuotaExceededError')
+      window.originalWrite.call(this,k,v)
+    }`)
+  await click('#onward')
+  await wait('document.querySelector("dialog[open]")?.innerText.includes("Leave without saving")')
+  await click('#sheet button')
+  await value('Storage.prototype.setItem = window.originalWrite')
+  await click('#onward')
+  await wait('window.inlandersYear?.observe().map === "rapids"')
+  assert.deepEqual(await value('inlandersYear.observe().stock'), stock)
+  await click('#actions button:first-child')
+  await click('#sheet [data-exchange="island"]')
+  await click('#sheet [data-exchange="islandPlanks"]')
+  await click('#sheet [data-action="islandPlanks"]')
+  assert.equal(await value('inlandersYear.observe().stock.planks'), stock.planks - 6)
+
+  // Removing the source village cannot orphan cargo in flight.
+  await value(`localStorage.removeItem(${key});localStorage.removeItem(${key}+"-old");window.oldPage=true`)
+  await call('Page.reload')
+  await wait('!window.oldPage && window.inlandersYear?.observe().map === "rapids"')
+  const finish = orders[i].time + 18
+  for (let pass = 0; pass < 2; pass++) {
+    if (await value('!!document.querySelector("dialog[open]")')) await click('#sheet button')
+    await value(`inlandersYear.advance(${finish}-inlandersYear.observe().time)`)
+  }
+  const result = await value('inlandersYear.observe()')
+  assert.equal(result.islandVisit, 'islandPlanks')
+  assert.equal(result.tradesDone, 0)
+  assert.equal(result.stock.stone, stock.stone + 4)
+  console.log('PASS direct start, map, backup, failed exit, restored destination, island boat and independent replay')
+}

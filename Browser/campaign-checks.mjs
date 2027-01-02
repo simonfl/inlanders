@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { reviewRun } from './campaign-review.mjs'
 import { fresh } from './client/src/year/game.ts'
 import { freshRoad } from './client/src/year/winterRoad.ts'
-import { freshLots, lotReplay } from './client/src/year/longLots.ts'
+import { reliefFixture } from './campaign-render.mjs'
+import { freshLots } from './client/src/year/longLots.ts'
 import { freshSeigneury } from './client/src/year/seigneury.ts'
 import {
   campaignStops, chapterUrl, lastPlayed, markPlayed, nextChapter, routeStops, stopMeta,
@@ -66,21 +67,10 @@ for (const [id, game, open] of stops) {
 // Start with building supplies so this fixture exercises only the two actual
 // departures and recovery. Full economies are tested in headland-checks.
 const key = stopMeta(5).storage
-const base = freshLots('headland')
-Object.assign(base.stock, { planks: 40, stone: 30, food: 80 })
-const trace = { version: 1, base, orders: [3, 4, 5, 8].map(at => ({ at, action: 'house', time: 0 })) }
-function issue(action) {
-  trace.orders.push({ time: 40, at: 0, action })
-}
-issue('invite')
-issue('sendRepairs')
-const first = record(trace, lotReplay(trace, 40))
+const first = reliefFixture(false)
 data.set(key, first)
 assert.equal(relievedIsland(), false)
-issue('invite')
-issue('invite')
-issue('sendRepairs')
-const done = record(trace, lotReplay(trace, 40))
+const done = reliefFixture(true)
 assert.deepEqual(reviewRun(JSON.parse(done)), {
   id: 5, finish: 40, orders: 9, longestGap: 40, sixHoused: 40, tenHoused: 40,
   iceOrders: 0, alreadySafe: 0, firstBoat: 40, betweenBoats: 2,

@@ -31,6 +31,8 @@ foreach ($suite in 'season','upriver','road','lots','headland','rapids','seigneu
 
 With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
 
+For the journey, run `node --experimental-strip-types Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=map' --width 402 --height 681 --out artifacts/browser/season-402` with a fresh test profile. It exercises a direct start, the map, backup recovery, a failed write at victory, an existing destination, and an in-flight exchange after the source village has gone.
+
 For the cape at phone size, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=2&motion' --width 402 --height 681 --out artifacts/browser/season-402`. This compares the canopy and water while paused with motion on and off, then plays the bell route and checks level switching.
 
 For La Seigneurie, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=seigneury' --width 402 --height 681 --out artifacts/browser/seigneury`. This checks map resizing, consecutive automatic stone runs, a manual cedar trip, the finished bridge forecast and sleep past thinning ice to a warm thaw.
