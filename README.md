@@ -11,6 +11,8 @@
 
 **Optional after Two shores** · [The bell of Cap aux Pins](http://127.0.0.1:5180/seasons/?level=2) — Clear land upriver, grow to ten and raise a bell tower.
 
+Sending both relief boats at Pointe earns one trade at Sault in the same browser. The [campaign review](docs/CAMPAIGN_REVIEW.md) explains what each village introduces and what travels upriver.
+
 Open [the river map](http://127.0.0.1:5180/seasons/) on the Windows host, or use the same `/seasons/` path on its private Tailscale address from a phone. The village runs in the browser with TypeScript and Babylon.js. See the [browser guide](Browser/README.md) for startup, local saves, playtest recordings and agent controls.
 
 The public identity is **Les Habitants**: 17th-century French settlers in New France, farming and living from the land to build a better life. Descendants are a theme, with no inheritance or generational gameplay. **Inlanders remains the internal codename.** The menu, HUD and window use Les Habitants; see the [theme brief](docs/LES_HABITANTS.md) and [roadmap](docs/ROADMAP.md).

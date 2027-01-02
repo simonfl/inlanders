@@ -8,6 +8,8 @@ The same journey now includes a [return visit from the islanders](CAMPAIGN_REVIE
 
 On `C4604E9BF5B1`, the invitation to travel has a gold button and Pointe starts with four salvaged planks. At phone width Castor bought a wharf and, on restarting, a sheltered house. Each used all four planks. The journey check on this build passed an unavailable save at departure, recovery from backup, a trade into an existing Sault settlement and a reload with the cargo in transit. The [campaign review](CAMPAIGN_REVIEW.md) separates the scripted comparison from independent play.
 
+On `0db4dc2` / `D13C25614BBA`, the map reports the earned trade, the parish remembers which pillars won the charter and Pointe previews the second cargo. After a prepared start, Castor sent both boats, chose to stay through a risky freeze and recovered with a fishing order. The islanders were still waiting at Sault. The [evidence and limits](CAMPAIGN_EVIDENCE.md) cover the seven stops, tests with and without the trade, and the shared opening that still works on three coasts.
+
 # Outcome278 — La Seigneurie
 
 January 1 · [La Seigneurie](http://127.0.0.1:5180/seasons/?level=seigneury) · browser `89730A95FDAC`. Jean and Marie can settle two of four craft households. Pick their lots, prepare for four cold nights and haul enough stone to join both banks.

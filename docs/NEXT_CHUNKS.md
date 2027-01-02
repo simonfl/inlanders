@@ -8,7 +8,9 @@
 
 **Decision.** Time box to the nine-hour review ending 13:11 UTC. Look for a player anticipating what changes, following the invitation and using a familiar skill differently. Reject the proposed order if skipping the Cape strands new players at the parish or the rescue interrupts the build-up. Drop an earned choice if it is a compulsory opening click or just shortens a timer. Verify actual UI, simulation and replay separately. Check the map at phone width, a recognizable ending with action still visible, safe return to each village, offline use and failed writes. Human enjoyment remains open until Simon tries it.
 
-**Keep with one revision, now live.** On `eeb3319`, the independent runtime player chose a water sawmill on direct entry. On the earned route they used a food trade to build the bridge first, then picked a gristmill. They mistook the victory invitation for a caption and saw the same sawmill, logging and housing start in the parish and at Pointe. On `30904d9` the gold travel button names the next stop. At Pointe four salvaged planks let you start with a house or West cove wharf. Three stone gives half a repair cargo. [Both starts work](CAMPAIGN_REVIEW.md). Hold new perks and resources until Simon has played.
+**Keep the revised route for human play.** On `eeb3319`, the independent runtime player chose a water sawmill on direct entry. On the earned route they used a food trade to build the bridge first, then picked a gristmill. They mistook the victory invitation for a caption and saw the same sawmill, logging and housing start in the parish and at Pointe.
+
+**Try Pointe into Sault on `0db4dc2`.** Four salvaged planks let you start with a house or a wharf. The first departure previews [what the second boat needs](CAMPAIGN_EVIDENCE.md#what-can-the-second-boat-carry). The gold travel button names the next stop and the map shows the island visit. Watch what changes in the player's plan. If the same opening still works by habit, revisit what the island asks for before adding perks or resources. Hold expansion for Simon's playtest.
 
 ## Previous question — Can I pick two families with a winter plan in mind?
 
