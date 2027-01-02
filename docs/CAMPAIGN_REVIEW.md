@@ -22,6 +22,20 @@ Vigie proposed moving the Cape off the critical path and following the rescue wi
 
 The Cape teaches clearing, quarry investment and scale. It also repeats the supper requirements before three more villages ask for ten beds. Its one compatible recorded completion took 1,349 simulation seconds. The most recent compatible Two shores and Long lots completions took 647 and 802. This is a reason to **try** a shorter route, with a very small sample. Restore the Cape as a main chapter if new players reach the parish unable to plan planks, stone or clearing. Move Winter road aside if its different clock and one-off outposts interrupt the campaign more than the rescue refreshes it.
 
+## Where the middle still repeats
+
+The clearest warning comes from **when the sixth neighbor moves in**. In the latest compatible completion at each of the three coastal villages, that happened within 16 seconds of the same first thaw. Each settlement starts four people with two beds, 8 food and 6 logs. Two houses and an invitation lead to six settled. The river closes to invitations during winter. The new order alone cannot fix a shared opening.
+
+| Village | Six housed | Ten housed | Finish | Ice fishing orders with a safe forecast |
+| --- | ---: | ---: | ---: | ---: |
+| The long lots | 404 | 441 | 802 | 15 of 15 |
+| Pointe-aux-Roches | 404 | 578 | 584 | None placed |
+| Sault-au-Moulin | 416 | 569 | 569 | 4 of 7 |
+
+Times are simulation seconds. The [read-only report](../Browser/campaign-review.mjs) checks each recording against the simulation and evaluates winter **before** an ice order. Safe means no hard nights forecast for the rest of that winter. Surplus may still be worth gathering. In the other Long lots completion all 11 ice orders also came with a safe forecast. Before adding automation, check whether players know when they can stop, and whether stockpiling is a deliberate plan.
+
+**Would a smaller crew help Pointe?** In the recorded route, the first provisions were affordable at 128, four people had homes at 215, and the first boat left with repairs at 416. Seven orders separated it from the last boat. Castor tried a four-person gate in memory on the three [scripted island routes](../Browser/headland-checks.mjs). Only the farm route changed. It could now send at 144 instead of 227 and win at 272 instead of 487, skipping winter. Both repair routes still sent their first cargo at 400 or later. Keep the six-person gate for this comparison. The next question is whether the destination can give players a real choice between repairs and food while they're still deciding what to build.
+
 ## One earned change in the next village
 
 In the revised route the two Pointe relief boats earn one paid exchange per Sault settlement. A skiff from Île aux Pommiers appears below Basin landing. Use it to get bridge stone while keeping both shores for fish, or rely on a quarry or regular barge route. The bridge costs 4 stone and 6 planks. No buildings, people or stock carry over.

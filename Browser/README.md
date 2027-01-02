@@ -8,6 +8,8 @@ In [The long lots](http://127.0.0.1:5180/seasons/?level=4), open **Charter** to 
 
 Run `node --experimental-strip-types Browser/campaign-checks.mjs` from the repository root to test the route, save isolation, recovery and the island relief requirement. It uses in-memory saves only.
 
+Run `node --experimental-strip-types Browser/campaign-review.mjs` from the same directory to compare the latest full completion per settlement. The report reads local seasonal journals, verifies replays, and shows order gaps, housing milestones and boat timing in simulation seconds. `alreadySafe` counts ice orders placed while the winter forecast showed no hard nights remaining. A gap may include time watching, planning or skipping ahead. The report cannot tell who played or whether they enjoyed it.
+
 In [Sault-au-Moulin](http://127.0.0.1:5180/seasons/?level=6), tap **Falls** to compare the two mills and **Convoy** to see what each voyage needs. The portage reaches the far bank from the start. Build a mill, span the gorge, house ten neighbors and send **one** cargo. Compare what stays home before casting off. The first chance to sail pauses the clock. You can keep preparing or tend the village after departure.
 
 On this configured Windows laptop, run `./Browser.ps1 Status` from the repository root. Use `./Browser.ps1 Start` if stopped. For a changed build run Stop, Build and Start in that order. Check **Village** for the build ID. The launcher needs the project-local tools described below.

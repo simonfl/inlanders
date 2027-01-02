@@ -1,5 +1,6 @@
 // Run with node --experimental-strip-types Browser/campaign-checks.mjs.
 import assert from 'node:assert/strict'
+import { reviewRun } from './campaign-review.mjs'
 import { fresh } from './client/src/year/game.ts'
 import { freshRoad } from './client/src/year/winterRoad.ts'
 import { freshLots, lotReplay } from './client/src/year/longLots.ts'
@@ -80,6 +81,12 @@ issue('invite')
 issue('invite')
 issue('sendRepairs')
 const done = record(trace, lotReplay(trace, 40))
+assert.deepEqual(reviewRun(JSON.parse(done)), {
+  id: 5, finish: 40, orders: 9, longestGap: 40, sixHoused: 40, tenHoused: 40,
+  iceOrders: 0, alreadySafe: 0, firstBoat: 40, betweenBoats: 2,
+})
+assert.deepEqual(reviewRun(JSON.parse(first)), { id: 5 })
+assert.throws(() => reviewRun({ ...JSON.parse(done), sum: 'bad' }), /no longer matches/)
 data.set(key, done)
 assert.equal(relievedIsland(), true)
 data.set(key, JSON.stringify({ ...JSON.parse(done), sum: 'bad' }))
