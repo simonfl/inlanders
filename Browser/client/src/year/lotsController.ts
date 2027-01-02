@@ -828,7 +828,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const falls = openLotsSave(6).value?.candidate
       const unlocked = !falls?.islandVisit && !falls?.celebrated && !(falls && islandVisitJob(falls))
       el('onward').querySelector('small')!.textContent = unlocked && savedOk
-        ? 'Your island friends can bring bridge stone to Basin landing.'
+        ? 'The islanders offer bridge supplies for food, or stone and food for planks.'
         : falls?.celebrated ? 'Revisit your convoy at the falls.' : 'One wheel at the falls. Saw logs or grind grain?'
     }
     if (rapids && animate && !reducedMotion.matches) view.launch()
@@ -1403,6 +1403,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         soonest = remaining
       }
     }
+    if (!next && headland && run.trace.orders.length === 0 && game.stock.planks === 4) {
+      return '4 planks · House on dry land or wharf at West cove?'
+    }
     if (!next) return 'Tap any lot to build or gather'
     const who = next.what === 'Loading island boat' ? 'Island boat' : next.kind === 'trade' ? 'Barge' : lotNames[next.id]
     return who + ' bringing ' + resources(next.gain) + ' · ' + soonest + 's'
@@ -1817,9 +1820,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           '<p>Build your mill, bridge the gorge and house 10 neighbors. Send ' + upriverVillage + ' <b>a raft of supplies or canoes of food.</b></p>' +
           (islandWaiting() ? '<p><b>From Pointe</b> · Tap the island boat at Basin landing to trade for bridge stone.</p>' : '')
         : headland
-        ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b></p>' +
-          '<p>House 6 neighbors for the first boat and 10 for the second.</p>'
-        : '<p><b>Keep woods for shelter or clear room for homes.</b> House 10 neighbors and choose two pillars from baking, trade and a warm winter.</p>' +
+        ? '<p>A storm struck Île aux Pommiers. <b>Send two boats of aid.</b> House 6 neighbors for the first boat and 10 for the second.</p>' +
+          '<p>Four salvaged planks can build a house or a wharf at <b>West cove</b>. You have half the stone for a repair shipment.</p>'
+        : '<p><b>Seven open lots.</b> Clear woods for a bakery or quarry stone for a wharf.</p>' +
+          '<p>House 10 neighbors and choose two pillars from baking, trade and a warm winter.</p>' +
           '<p>Host the charter at the parish hall with 10 food and 4 logs.</p>') +
         (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
       [

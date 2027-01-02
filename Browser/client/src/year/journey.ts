@@ -6,8 +6,8 @@ const invitation: Record<ChapterId, string> = {
   1: 'Can both shores share a supper after thaw?',
   2: 'Which trees will you spare for the bell tower?',
   3: 'Bring four travelers home on foot or by sled.',
-  4: 'Clear a lot or keep trees to shelter a home?',
-  5: 'How much can you send and still stay warm?',
+  4: 'Clear woods for a bakery or quarry stone for a wharf?',
+  5: 'Spend the salvaged planks on a house or a wharf?',
   6: 'One wheel at the falls. Saw logs or grind grain?',
   seigneury: 'Which two families will settle beside the ice?',
 }
@@ -16,9 +16,8 @@ const invitation: Record<ChapterId, string> = {
 // and stale-tab check, including when revisiting a completed settlement.
 export function installOnward(current: ChapterId, leave: (link: URL) => void) {
   const target = nextChapter(current)
-  const title = target === 'map' ? 'St. Lawrence map' : stopMeta(target).title
   const onward = uiButton(
-    target === 'map' ? title : 'Next · ' + title,
+    target === 'map' ? 'Return to the river map' : 'Travel to ' + stopMeta(target).title.replace(/^The /, 'the '),
     target === 'map' ? 'Revisit your settlements' : invitation[target],
     () => leave(chapterUrl(target))
   )

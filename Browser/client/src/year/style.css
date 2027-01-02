@@ -216,11 +216,12 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
 #supper small{font-weight:700;color:#ffdf95;text-transform:uppercase;letter-spacing:.14em}
 #supper p{font:clamp(15px,3.5vw,20px) Georgia;margin:0 0 14px;text-shadow:0 1px 4px #0d2118}
 #supper button{min-width:min(138px,43vw);padding:7px 10px;margin:0 3px;background:#143c33;color:#fff5d5}
-#supper #tend{background:#ffe3a6;color:#173831;border-color:#ffe3a6}
-#supper #onward{display:block;margin:9px auto 0;width:min(92vw,380px);background:#fff8e5;color:#153831;border:1px solid #e2d2a7}
-#supper #onward small{display:block;margin-top:2px;color:#385447;font:500 13px/1.25 system-ui;letter-spacing:0;text-transform:none}
+#supper #onward{position:relative;display:block;margin:10px auto 3px;width:min(92vw,380px);padding:10px 48px 10px 15px;text-align:left;font-size:16px;font-weight:750;background:#ffdf95;color:#153831;border:1px solid #fff2ca;box-shadow:0 3px 0 #a0682c}
+#supper #onward::after{content:'→';position:absolute;right:11px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#184839;color:#fff8df;font:700 20px/1 system-ui}
+#supper #onward:active{transform:translateY(2px);box-shadow:0 1px 0 #a0682c}
+#supper #onward small{display:block;margin-top:3px;color:#344b39;font:500 13px/1.25 system-ui;letter-spacing:0;text-transform:none}
 @media(max-height:480px){
-  #supper #onward{display:inline-block;width:auto;margin:3px;min-width:0}
+  #supper #onward{display:inline-block;width:auto;margin:3px;min-width:0;font-size:14px}
   #supper #onward small{display:none}
 }
 #welcome{padding:10px 0;font-size:13px;text-align:center;border-block:1px solid var(--rim);margin:10px 0}
