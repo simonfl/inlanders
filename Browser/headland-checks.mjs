@@ -242,6 +242,7 @@ function makeRunner(stockOverride = {}) {
   assert.equal(lotApply(short, { at: 0, action: 'sendProvisions' }), false)
   assert.equal(short.boats.length, 0)
   const offer = loadingForecast(g, 'sendProvisions')
+  assert.equal(offer.nextLoad, 'Last cargo at 10 housed · 32 food + 12 logs or 12 planks + 15 stone')
   assert.equal(aidStatus(g).ready, true)
   assert.equal(landingHint(g), 'Crew ready')
   act(0, 'sendProvisions')
@@ -284,6 +285,7 @@ function makeRunner(stockOverride = {}) {
   }
   assert.deepEqual(lotPrice('sendRepairs', g, 0), { planks: 12, stone: 15 })
   const repairs = loadingForecast(g, 'sendRepairs')
+  assert.equal(repairs.nextLoad, undefined, 'No third boat after the final load')
   act(0, 'sendRepairs')
   assert.deepEqual(repairs.stock, g.stock)
   assert.equal(g.celebrated, 40)
@@ -294,6 +296,34 @@ function makeRunner(stockOverride = {}) {
   assert.match(aidStatus(g).text, /Revisit/)
   assert.equal(lotApply(g, { at: 0, action: 'sendRepairs' }), false)
   checkReplay()
+}
+
+// At ten housed either first cargo can be ready, yet only one can leave
+// the larger second load intact. The totals include the food kept at home.
+{
+  const { g, act, step } = makeRunner({ food: 80, planks: 40 })
+  for (const i of [3, 4, 5, 8]) act(i, 'house')
+  step(40)
+  for (let i = 0; i < 3; i++) act(0, 'invite')
+  Object.assign(g.stock, { food: 26, logs: 24, planks: 14, stone: 15 })
+  const before = structuredClone(g)
+  assert.equal(loadingForecast(g, 'sendRepairs').nextLoad, 'Last boat · Short 16 food or 6 planks + 6 stone')
+  assert.equal(loadingForecast(g, 'sendProvisions').nextLoad, 'Last boat · Building supplies ready')
+  assert.deepEqual(g, before)
+  const relief = structuredClone(g)
+  for (const action of ['sendProvisions', 'sendRepairs']) assert(lotApply(relief, { action, at: 0 }))
+  assert.equal(relief.stock.food, 10)
+  assert.equal(relief.celebrated, relief.time)
+
+  Object.assign(g.stock, { food: 80, planks: 20, stone: 21 })
+  assert.equal(loadingForecast(g, 'sendRepairs').nextLoad, 'Last boat · Either cargo ready')
+  act(9, 'house')
+  step(40)
+  act(0, 'invite')
+  Object.assign(g.stock, { food: 43, planks: 19, stone: 21 })
+  assert.equal(loadingForecast(g, 'sendRepairs').nextLoad, 'Last boat · Short 1 food or 1 plank')
+  g.stock.food++
+  assert.equal(loadingForecast(g, 'sendRepairs').nextLoad, 'Last boat · Provisions ready')
 }
 
 // Three different village economies. A trade route must complete a real shipment.

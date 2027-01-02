@@ -69,7 +69,28 @@ export function cargoOffer(g: LotGame, action: ReliefAction) {
   const issue = lotIssue(g, { at: hearthLot, action })
   const required = { ...cargo, food: (cargo.food ?? 0) + homeReserve(g) }
   const progress = Object.entries(required).map(([k, n]) => g.stock[k as LotResource] + '/' + n + ' ' + k)
-  return { cargo, issue, detail: progress.join(' · ') }
+  return { action, cargo, required, issue, detail: progress.join(' · ') }
+}
+
+// Use the stores left immediately after the first sailing. Before the crew
+// is housed, show the manifest rather than guessing how they will be fed.
+function lastBoat(g: LotGame) {
+  const goal = reliefGoal(g)
+  const offers = cargoes.map(action => cargoOffer(g, action))
+  if (lotHoused(g) < goal) {
+    return 'Last cargo at ' + goal + ' housed · ' + offers.map(o => goodsText(o.cargo)).join(' or ')
+  }
+  const ready = offers.filter(o => !o.issue)
+  if (ready.length) return 'Last boat · ' + (ready.length === 2 ? 'Either cargo' : cargoName(ready[0].action)) + ' ready'
+  const gaps = offers.map(({ required }) => {
+    const missing: LotGoods = {}
+    for (const [k, n] of Object.entries(required)) {
+      const key = k as LotResource
+      if (n > g.stock[key]) missing[key] = n - g.stock[key]
+    }
+    return goodsText(missing)
+  })
+  return 'Last boat · Short ' + gaps.join(' or ')
 }
 
 // Only run the paired simulations on confirmation. Jobs already paid for, held
@@ -79,7 +100,8 @@ export function loadingForecast(g: LotGame, action: ReliefAction) {
   if (!lotApply(loaded, { at: hearthLot, action })) return null
   const before = lotWinterForecast(g)
   const after = lotWinterForecast(loaded)
-  return { stock: loaded.stock, before, after }
+  const nextLoad = loaded.boats?.length === 1 ? lastBoat(loaded) : undefined
+  return { stock: loaded.stock, before, after, nextLoad }
 }
 
 function refill(g: LotGame) {

@@ -504,6 +504,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (game.celebrated) return revisit()
     const sent = game.boats!.length
     const goal = reliefGoal(game)
+    const housed = lotHoused(game)
     const buttons = cargoes.map(action => {
       const { cargo, detail, issue } = cargoOffer(game, action)
       const b = button(cargoName(action) + ' · ' + resources(cargo), detail, () => confirmCargo(action), !!issue)
@@ -517,8 +518,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     sheet(sent ? 'Last boat' : 'First boat',
       (sent ? '<p class="letter">' + firstLetter(game.boats![0].action) + ' — ' + island + '</p>' :
         '<p>Send one cargo to <b>' + island + '</b>.</p>') +
-      '<p><b>' + lotHoused(game) + '/' + goal + ' housed</b> · ' + blocker + '</p>' +
-      '<p>Totals include <b>' + homeReserve(game) + ' food</b> kept here, one per neighbor.</p>',
+      '<p><b>' + (housed < goal ? housed + '/' + goal : housed) + ' housed</b> · ' + blocker + '</p>' +
+      '<p>Totals include <b>' + homeReserve(game) + ' food</b> kept at home.</p>',
       [...buttons, landing, back()])
   }
 
@@ -615,7 +616,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     sheet('Cast off?', '<p>' + purpose +
       '</p><table class="load-forecast"><thead><tr><th>At home</th><th>Now</th><th>After loading</th></tr></thead><tbody>' +
       rows.join('') +
-      '<tr><th>Safe winter nights</th><td>' + safe(before) + '</td><td>' + safe(after) + '</td></tr></tbody></table>' +
+      '<tr><th>Safe winter nights</th><td>' + safe(before) + '</td><td>' + safe(after) + '</td></tr>' +
+      ('nextLoad' in forecast && forecast.nextLoad ? '<tr><th colspan="3">' + forecast.nextLoad + '</th></tr>' : '') +
+      '</tbody></table>' +
       '<p class="' + tone + '">' + (risk?.text ?? note) + '</p>',
       [send, button('Choose another cargo', '', choose), back()])
   }

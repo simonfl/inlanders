@@ -318,6 +318,9 @@ dialog[data-sheet="The way is clear"] button.lean strong{color:#913c18}
 :is(.headland,.rapids) .caution{color:#953d21;font-weight:650}
 :is(.headland,.rapids) .outlook{color:#265d42}
 .headland :is(#title.letter,dialog p.letter){font:italic 15px/1.32 Georgia,serif;color:#3e5541}
+@media(max-width:360px) and (max-height:620px){
+  .headland dialog:is([data-sheet="First boat"],[data-sheet="Last boat"],[data-sheet="Cast off?"]){max-height:94dvh;padding:12px}
+}
 :is(.headland,.rapids) #supper p{max-width:480px;margin:0 auto 14px;text-wrap:balance}
 dialog[data-opening]{margin:auto auto max(10px,env(safe-area-inset-bottom));padding:14px 16px}
 dialog[data-opening]::backdrop{background:#152f2833}
