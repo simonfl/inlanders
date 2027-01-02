@@ -56,12 +56,17 @@ function plans(village) {
   }
 }
 
-// One order per interval. Blocked orders wait in place. The only optional
-// intervention is fishing through the ice when winter predicts a food debt.
-export function attempt(village, plan, interval, allowIce) {
+// One order per interval. Blocked orders wait in place. Ice fishing can
+// take priority when the forecast predicts a food debt.
+export function attempt(village, plan, interval, allowIce, shoreAfter) {
   assert.ok(Number.isInteger(interval) && interval > 0)
   const p = sites[village]
   const queue = plans(village)[plan]
+  if (shoreAfter) {
+    const i = queue.findIndex(([, action]) => action === shoreAfter)
+    assert.ok(i >= 0, 'Missing stone purchase ' + shoreAfter)
+    queue.splice(i + 1, 0, [p.rock, 'brace'])
+  }
   const game = freshLots(p.map)
   const trace = { version: 1, base: structuredClone(game), orders: [] }
   let debt = false, ice = 0, gap = 0
@@ -114,4 +119,35 @@ function compare(village) {
   console.table(runs)
 }
 
-if (import.meta.main) for (const village of Object.keys(sites)) compare(village)
+// Does the same standing order pay off when the next project changes?
+// Spend planks on larger loads after the first use of stone, even if the
+// village still needs planks for new homes. Both routes keep ice fishing.
+function compareShoring() {
+  const rows = []
+  for (const [village, purchase, alternate] of [
+    ['parish', 'wharf', 'earlyWharf'],
+    ['pointe', 'sendRepairs', 'earlyAid'],
+    ['sault', 'bridge', 'earlyBridge'],
+  ]) {
+    for (const plan of ['shared', alternate]) {
+      const saved = intervals.map(i => {
+        const plain = attempt(village, plan, i, true)
+        const shored = attempt(village, plan, i, true, purchase)
+        assert.ok(plain.finish && shored.finish, village + ' ' + plan + ' at ' + i + 's did not finish')
+        return plain.finish - shored.finish
+      })
+      rows.push({
+        village, plan, purchase, earlier: saved.filter(t => t > 0).length,
+        same: saved.filter(t => !t).length, later: saved.filter(t => t < 0).length,
+        secondsSaved: span(saved), at16s: saved[intervals.indexOf(16)],
+      })
+    }
+  }
+  console.log('Shore up after the first stone purchase · positive seconds mean an earlier win')
+  console.table(rows)
+}
+
+if (import.meta.main) {
+  for (const village of Object.keys(sites)) compare(village)
+  compareShoring()
+}

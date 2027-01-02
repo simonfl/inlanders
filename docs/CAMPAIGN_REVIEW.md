@@ -130,11 +130,26 @@ At Pointe the wharf took the salvaged planks and the best fishing cove. It becam
 
 **Keep** the parts Simon has singled out in play. Repetitive gathering becomes automation. A tree can be land, heat or a permanent windbreak. Trade uses things the village might still need. A household can do a job that would otherwise cost a plot. The previous two La Seigneurie runs support household choice. They predate the revised winter and cannot establish that the latest balance works.
 
-**Revise** the road between settlements. Make the next decision visible at the celebration. Give new players one obvious way to start and one exit to the river map. Returning players should find the village they last played. Their old settlement must survive the trip. A separate map URL or label is insufficient if reaching the next chapter still means hunting through menus.
+**Keep the return voyage for human play.** The visual reviewer suggested having the islanders sail back. The exchange changed one evaluator’s mill choice. That earns it a trial. If the convoy already sailed, the invitation leads back to the village. Players who kept tending can choose **Revisit convoy → Story & replay** to find the new settlement option. Canceling preserves both villages.
 
-**Test a reciprocal visit before a new production chain.** The visual reviewer proposed giving the people of Île aux Pommiers a reason to sail back after receiving aid. Test whether a one-time exchange at Sault changes a waterfront or mill decision. It must cost the player something useful, be visible at the landing, and leave an independent start viable. Does the benefit change what gets built, or only save time? Prefer the former. A source reset must never duplicate a shipment.
+**Defer iron, a forge and a fifth household.** Vigie proposed improving a workplace without taking another lot. Try that first with materials the village already needs. The development lead’s alternative, a family working a nearby site, is worth testing if freeing a worker matters. For the finale, try a more contested waterfront first.
 
-**Defer** a new iron stock, forge, extra household and another campaign map. Vigie's proposal has a strong idea inside it. Improving a workplace in place lets the player save land by spending materials needed for heat. Quarry shoring and refitting the wheel already supply comparison cases. Prove the value of that choice before paying for a new material across four simulation engines. The development lead's alternative, a household working a nearby site, is worth testing only if freeing a worker actually matters. The designer found all six pairs could satisfy both site wishes while leaving the rich field and a fishing site open. Tighter geography might accomplish more than a fifth profession.
+### When are planks worth more than stone?
+
+The Cape introduces quarry shoring on the optional route. In all three coastal settlements, **Shore up** spends four planks when at least eight are available at dispatch. That doubles the load from three stone to six. We [compared the same plans](../Browser/coast-review.mjs) with and without this order after the first use of stone. Each row covers 17 decision intervals, from 4 to 20 simulation seconds.
+
+| When shoring starts | Earlier win | Same time | Later win |
+| --- | ---: | ---: | ---: |
+| Parish after ordering the wharf at ten residents | 17 | 0 | 0 |
+| Parish after ordering the wharf at six | 16 | 1 | 0 |
+| Pointe after sending repairs at ten | 13 | 4 | 0 |
+| Pointe after sending repairs at six | 0 | 4 | 13 |
+| Sault after ordering the bridge at ten | 0 | 4 | 13 |
+| Sault after ordering the bridge before housing | 0 | 17 | 0 |
+
+**Pointe is the clearest reversal.** With ten housed and one decision every 16 seconds, we turned on shoring at second 448 in phone-sized Chrome. The second repair boat left at 592 with four safe nights. Without shoring, the last stone arrived eight seconds after freeze. We could switch to provisions and risk two hard nights, or wait for thaw. Sticking to repairs finished at 832. The browser checks used scripted setup and real quarry and cargo controls.
+
+Send the first boat at six neighbors instead, and the village still needs planks for houses. In the same 16-second simulation, shoring delayed the second boat from 576 to 608. A standing order that helped at the wharf can cost a winter elsewhere. Make the next load and its cost easy to see before adding another material.
 
 ### An upgrade we rejected
 
