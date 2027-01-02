@@ -303,7 +303,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   const mapButton = () => riverMapButton(button, leaveVillage, savedOk)
-  installOnward(level, leaveVillage)
+  installOnward(level, leaveVillage, record)
 
   function workerButtons() {
     return lotNames.slice(0, game.population).map((name, i) => {
@@ -463,10 +463,15 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       b.dataset.exchange = action
       return b
     })
+    const needsBridge = !lotBridgeBuilt(game) && !game.jobs.some(j => j.plan === 'bridge')
+    const bedsPlanned = lotBeds(game) + 2 * game.jobs.filter(j => j.plan === 'house').length
+    const projects = [
+      needsBridge && 'Bridge · ' + resources(lotPlans.bridge.cost),
+      bedsPlanned < game.population && 'House · ' + resources(lotPlans.house.cost) + ' to save firewood',
+    ].filter(Boolean)
     sheet('A return favor',
       '<p>You helped ' + island + '. They can make <b>one trade</b> here, without a wharf.</p>' +
-      '<p class="fine">' + (lotBridgeBuilt(game) ? '' : 'The bridge needs 4 stone and 6 planks. ') +
-      'Keep ' + game.population + ' food at home.</p>',
+      '<p class="fine">' + [...projects, 'Keep ' + game.population + ' food at home.'].join('<br>') + '</p>',
       [...offers, back()])
   }
 
@@ -830,11 +835,14 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     el('supper').querySelector('h1')!.textContent = festival
     if (headland) {
       const falls = openLotsSave(6).value?.candidate
-      const unlocked = !falls?.islandVisit && !falls?.celebrated && !(falls && islandVisitJob(falls))
-      el('onward').querySelector('small')!.textContent = unlocked && savedOk
-        ? 'The islanders offer bridge supplies for food, or stone and food for planks.'
+      const unlocked = savedOk && !falls?.islandVisit && !(falls && islandVisitJob(falls))
+      el('onward').querySelector('small')!.textContent = unlocked
+        ? falls?.celebrated
+          ? 'Revisit your convoy. A new settlement can trade with the island.'
+          : 'The islanders return the favor. Trade food or planks for stone.'
         : falls?.celebrated ? 'Revisit your convoy at the falls.' : 'One wheel at the falls. Saw logs or grind grain?'
     }
+    if (rapids) el('recap').textContent = 'Story & replay'
     if (rapids && animate && !reducedMotion.matches) view.launch()
     el('supper').querySelector('p')!.textContent = rapids ? rapidsOutcome(game) : headland
       ? islandOutcome(game)
@@ -846,6 +854,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
 
   function story() {
     const a = game.arrival!
+    const replayHint = rapids
+      ? !game.islandVisit && relievedIsland() ? 'Try the island trade from Pointe' : 'Try the other mill'
+      : headland ? 'Try a different cargo' : 'Try a different pillar route'
     const pillarNames: Record<string, string> = {
       harvest: 'Granary & Bakery',
       wharf: 'River Trade Wharf',
@@ -881,7 +892,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       [
         button(rapids ? 'Back to the convoy' : headland ? 'Back to the boats' : 'Back to the festival', '', () => modal.close()),
         mapButton(),
-        button('Begin a new settlement', rapids ? 'Try the other mill' : headland ? 'Try a different cargo' : 'Try a different pillar route', () => confirmReset(true)),
+        button('Begin a new settlement', replayHint, () => confirmReset(true)),
       ]
     )
     el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   YEAR ' + a.year
@@ -1820,7 +1831,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       (level === 6 ? riverPrint('falls') : frontispiece(level)) + (rapids
         ? '<p>There’s room for <b>one wheel</b> at the falls. Saw logs or grind grain?</p>' +
           '<p>Build your mill, bridge the gorge and house 10 neighbors. Send ' + upriverVillage + ' <b>a raft of supplies or canoes of food.</b></p>' +
-          (islandWaiting() ? '<p><b>From Pointe</b> · Tap the island boat at Basin landing to trade for bridge stone.</p>' : '')
+          (islandWaiting() ? '<p><b>From Pointe</b> · Tap the boat at Basin landing to trade food or planks.</p>' : '')
         : headland
         ? '<p>A storm struck Île aux Pommiers. <b>Send two boats of aid.</b> House 6 neighbors for the first boat and 10 for the second.</p>' +
           '<p>Four salvaged planks can build a house or a wharf at <b>West cove</b>. You have half the stone for a repair shipment.</p>'

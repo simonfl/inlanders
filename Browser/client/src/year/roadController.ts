@@ -218,7 +218,7 @@ export function startWinterRoad(root: Element) {
   }
 
   const mapButton = () => riverMapButton(button, leaveVillage, savedOk)
-  installOnward(3, leaveVillage)
+  installOnward(3, leaveVillage, record)
 
   function crewStatus(g: RoadGame) {
     const ready = roadAvailable(g)

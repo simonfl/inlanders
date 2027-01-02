@@ -51,7 +51,7 @@ else if(levelParam==='6'){startLongLots(root,6)}
 else{
 const upriver=levelParam==='2'
 const chapter=upriver?2:1
-installOnward(chapter,leaveVillage)
+installOnward(chapter,leaveVillage,record)
 const view=new Bend(document.querySelector('canvas')!,upriver)
 root.classList.add('river')
 root.classList.toggle('upriver',upriver)

@@ -235,7 +235,7 @@ export function startSeigneury(root: Element) {
     location.assign(link)
   }
 
-  installOnward('seigneury', leaveVillage)
+  installOnward('seigneury', leaveVillage, record)
 
   function menuStatus() {
     return (

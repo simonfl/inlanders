@@ -17,7 +17,7 @@ import { fresh, season, seasons, year } from './game.ts'
 import { describe, previousGatherings } from './gatherings.ts'
 import { roadDay, openOutpostCount } from './winterRoad.ts'
 import { lotHoused, lotPillarsDone, lotSeason, lotSeasons, lotYear } from './longLots.ts'
-import { cargoName } from './headland.ts'
+import { islandStamp } from './headland.ts'
 import { convoyName, islandVisitJob } from './rapids.ts'
 import { familiesMeta, seigBookedCount, seigQty, seigSeason, seigSeasons, seigYear } from './seigneury.ts'
 
@@ -36,6 +36,7 @@ export type ChapterSummary = {
   badge: string
   stamp: string
   hint?: string
+  islandTradeUnused?: boolean
   revision: number
 }
 
@@ -164,12 +165,11 @@ function readStop(stop: StopMeta): ChapterSummary {
       }
     }
     if (stop.id === 5) {
-      const sent = (g.boats ?? []).map(b => cargoName(b.action)).join(' & ')
       return {
         ...base,
         state: 'done',
         badge: 'Relieved',
-        stamp: sent || 'Two sails sent',
+        stamp: g.boats?.length === 2 ? islandStamp(g) : 'Two sails sent',
         revision: rev,
       }
     }
@@ -181,6 +181,7 @@ function readStop(stop: StopMeta): ChapterSummary {
       state: 'done',
       badge: 'Launched',
       stamp: mill + ' · ' + convoy,
+      islandTradeUnused: !g.islandVisit && !islandVisitJob(g),
       hint: other,
       revision: rev,
     }
@@ -320,8 +321,9 @@ function renderMap(root: Element, build: string) {
   const summaries = campaignStops.map(readStop)
   const byId = new Map(summaries.map(s => [s.id, s]))
   const falls = byId.get(6)!
-  if (byId.get(5)!.state === 'done' && falls.state !== 'done' && !falls.hint) {
-    falls.hint = 'Earned at Pointe · Trade once for bridge stone at Basin landing.'
+  if (byId.get(5)!.state === 'done') {
+    if (falls.islandTradeUnused) falls.hint = 'New settlement · Try the island trade from Pointe.'
+    else if (!falls.hint) falls.hint = 'Earned at Pointe · Trade once at Basin landing.'
   }
   const routeSummaries = routeStops.map(s => byId.get(s.id)!)
   const sideSummaries = sideStops.map(s => byId.get(s.id)!)

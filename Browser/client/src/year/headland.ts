@@ -119,23 +119,34 @@ export function firstLetter(action: ReliefAction) {
     : '“The first roof is up. Three families are sleeping under it.”'
 }
 
-export function islandOutcome(g: LotGame) {
-  return [
-    'Every family has a roof again. Fishing boats are tying up at the new quay.',
-    'Tonight the island families share a hot supper under a roof you helped raise.',
-    'With food and firewood to spare, the island families had time to mend the last roof.',
-  ][g.boats!.filter(b => b.action === 'sendProvisions').length]
-}
+// The map remembers the change on the island. The letter keeps the manifest.
+const islandEndings = [
+  {
+    stamp: 'New roofs and a working quay',
+    outcome: 'Every family has a roof again. Fishing boats are tying up at the new quay.',
+    letter: '“Come see us when you can. We kept the straightest plank for the end of the quay.”',
+  },
+  {
+    stamp: 'Hot supper under a new roof',
+    outcome: 'Tonight the island families share a hot supper under a roof you helped raise.',
+    letter: '“We set a place by the fire for everyone who made the crossing.”',
+  },
+  {
+    stamp: 'Food and firewood to spare',
+    outcome: 'With food and firewood to spare, the island families had time to mend the last roof.',
+    letter: '“We marked the last loaf with a little sail, for the people of the point.”',
+  },
+]
+
+const islandMemory = (g: LotGame) => islandEndings[g.boats!.filter(b => b.action === 'sendProvisions').length]
+export const islandStamp = (g: LotGame) => islandMemory(g).stamp
+export const islandOutcome = (g: LotGame) => islandMemory(g).outcome
 
 export function islandStory(g: LotGame) {
   const a = g.arrival!
-  const outcome = [
-    '“Come see us when you can. We kept the straightest plank for the end of the quay.”',
-    '“We set a place by the fire for everyone who made the crossing.”',
-    '“We marked the last loaf with a little sail, for the people of the point.”',
-  ][g.boats!.filter(b => b.action === 'sendProvisions').length]
+  const { letter } = islandMemory(g)
   const manifest = g.boats!.map(b => goodsText(b.cargo)).join('<br>')
-  return '<p>' + outcome + '</p><p><b>Sent to ' + island + '</b><br>' + manifest +
+  return '<p>' + letter + '</p><p><b>Sent to ' + island + '</b><br>' + manifest +
     '</p><p class="fine">At the point · ' + a.population + ' neighbors · ' + lotQty(a.woodsKept, 'woodlots') +
     ' kept · ' + lotQty(a.trades, 'barge shipments') + ' · ' + a.breadBaked + ' bread baked</p>'
 }

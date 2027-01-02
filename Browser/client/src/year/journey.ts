@@ -14,12 +14,16 @@ const invitation: Record<ChapterId, string> = {
 
 // Always leave through the controller. It owns the last write, quota warning
 // and stale-tab check, including when revisiting a completed settlement.
-export function installOnward(current: ChapterId, leave: (link: URL) => void) {
+export function installOnward(current: ChapterId, leave: (link: URL) => void, record: (label: string) => void) {
   const target = nextChapter(current)
   const onward = uiButton(
     target === 'map' ? 'Return to the river map' : 'Travel to ' + stopMeta(target).title.replace(/^The /, 'the '),
     target === 'map' ? 'Revisit your settlements' : invitation[target],
-    () => leave(chapterUrl(target))
+    () => {
+      // A stale tab or a failed save can still stop the trip after this tap.
+      record('tap onward')
+      leave(chapterUrl(target))
+    }
   )
   onward.id = 'onward'
   document.getElementById('tend')!.after(onward)

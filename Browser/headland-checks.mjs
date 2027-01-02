@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { aidStatus, cargoOffer, catchStatus, crewStatus, foodWorkStatus, homeReserve, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast } from './client/src/year/headland.ts'
+import { aidStatus, cargoOffer, catchStatus, crewStatus, foodWorkStatus, homeReserve, islandOutcome, islandStamp, islandStory, jobLabel, landingHint, loadingForecast } from './client/src/year/headland.ts'
 import { coastWalk, headlandShoreZ, landingSpot } from './client/src/year/coast.ts'
 import {
   freshLots,
@@ -427,6 +427,9 @@ function playHeadland(mode) {
   assert.deepEqual(res.g.boats.map(b => b.action), ['sendRepairs', 'sendProvisions'])
   assert.ok(res.g.boats[0].time < 280, `West wharf + log trade should launch Repairs Boat 1 in Year 1 (got ${res.g.boats[0].time}s)`)
   assert.equal(new Set([conv.g, farm.g, res.g].map(islandOutcome)).size, 3)
+  assert.match(islandStamp(conv.g), /quay/)
+  assert.match(islandStamp(farm.g), /firewood/)
+  assert.match(islandStamp(res.g), /supper/)
   assert.equal(res.g.tradesDone, 2)
   assert.equal(lotBuilt(res.g, 'quarry'), false)
 

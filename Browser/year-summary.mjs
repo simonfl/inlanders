@@ -31,7 +31,10 @@ async function summarize(input){
   const restore=isSeig?seigReplay:isRoad?roadReplay:isLots?lotReplay:replay
   const end=restore(trace,time)
   if(stateChecksum(end)!==run.sum)throw Error('Replay mismatch for '+id+'. Check the game version and recording.')
-  const header=level=>({id,level,chapter:chapterLabel(level),revision:run.revision,from:trace.base.time,through:time})
+  // Report only deliberate ending controls. A tap doesn't confirm navigation.
+  const endingTaps=(run.events??[]).filter(e=>e.view==='keep tending'||e.view==='tap onward')
+    .map(({time,view})=>({time,view}))
+  const header=level=>({id,level,chapter:chapterLabel(level),revision:run.revision,from:trace.base.time,through:time,endingTaps})
   if(isSeig){
     const describe=g=>({
       year:seigYear(g),pair:g.families,wishes:g.families.filter(f=>seigHasBonus(g,f)),
@@ -60,7 +63,10 @@ async function summarize(input){
       return {time:t,afterSameSecondOrders:true,...describe(restore(trace,t))}
     })
     console.log(JSON.stringify({...header(isRapids(end)?6:end.map==='headland'?5:4),
-      ...(isRapids(end) ? {launched:end.celebrated||null,departure:departureReview(run),islandExchange:islandReview(trace,end)} : end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
+      ...(isRapids(end) ? {
+        launched:end.celebrated||null,departure:departureReview(run),islandExchange:islandReview(trace,end),
+        islandOfferOpenedAt:run.events?.find(e=>e.view==='sheet A return favor')?.time??null,
+      } : end.boats ? {reliefComplete:end.celebrated||null} : {chartered:end.celebrated||null}),arrival:end.arrival,
       ...describe(end),retainedOrders:trace.orders,moments},null,2))
     return
   }
