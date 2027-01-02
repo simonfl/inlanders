@@ -40,6 +40,22 @@ Times are simulation seconds. The [read-only report](../Browser/campaign-review.
 
 **Would a smaller crew help Pointe?** In the recorded route, the first provisions were affordable at 128, four people had homes at 215, and the first boat left with repairs at 416. Seven orders separated it from the last boat. Castor tried a four-person gate in memory on the three [scripted island routes](../Browser/headland-checks.mjs). Only the farm route changed. It could now send at 144 instead of 227 and win at 272 instead of 487, skipping winter. Both repair routes still sent their first cargo at 400 or later. Keep the six-person gate for this comparison. The next question is whether the destination can give players a real choice between repairs and food while they're still deciding what to build.
 
+### Can I ignore what makes this place different?
+
+**Yes, for most of the build.** Castor gave all three coasts the same first 15 orders. Cut three groves once each. Build a pier, wood yard, sawmill, house, second pier and second house. Invite a pair. Build two more houses, invite two more pairs and open the quarry. Only the locations changed. The island visit went unused. With two to five more orders specific to each goal, all 51 runs finished. Sault's last three orders were a second sawmill at the falls, a bridge and a raft.
+
+The [comparison](../Browser/coast-review.mjs) tries one order every 4 through 20 simulation seconds, one run per interval per village. Blocked orders wait. Only 23 of 51 runs avoided all hunger and cold. Let the same plan ice fish when the winter forecast predicts a food shortage and that rises to 47 of 51. These are controlled scripts. They show what the game permits. They cannot tell us how often players will repeat this plan or whether they enjoyed it.
+
+| A change to the plan | Result against the repeat opening at the same pace, with ice fishing available |
+| --- | --- |
+| Parish · build the quarry and wharf at six neighbors | Finished 76–140 seconds sooner. |
+| Pointe · send repairs at six before expanding again | Finished 72–256 seconds sooner. No ice fishing needed. |
+| Sault · start with a water sawmill and bridge after six | Finished 196–408 seconds sooner. Only 6 of 17 runs avoided every shortage. |
+
+**A reason to keep manual work.** For a bridge before the first house at Sault, paying the island in planks left the village short on heat at all 17 paces. Paying in food kept 14 villages fed and warm. Order two more cuts while the wood yard gets going and the safer choice flips. All 17 plank payments now worked without a shortage, compared with 11 food payments. A player who sees this coming can make a different plan with tools learned in Two shores.
+
+**Design call.** Keep the two offers. Hold off on another stock or workshop. Watch when a returning player changes course. If they always build ten beds before thinking about the destination, test a different first commitment at Pointe. For example, let the island request a cargo before the first expansion, with a reason to reserve one cove for it. A new building bought after the tenth bed would leave the shared opening intact.
+
 ## One earned change in the next village
 
 In the revised route the two Pointe relief boats earn one paid exchange per Sault settlement. A skiff from Île aux Pommiers appears below Basin landing. Use it to get bridge stone while keeping both shores for fish, or rely on a quarry or regular barge route. The bridge costs 4 stone and 6 planks. No buildings, people or stock carry over.
