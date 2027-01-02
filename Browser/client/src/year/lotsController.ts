@@ -1,5 +1,7 @@
 import {
   cancelStopsSaw,
+  charterStamp,
+  housingProgress,
   freshLots,
   lotBluffFor,
   lotSitesFor,
@@ -70,6 +72,7 @@ import {
   reliefGoal,
   type ReliefAction,
   type LotAction,
+  type LotArrival,
   type LotBuilding,
   type LotGame,
   type LotOrder,
@@ -436,11 +439,15 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     return lotGranaryPreview(game, at)
   }
 
+  function pillarProgress(done: number) {
+    return done === 3 ? 'All 3 pillars' : done + '/2 pillars'
+  }
+
   function goalButton() {
-    if (rapids) return button('Upriver convoy', game.convoy ? 'Revisit' : lotHoused(game) + '/10 housed', convoySheet)
+    if (rapids) return button('Upriver convoy', game.convoy ? 'Revisit' : housingProgress(game), convoySheet)
     return headland
       ? button('Island relief', game.boats!.length + '/2 boats sent', aidSheet)
-      : button('Parish Charter', lotPillarsDone(game) + '/2 pillars', charterSheet)
+      : button('Parish Charter', game.celebrated ? 'Revisit' : pillarProgress(lotPillarsDone(game)), charterSheet)
   }
 
   function visit(at: number) {
@@ -504,7 +511,6 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (game.celebrated) return revisit()
     const sent = game.boats!.length
     const goal = reliefGoal(game)
-    const housed = lotHoused(game)
     const buttons = cargoes.map(action => {
       const { cargo, detail, issue } = cargoOffer(game, action)
       const b = button(cargoName(action) + ' · ' + resources(cargo), detail, () => confirmCargo(action), !!issue)
@@ -518,7 +524,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     sheet(sent ? 'Last boat' : 'First boat',
       (sent ? '<p class="letter">' + firstLetter(game.boats![0].action) + ' — ' + island + '</p>' :
         '<p>Send one cargo to <b>' + island + '</b>.</p>') +
-      '<p><b>' + (housed < goal ? housed + '/' + goal : housed) + ' housed</b> · ' + blocker + '</p>' +
+      '<p><b>' + housingProgress(game, goal) + '</b> · ' + blocker + '</p>' +
       '<p>Totals include <b>' + homeReserve(game) + ' food</b> kept at home.</p>',
       [...buttons, landing, back()])
   }
@@ -822,6 +828,14 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     save()
   }
 
+  function parishCelebration(a: LotArrival) {
+    const honors = []
+    if (a.pillars.includes('harvest')) honors.push('fresh bread')
+    if (a.pillars.includes('wharf')) honors.push('river trade')
+    if (a.pillars.includes('parish')) honors.push('a warm winter')
+    return a.population + ' neighbors at ' + sites[a.hallAt].name + ' celebrate ' + new Intl.ListFormat('en-CA').format(honors) + '.'
+  }
+
   function ending(animate = false) {
     installOnward(level, leaveVillage, record, savedOk)
     delivery = ''
@@ -839,7 +853,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (rapids && animate && !reducedMotion.matches) view.launch()
     el('supper').querySelector('p')!.textContent = rapids ? rapidsOutcome(game) : headland
       ? islandOutcome(game)
-      : a.population + ' neighbors gathered at ' + sites[a.hallAt].name + ' · ' + a.pillars.length + '/3 Charter pillars'
+      : parishCelebration(a)
     el('supperYear').textContent = (rapids ? 'Convoy launched' : headland ? 'Relief sent' : 'Parish Chartered') + ' · Year ' + a.year + ' ' + a.season
     el('supper').querySelector('h1')!.focus({ preventScroll: true })
     render()
@@ -850,12 +864,6 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const replayHint = rapids
       ? unusedIslandOffer() ? 'Try the island trade from Pointe' : 'Try the other mill'
       : headland ? 'Try a different cargo' : 'Try a different pillar route'
-    const pillarNames: Record<string, string> = {
-      harvest: 'Granary & Bakery',
-      wharf: 'River Trade Wharf',
-      parish: 'Warm Parish',
-    }
-    const chosen = a.pillars.map(k => pillarNames[k]).join(' · ')
     sheet(
       festival,
       rapids ? riverPrint(game.convoy!.action) + rapidsStory(game) : headland ? islandStory(game) : '<p>Year ' +
@@ -868,7 +876,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         sites[a.hallAt].name +
         '</b>.</p>' +
         '<p><b>Pillars earned ·</b> ' +
-        chosen +
+        charterStamp(game) +
         '<br>Granaries · ' +
         a.granaries +
         ' · Standing woodlots kept · ' +
@@ -1477,10 +1485,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
             canSleep
               ? button('To thaw', 'Safe winter sleep', report)
               : rapids
-              ? button('Convoy', game.celebrated ? 'Revisit' : game.population < 10 && canWelcome(game) ? 'Welcome 2' : lotHoused(game) + '/10 housed', convoySheet)
+              ? button('Convoy', game.celebrated ? 'Revisit' : game.population < 10 && canWelcome(game) ? 'Welcome 2' : housingProgress(game), convoySheet)
               : headland
               ? button('Landing', landingHint(game), () => select(hearthLot))
-              : button('Charter', done >= 2 && lotHoused(game) >= 10 ? 'Goals met!' : done + '/2 pillars', charterSheet),
+              : button('Charter', game.celebrated ? 'Revisit' : done >= 2 && lotHoused(game) >= 10 ? 'Goals met!' : pillarProgress(done), charterSheet),
           ]
         : [
             ...(game.plots[i].building === 'hall' && game.celebrated
@@ -1580,11 +1588,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
             ? 'Charter met · Build Parish hall on any open lot ›'
             : 'Charter · ' +
               (lotHoused(g) >= 10 ? '✓ ' : '') +
-              lotHoused(g) +
-              '/10 housed · ' +
+              housingProgress(g) + ' · ' +
               (done >= 2 ? '✓ ' : '') +
-              done +
-              '/2 pillars ›'
+              pillarProgress(done) + ' ›'
     el('goal').classList.toggle('ready', aid ? aid.ready : !g.celebrated && charterReady)
     el('date').textContent = 'Year ' + lotYear(g) + '   ·   ' + lotSeasons[k]
 

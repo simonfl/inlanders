@@ -290,6 +290,7 @@ function makeRunner(stockOverride = {}) {
   assert.deepEqual(repairs.stock, g.stock)
   assert.equal(g.celebrated, 40)
   assert.equal(g.boats.length, 2)
+  assert.equal(landingHint(g), '10 neighbors', 'After aid, extra beds are optional')
   assert.equal(g.arrival.stores.planks, 4)
   assert.equal(g.arrival.stores.stone, 15)
   assert.match(islandStory(g), /16 food \+ 6 logs<br>12 planks \+ 15 stone/)

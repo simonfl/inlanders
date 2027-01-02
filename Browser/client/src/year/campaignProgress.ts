@@ -3,7 +3,7 @@ import { nextChapter, stopMeta, type ChapterId, type StopMeta } from './levels.t
 import { fresh, season, seasons, year } from './game.ts'
 import { describe, previousGatherings } from './gatherings.ts'
 import { roadDay, openOutpostCount } from './winterRoad.ts'
-import { lotFrozen, lotHoused, lotPillars, lotSeason, lotSeasons, lotYear } from './longLots.ts'
+import { charterStamp, housingProgress, lotFrozen, lotHoused, lotSeason, lotSeasons, lotYear } from './longLots.ts'
 import { islandStamp } from './headland.ts'
 import { convoyName, islandVisitJob } from './rapids.ts'
 import { familiesMeta, seigBookedCount, seigQty, seigSeason, seigSeasons, seigYear } from './seigneury.ts'
@@ -132,12 +132,11 @@ export function readStop(stop: StopMeta): ChapterSummary {
   }
   if (g?.celebrated) {
     if (stop.id === 4) {
-      const earned = lotPillars(g).filter(p => g.arrival ? g.arrival.pillars.includes(p.key) : p.done)
       return {
         ...base,
         state: 'done',
         badge: 'Chartered',
-        stamp: earned.map(p => p.name).join(' · '),
+        stamp: charterStamp(g),
         revision: rev,
       }
     }
@@ -165,7 +164,7 @@ export function readStop(stop: StopMeta): ChapterSummary {
   if (g && (g.time > 0 || rev > 0)) {
     const progress = stop.id === 5
       ? (g.boats?.length ?? 0) + '/2 boats · ' + lotHoused(g) + ' housed'
-      : lotHoused(g) + '/10 housed'
+      : housingProgress(g)
     return {
       ...base,
       state: 'active',

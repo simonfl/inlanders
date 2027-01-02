@@ -1,6 +1,7 @@
 // Player-facing summaries for Sault-au-Moulin (Level 6) read directly from the live rules.
 import {
   hearthLot,
+  housingProgress,
   islandReturnGain,
   lotApply,
   lotBeds,
@@ -163,7 +164,7 @@ export function rapidsStages(g: LotGame) {
       key: 'crew' as const,
       name: 'Settle 10 neighbors',
       done: housed >= 10,
-      detail: housed + '/10 housed',
+      detail: housingProgress(g),
     },
   ]
 }

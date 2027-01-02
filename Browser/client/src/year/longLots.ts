@@ -398,6 +398,11 @@ export function lotHoused(g: LotGame) {
   return Math.min(lotBeds(g), g.population)
 }
 
+export function housingProgress(g: LotGame, goal = 10) {
+  const housed = lotHoused(g)
+  return (housed < goal ? housed + '/' + goal : housed) + ' housed'
+}
+
 export function lotBusy(g: LotGame, at: number) {
   return g.jobs.find(j => j.at === at && j.kind !== 'rescue')
 }
@@ -807,6 +812,13 @@ export function lotPillars(g: LotGame): PillarInfo[] {
 
 export function lotPillarsDone(g: LotGame) {
   return lotPillars(g).filter(p => p.done).length
+}
+
+export function charterStamp(g: LotGame) {
+  // A player can take down a bakery or wharf after the celebration.
+  return lotPillars(g)
+    .filter(p => g.arrival ? g.arrival.pillars.includes(p.key) : p.done)
+    .map(p => p.name).join(' · ')
 }
 
 export function lotHallSite(g: LotGame) {

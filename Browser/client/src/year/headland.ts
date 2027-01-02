@@ -22,7 +22,7 @@ export function landingHint(g: LotGame) {
   const goal = reliefGoal(g)
   if (!g.celebrated && g.population >= goal) return lotBeds(g) >= goal ? 'Crew ready' : 'Need ' + goal + ' beds'
   if (canWelcome(g)) return 'Welcome 2'
-  if (g.population >= 12) return '12 settled'
+  if (g.celebrated || g.population >= 12) return g.population + ' neighbors'
   if (lotFrozen(g)) return 'At thaw'
   if (lotBeds(g) < g.population + 2) return 'Need ' + (g.population + 2) + ' beds'
   if (g.hunger || g.cold) return 'Relief first'

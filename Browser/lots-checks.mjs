@@ -3,7 +3,9 @@ import { foodWorkStatus } from './client/src/year/headland.ts'
 import { approach, followApproach, landingSpot, terraceShoreZ } from './client/src/year/coast.ts'
 import {
   bluffLot,
+  charterStamp,
   freshLots,
+  housingProgress,
   hearthLot,
   isShelteredHouse,
   lotAdvance,
@@ -616,6 +618,9 @@ function playToCharter(mode) {
   assert.ok(wharf.g.arrival.pillars.includes('parish'))
 
   const grand = playToCharter('all3')
+  assert.equal(housingProgress(freshLots()), '2/10 housed')
+  assert.equal(housingProgress(grand.g), '12 housed')
+  assert.equal(charterStamp(grand.g), 'Granary & Bakery · River Trade Wharf · Warm Parish')
   assert.equal(grand.g.population, 12, 'Grand route should settle all 12 neighbors!')
   assert.equal(lotPillarsDone(grand.g), 3, 'Grand route should complete all 3 Charter pillars!')
   const extraTrades = structuredClone(grand.g)
@@ -629,6 +634,7 @@ function playToCharter(mode) {
   if (houseIdx >= 0) grand.act(houseIdx, 'remove')
   lotAdvance(grand.g, 420)
   assert.deepEqual(grand.g.arrival, snap, 'Arrival snapshot must never mutate during Keep tending!')
+  assert.equal(charterStamp(grand.g), 'Granary & Bakery · River Trade Wharf · Warm Parish')
 }
 
 // 7. Blocker 4 regression: Winter countdown anchored at 280s & future-only winter forecast after recovery!
