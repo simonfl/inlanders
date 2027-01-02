@@ -4,6 +4,8 @@
 
 Open the [St. Lawrence map](http://127.0.0.1:5180/seasons/) or select **Village → St. Lawrence map**. Use `/seasons/` on the private HTTPS host from a phone. The [chapter list](../README.md#inlanders) links to each settlement using its permanent `level` ID. The bare host opens an older comparison. Each level saves separately. Babylon.js and the TypeScript simulation run on the device. Time stops when the page is hidden. A reloaded village opens paused.
 
+After a celebration the gold button leads to the next unfinished chapter or back to the map. **Continue** resumes a saved village. If you finished Sault before helping Pointe, **Revisit** lets you see your convoy and choose whether to start a new settlement with the island trade. Travel keeps your existing saves.
+
 In [The long lots](http://127.0.0.1:5180/seasons/?level=4), open **Charter** to check the parish requirements. In [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5), open **Coves** to compare fishing and trade. Tap the boat count to inspect the next cargo. The totals include food kept at home. Preview winter before sending. The landing can send aid without a trade wharf.
 
 Run `node --experimental-strip-types Browser/campaign-checks.mjs` from the repository root to test the route, save isolation, recovery and the island relief requirement. It uses in-memory saves only.
@@ -20,7 +22,7 @@ The first online visit installs an offline copy. Wait for **Ready offline** befo
 
 Use **Mark** to flag a moment. In PowerShell, pass the recording filename without its extension to `node Browser/year-summary.mjs <id>`. Files are in `artifacts/browser/years/`. Pass several IDs to review a batch. A failed replay reports the ID and sets a failing exit code while the other recordings still run. The summary verifies replay and shows stocks, jobs and nearby orders at each mark. It includes every order in the marked second. Once a long recording rolls forward, only the retained interval can be reconstructed. Order counts use simulation time and do not measure player attention.
 
-`endingTaps` lists retained taps on Keep tending and the travel button, including Return to the river map at the final celebration. A failed save can interrupt travel. Repeated taps can mean a retry. Older recordings and rolled checkpoints can lack these events. At the falls, `islandOfferOpenedAt` gives the first retained opening of the offers, if any. These actions alone cannot establish arrival or enjoyment.
+`endingTaps` lists retained taps on Keep tending and the travel button. New recordings include the displayed destination because travel can skip settled stops. A failed save can interrupt travel. Repeated taps can mean a retry. Older recordings and rolled checkpoints can lack these events. At the falls, `islandOfferOpenedAt` gives the first retained opening of the offers, if any. These actions alone cannot establish arrival or enjoyment.
 
 For Sault-au-Moulin (chapter 4, `level=6`), `departure` reconstructs the choice immediately before dispatch, including any trade ordered earlier in the same second. It compares both loads with staying home, reports what blocked an alternative and gives the winter forecasts assuming no further orders. `readyNoticeAt` is null if the recording lacks that event. The time since the previous order can include deliveries, inspection and fast-forwarding.
 

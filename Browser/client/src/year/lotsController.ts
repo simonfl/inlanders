@@ -305,7 +305,6 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   const mapButton = () => riverMapButton(button, leaveVillage, savedOk)
-  installOnward(level, leaveVillage, record)
 
   function workerButtons() {
     return lotNames.slice(0, game.population).map((name, i) => {
@@ -824,6 +823,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   function ending(animate = false) {
+    installOnward(level, leaveVillage, record, savedOk)
     delivery = ''
     view.partyStart = animate ? performance.now() : -5000
     paused = true
@@ -835,15 +835,6 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (hallAt >= 0) view.camera.target.set(sites[hallAt].x, 0, sites[hallAt].z - 0.5)
     const a = game.arrival!
     el('supper').querySelector('h1')!.textContent = festival
-    if (headland) {
-      const falls = openLotsSave(6).value?.candidate
-      const unlocked = savedOk && !falls?.islandVisit && !(falls && islandVisitJob(falls))
-      el('onward').querySelector('small')!.textContent = unlocked
-        ? falls?.celebrated
-          ? 'Revisit your convoy. A new settlement can trade with the island.'
-          : 'The islanders return the favor. Trade food or planks for stone.'
-        : falls?.celebrated ? 'Revisit your convoy at the falls.' : 'One wheel at the falls. Saw logs or grind grain?'
-    }
     if (rapids) el('recap').textContent = 'Story & replay'
     if (rapids && animate && !reducedMotion.matches) view.launch()
     el('supper').querySelector('p')!.textContent = rapids ? rapidsOutcome(game) : headland

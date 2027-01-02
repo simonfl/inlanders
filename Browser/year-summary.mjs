@@ -32,7 +32,7 @@ async function summarize(input){
   const end=restore(trace,time)
   if(stateChecksum(end)!==run.sum)throw Error('Replay mismatch for '+id+'. Check the game version and recording.')
   // Report only deliberate ending controls. A tap doesn't confirm navigation.
-  const endingTaps=(run.events??[]).filter(e=>e.view==='keep tending'||e.view==='tap onward')
+  const endingTaps=(run.events??[]).filter(e=>e.view==='keep tending'||e.view==='tap onward'||e.view?.startsWith('tap onward · '))
     .map(({time,view})=>({time,view}))
   const header=level=>({id,level,chapter:chapterLabel(level),revision:run.revision,from:trace.base.time,through:time,endingTaps})
   if(isSeig){

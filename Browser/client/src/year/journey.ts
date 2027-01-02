@@ -1,4 +1,5 @@
-import { chapterUrl, nextChapter, stopMeta, type ChapterId } from './levels.ts'
+import { chapterUrl, stopMeta, type ChapterId } from './levels.ts'
+import { nextDestination, type ChapterSummary } from './campaignProgress.ts'
 import { uiButton } from './shell.ts'
 
 // A question about the next village, not a promise to carry inventory into it.
@@ -12,19 +13,26 @@ const invitation: Record<ChapterId, string> = {
   seigneury: 'Which two families will settle beside the ice?',
 }
 
-// Always leave through the controller. It owns the last write, quota warning
-// and stale-tab check, including when revisiting a completed settlement.
-export function installOnward(current: ChapterId, leave: (link: URL) => void, record: (label: string) => void) {
-  const target = nextChapter(current)
-  const onward = uiButton(
-    target === 'map' ? 'Return to the river map' : 'Travel to ' + stopMeta(target).title.replace(/^The /, 'the '),
-    target === 'map' ? 'Revisit your settlements' : invitation[target],
-    () => {
-      // A stale tab or a failed save can still stop the trip after this tap.
-      record('tap onward')
-      leave(chapterUrl(target))
-    }
-  )
+function travelDetail(stop: ChapterSummary | undefined, saved: boolean) {
+  if (!stop) return 'Choose a settlement'
+  if (stop.id === 6 && saved) {
+    if (stop.state === 'done') return 'A new settlement can trade with the island.'
+    return stop.hint ?? 'The islanders return the favor. Trade food or planks for stone.'
+  }
+  return stop.state === 'active' ? stop.badge + ' · ' + stop.stamp : invitation[stop.id]
+}
+
+// Read the destination when the celebration opens, including on a revisit.
+// Leave through the controller so a stale tab or failed write can stop travel.
+export function installOnward(current: ChapterId, leave: (link: URL) => void, record: (label: string) => void, saved = true) {
+  const next = nextDestination(current, { offerReturn: saved })
+  const verb = next?.state === 'done' ? 'Revisit ' : next?.state === 'active' ? 'Continue ' : 'Travel to '
+  const label = next ? verb + next.title.replace(/^The /, 'the ') : 'Return to the river map'
+  const onward = uiButton(label, travelDetail(next, saved), () => {
+    record('tap onward · ' + label)
+    leave(chapterUrl(next?.id ?? 'map'))
+  })
+  document.getElementById('onward')?.remove()
   onward.id = 'onward'
   document.getElementById('tend')!.after(onward)
 }

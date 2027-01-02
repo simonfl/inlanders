@@ -219,7 +219,6 @@ export function startWinterRoad(root: Element) {
   }
 
   const mapButton = () => riverMapButton(button, leaveVillage, savedOk)
-  installOnward(3, leaveVillage, record)
 
   function crewStatus(g: RoadGame) {
     const ready = roadAvailable(g)
@@ -485,6 +484,7 @@ export function startWinterRoad(root: Element) {
   }
 
   function ending(animate = false) {
+    installOnward(3, leaveVillage, record)
     view.partyStart = animate ? performance.now() : -9000
     paused = true
     view.gathering = true

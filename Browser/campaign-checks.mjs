@@ -5,6 +5,7 @@ import { fresh } from './client/src/year/game.ts'
 import { freshRoad } from './client/src/year/winterRoad.ts'
 import { reliefFixture } from './campaign-render.mjs'
 import { freshLots } from './client/src/year/longLots.ts'
+import { nextDestination } from './client/src/year/campaignProgress.ts'
 import { freshSeigneury, hearthSite, seigReplay, westPineSite } from './client/src/year/seigneury.ts'
 import {
   campaignStops, chapterUrl, lastPlayed, markPlayed, nextChapter, routeStops, stopMeta,
@@ -29,6 +30,22 @@ for (const [i, id] of ids.entries()) {
   assert.equal(nextChapter(id), ids[i + 1] ?? 'map')
 }
 assert.equal(nextChapter(2), 4)
+
+// An optional detour or a replay should not walk the player through a
+// succession of old celebrations. Active villages are still destinations.
+for (const current of [...ids, 2]) {
+  const onward = ids.slice(current === 2 ? 1 : ids.indexOf(current) + 1)
+  for (let mask = 0; mask < 2 ** onward.length; mask++) {
+    const settled = new Set(onward.filter((_, index) => mask & (1 << index)))
+    const read = id => ({ id, state: settled.has(id) ? 'done' : 'active' })
+    assert.equal(nextDestination(current, { read })?.id, onward.find(id => !settled.has(id)))
+  }
+}
+const spent = id => ({ id, state: id === 6 ? 'done' : 'unsettled' })
+const unspent = id => ({ ...spent(id), islandTradeUnused: id === 6 })
+assert.equal(nextDestination(5, { read: unspent, offerReturn: true }).id, 6)
+assert.equal(nextDestination(5, { read: spent, offerReturn: true }).id, 3)
+assert.equal(nextDestination(5, { read: unspent }).id, 3)
 assert.equal(chapterUrl('map').searchParams.get('level'), 'map')
 location.search = '?level=seigneury'
 assert.equal(chapterUrl('map').search, '')
@@ -129,8 +146,11 @@ assert.equal(relievedIsland(), false)
 data.set(key + '-old', done)
 assert.equal(relievedIsland(), true)
 assert.equal(openLotsSave(5).recovered, true)
+assert.equal(nextDestination(4).id, 6, 'Skip a victory recovered from backup')
 data.set(key, first)
 assert.equal(relievedIsland(), false, 'a valid new primary takes precedence over a completed backup')
+assert.equal(nextDestination(4).id, 5)
+assert.equal(nextDestination(4).state, 'active')
 assert.equal(openLotsSave(5).write(null), 'ok')
 assert.equal(relievedIsland(), false)
 Object.defineProperty(globalThis, 'localStorage', { get() { throw Error('storage unavailable') } })

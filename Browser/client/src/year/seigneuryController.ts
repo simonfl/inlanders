@@ -235,7 +235,6 @@ export function startSeigneury(root: Element) {
     location.assign(link)
   }
 
-  installOnward('seigneury', leaveVillage, record)
 
   function menuStatus() {
     return (
@@ -573,6 +572,7 @@ export function startSeigneury(root: Element) {
   }
 
   function ending(animate = false) {
+    installOnward('seigneury', leaveVillage, record)
     view.partyStart = animate ? performance.now() : -5000
     paused = true
     view.gathering = true

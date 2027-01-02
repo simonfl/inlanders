@@ -88,6 +88,8 @@ Castor compared the same three scripted strategies at five decision intervals (1
 
 At 375 × 630 Castor placed the west wharf, restarted the isolated settlement and placed a sheltered house instead. Both previews showed the cost and both spent exactly four planks. A restored victory led to the new island offer at the falls. Human interest in that trip is still open.
 
+**Returning after a detour.** With the parish and Pointe already complete, finishing the Cape used to send us through both celebrations again. Each offered a choice we had already made. The gold button now goes straight to the falls in that case. If the parish is still in progress, it shows the saved year, season and housing count before resuming. A player finishing Pointe after an earlier Sault victory can still revisit the falls to try the new trade.
+
 ### When to take a job back
 
 **Pointe can save every tree.** Put the wharf on the west shelf. Fish in the east, trade food for building materials, build a quarry and trade stone for winter logs. Three scripted runs made the same first 20 decisions, then varied when to automate fishing. All housed ten, sent two repair boats and stayed warm and fed.

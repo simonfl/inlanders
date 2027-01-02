@@ -71,6 +71,7 @@ export async function checkJourney({ url, call, value, wait, click }) {
   const mapEntry = history.entries[history.currentIndex]
   await click('[data-map-level="5"]')
   await wait('!!document.querySelector(".gathering #onward")')
+  assert.match(await value('document.querySelector("#onward").innerText'), /^Continue Sault-au-Moulin/)
   await value(`window.originalWrite = Storage.prototype.setItem
     Storage.prototype.setItem = function(k,v){
       if(k===${key}) throw new DOMException('Quota test','QuotaExceededError')
@@ -78,13 +79,13 @@ export async function checkJourney({ url, call, value, wait, click }) {
     }`)
   await click('#onward')
   await wait('document.querySelector("dialog[open]")?.innerText.includes("Leave without saving")')
-  assert.equal(await value('inlandersYear.trace().events.filter(e=>e.view==="tap onward").length'), 1)
+  assert.equal(await value('inlandersYear.trace().events.filter(e=>e.view==="tap onward · Continue Sault-au-Moulin").length'), 1)
   await click('#sheet button')
   await value('Storage.prototype.setItem = window.originalWrite')
   await click('#onward')
   await wait('window.inlandersYear?.observe().map === "rapids"')
   // Both taps count, although only the second one could save and leave.
-  assert.equal(await value(`JSON.parse(localStorage.getItem(${key})).events.filter(e=>e.view==="tap onward").length`), 2)
+  assert.equal(await value(`JSON.parse(localStorage.getItem(${key})).events.filter(e=>e.view==="tap onward · Continue Sault-au-Moulin").length`), 2)
   await wait('document.querySelector("#news")?.textContent.includes("Island boat at Basin landing")')
   assert.deepEqual(await value('inlandersYear.observe().stock'), stock)
   await click('#actions button:first-child')
