@@ -17,6 +17,8 @@ import {
   isRelief,
   isShelteredHouse,
   isTrade,
+  isIslandReturn,
+  type IslandReturnAction,
   isStandingWood,
   lotApply,
   lotAvailable,
@@ -74,20 +76,21 @@ import {
   aidStatus, canWelcome, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, firstLetter, goodsText as resources,
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
-import { markPlayed, riverMapButton } from './levels.ts'
+import { markPlayed, riverMapButton, stopMeta } from './levels.ts'
 import { installOnward, openingLabel } from './journey.ts'
 import { paddleStroke } from './coast.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
   convoyChoices, convoyForecast, convoyName, convoyOffer, convoyRisk, convoyWork, fallsCaption, fallsStage, millReceipt, launchOptions, loadedConvoy, chuteStatus, rapidsEnding,
   rapidsOutcome, rapidsStages, rapidsStatus, rapidsStory, upriverVillage,
+  islandReturnChoices, islandReturnName, islandReturnOffer, islandReturnForecast, islandVisitJob,
 } from './rapids.ts'
 import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
 import { frontispiece } from './coastSheets.ts'
 import { riverPrint } from './rapidsPrint.ts'
 import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
-import { openLotsSave, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
+import { openLotsSave, relievedIsland, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
 import { reviewMirror } from './mirror.ts'
 import {
   createAudioRig,
@@ -157,6 +160,18 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   let flushed = false
   const mirror = location.search.includes('test') ? undefined : reviewMirror(run.id, updateMenuStatus)
 
+  // Cache for drawing only. A new live exchange checks again. Replaying
+  // Sault's recorded orders never consults the other village.
+  const pointe = stopMeta(5)
+  const unlockHint = 'Send both boats from Pointe to earn an island visit.'
+  let islandHelp = rapids && !game.celebrated && !game.islandVisit && relievedIsland()
+  const islandWaiting = () => islandHelp && !game.celebrated && !game.islandVisit && !islandVisitJob(game)
+  function exchangeIssue(action: LotAction) {
+    if (!isIslandReturn(action) || !rapids || game.islandVisit || islandVisitJob(game)) return null
+    islandHelp = relievedIsland()
+    return islandHelp ? null : unlockHint
+  }
+
   function checkTab() {
     if (stale || resetting || !checkpoint.changed()) return
     stale = true
@@ -170,6 +185,14 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
   window.addEventListener('storage', e => {
     if (!e.key || e.key === checkpoint.key) checkTab()
+    if (rapids && !stale && (!e.key || e.key === pointe.storage || e.key === pointe.storage + '-old')) {
+      const available = relievedIsland()
+      if (available !== islandHelp) {
+        islandHelp = available
+        if (modal.open && modal.querySelector('[data-exchange]')) modal.close()
+        render()
+      }
+    }
   })
 
   function save(leaving = false) {
@@ -420,6 +443,30 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     return resources(lotPrice('tradeFood', game, 2)) + ' for ' + resources(lotTradeReturn('tradeFood'))
   }
 
+  function islandButton() {
+    const ready = islandReturnChoices.some(action => !lotIssue(game, { at: hearthLot, action }))
+    const b = button('Island boat', lotFrozen(game) ? 'At thaw' : ready ? 'Trade now' : 'See offers', islandSheet)
+    b.dataset.exchange = 'island'
+    return b
+  }
+
+  function islandSheet() {
+    if (!islandWaiting()) return visit(hearthLot)
+    const offers = islandReturnChoices.map(action => {
+      const { gain, issue, detail } = islandReturnOffer(game, action)
+      const b = button(islandReturnName(action) + ' → ' + resources(gain),
+        issue ? (issue.startsWith('Need') ? detail + ' on hand' : issue) : 'Check winter before sending',
+        () => confirmCargo(action), !!issue)
+      b.dataset.exchange = action
+      return b
+    })
+    sheet('A return favor',
+      '<p>You helped ' + island + '. They can make <b>one trade</b> here, without a wharf.</p>' +
+      '<p class="fine">' + (lotBridgeBuilt(game) ? '' : 'The bridge needs 4 stone and 6 planks. ') +
+      'Keep ' + game.population + ' food at home.</p>',
+      [...offers, back()])
+  }
+
   function coveSheet() {
     const choices = [1, 2].map(i => {
       const job = lotBusy(game, i)
@@ -433,9 +480,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return cove
     })
     sheet(rapids ? 'Lower basin' : 'Two coves', '<p>' + catchStatus(game) +
-      (rapids ? '</p><p class="fine">The west eddy has more fish. At a wharf, trade ' + bargeDeal() + '.</p>' :
+      (rapids ? '</p><p class="fine">The west eddy has more fish. At a wharf, trade ' + bargeDeal() + '.</p>' +
+        (!game.celebrated && !game.islandVisit && !islandHelp && !islandVisitJob(game) ? '<p class="fine">' + unlockHint + '</p>' : '') :
         '</p><p class="fine">Each pier adds 4 fish at refill. A wharf lets you trade. Dismantle either to change plans.</p>'),
-      [...choices, back()])
+      [...choices, ...(islandWaiting() ? [islandButton()] : []), back()])
   }
 
   function aidSheet() {
@@ -490,7 +538,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       return b
     })
     const debt = owed(game)
-    const work = convoyWork(game)
+    const work = convoyWork(game, islandWaiting())
     const barrier = debt ? 'Owed at home · ' + debt
       : lotFrozen(game) ? 'Launch at thaw.'
       : work ? work.detail
@@ -519,10 +567,12 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       [...steps, ...offers, ...links])
   }
 
-  function confirmCargo(action: ReliefAction | ConvoyAction) {
+  function confirmCargo(action: ReliefAction | ConvoyAction | IslandReturnAction) {
     const convoy = isConvoy(action)
-    const forecast = convoy ? convoyForecast(game, action) : loadingForecast(game, action)
-    const choose = convoy ? convoySheet : aidSheet
+    const exchange = isIslandReturn(action)
+    const forecast = exchange ? islandReturnForecast(game, action)
+      : convoy ? convoyForecast(game, action) : loadingForecast(game, action)
+    const choose = exchange ? islandSheet : convoy ? convoySheet : aidSheet
     if (!forecast) return choose()
     const { stock, before, after } = forecast
     const safe = (f: typeof after) => (f.nights - f.hardNights) + '/' + f.nights
@@ -531,18 +581,21 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const rows = (Object.keys(cargo) as LotResource[]).map(k =>
       '<tr><th>' + k[0].toUpperCase() + k.slice(1) + '</th><td>' + game.stock[k] + '</td><td>' + stock[k] + '</td></tr>'
     )
-    const risk = convoy ? convoyRisk(before, after, 280 - lotDay(game)) : undefined
+    const risk = convoy || exchange ? convoyRisk(before, after, 280 - lotDay(game)) : undefined
     const note = after.firstShortage !== undefined && after.firstShortage < 280 - lotDay(game)
       ? 'A shortage is likely before freeze.'
       : after.hardNights ? 'Expect ' + lotQty(after.hardNights, 'hard nights') + ' unless plans change.' : 'Everyone should eat and sleep warm.'
     const tone = risk?.tone ?? (after.firstShortage !== undefined ? 'caution' : 'outlook')
-    const send = button('Send ' + (convoy ? convoyName(action) : cargoName(action)).toLowerCase(), resources(cargo), () => {
+    const send = button(exchange ? islandReturnName(action) : 'Send ' + (convoy ? convoyName(action) : cargoName(action)).toLowerCase(),
+      exchange ? 'Use this village’s only visit' : resources(cargo), () => {
       modal.close()
       execute({ at, action })
     })
     send.dataset.action = action
+    if (exchange) send.dataset.exchange = action
     send.dataset.confirmPlan = 'true'
-    const purpose = action === 'sendTimberRaft' ? 'Help ' + upriverVillage + ' build a bridge of their own.'
+    const purpose = exchange ? 'The islanders will bring <b>' + resources(islandReturnOffer(game, action).gain) + '</b> in 18s.'
+      : action === 'sendTimberRaft' ? 'Help ' + upriverVillage + ' build a bridge of their own.'
       : action === 'sendFlourCanoes' ? 'Feed the families of ' + upriverVillage + ' and warm their hearths.'
       : action === 'sendProvisions' ? 'Food and firewood for island families.' : 'Planks and stone to rebuild their homes.'
     sheet('Cast off?', '<p>' + purpose +
@@ -771,6 +824,13 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (hallAt >= 0) view.camera.target.set(sites[hallAt].x, 0, sites[hallAt].z - 0.5)
     const a = game.arrival!
     el('supper').querySelector('h1')!.textContent = festival
+    if (headland) {
+      const falls = openLotsSave(6).value?.candidate
+      const unlocked = !falls?.islandVisit && !falls?.celebrated && !(falls && islandVisitJob(falls))
+      el('onward').querySelector('small')!.textContent = unlocked && savedOk
+        ? 'Your island friends can bring bridge stone to Basin landing.'
+        : falls?.celebrated ? 'Revisit your convoy at the falls.' : 'One wheel at the falls. Saw logs or grind grain?'
+    }
     if (rapids && animate && !reducedMotion.matches) view.launch()
     el('supper').querySelector('p')!.textContent = rapids ? rapidsOutcome(game) : headland
       ? islandOutcome(game)
@@ -968,6 +1028,12 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
 
   function execute(o: LotOrder) {
     if (stale || modal.open) return false
+    const issue = exchangeIssue(o.action)
+    if (issue) {
+      say(issue)
+      render()
+      return false
+    }
     leaveParty()
     const prevLog = game.log[0]
     const stopSaw = o.action === 'cancel' && cancelStopsSaw(game, o.at)
@@ -1338,7 +1404,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       }
     }
     if (!next) return 'Tap any lot to build or gather'
-    const who = next.kind === 'trade' ? 'Barge' : lotNames[next.id]
+    const who = next.what === 'Loading island boat' ? 'Island boat' : next.kind === 'trade' ? 'Barge' : lotNames[next.id]
     return who + ' bringing ' + resources(next.gain) + ' · ' + soonest + 's'
   }
 
@@ -1409,7 +1475,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         : [
             ...(game.plots[i].building === 'hall' && game.celebrated
               ? [button('Revisit festival', festival, revisit)]
-              : (previewAction ? [previewAction] : lotOptions(game, i)).filter(a => !isRelief(a) && !isConvoy(a)).map(a => actionBtn(i, a))),
+              : (previewAction ? [previewAction] : lotOptions(game, i)).filter(a => !isRelief(a) && !isConvoy(a) && !isIslandReturn(a)).map(a => actionBtn(i, a))),
+            ...(i === hearthLot && islandWaiting() ? [islandButton()] : []),
             ...(rapids && i === rapidsSpanLot && lotBridgeBuilt(game) ? [goalButton()] : []),
             ...(headland && i === hearthLot ? [goalButton()] : []),
             button('Back', '', () => {
@@ -1480,6 +1547,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   }
 
   function render() {
+    view.islandWaiting = islandWaiting()
     frameDirty = true
     const g = game
     const n = lotNeeds(g)
@@ -1543,7 +1611,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     const free = lotAvailable(g)
     const hands = el('hands')
     const summary = g.population + ' hands · ' + free + ' free'
-      const task = job?.plan ? 'Building' : job?.kind === 'trade' ? 'Barge' : job && jobLabel(job).replace('Gathering ', '').replace('Shored quarrying', 'Quarrying')
+      const task = job?.plan ? 'Building' : job?.what === 'Loading island boat' ? 'Island boat' : job?.kind === 'trade' ? 'Barge' : job && jobLabel(job).replace('Gathering ', '').replace('Shored quarrying', 'Quarrying')
     const detail = job ? task + ' · ' + (2 * job.walk + job.work - job.age) + 's' : ''
     hands.firstElementChild!.innerHTML = summary + (detail ? '<small>' + detail + '</small>' : '')
     hands.setAttribute('aria-label', summary + (job ? ' · ' + lotNames[job.id] + ' · ' + detail : ''))
@@ -1579,7 +1647,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       const b = p.building
       const j = lotBusy(g, i)
       const linked = isLinkedPin(i, clearing)
-      const hearthActive = i === hearthLot && (inviteReady || driftwoodReady)
+      const hearthActive = i === hearthLot && (inviteReady || driftwoodReady || view.islandWaiting)
       if (j) pin.style.setProperty('--done', workProgress(j))
       else pin.style.removeProperty('--done')
       const quiet = (!!b || (i === hearthLot && !hearthActive)) && !j && !linked
@@ -1721,7 +1789,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       inlandersYear: {
         observe: () => structuredClone(game),
         trace: () => structuredClone(run),
-        preview: (o: LotOrder) => lotIssue(game, o),
+        preview: (o: LotOrder) => exchangeIssue(o.action) || lotIssue(game, o),
         order: execute,
         advance: (seconds: number) => {
           if (!Number.isInteger(seconds) || seconds < 0 || seconds > 540) return
@@ -1746,7 +1814,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       pageTitle,
       (level === 6 ? riverPrint('falls') : frontispiece(level)) + (rapids
         ? '<p>There’s room for <b>one wheel</b> at the falls. Saw logs or grind grain?</p>' +
-          '<p>Build your mill, bridge the gorge and house 10 neighbors. Send ' + upriverVillage + ' <b>a raft of supplies or canoes of food.</b></p>'
+          '<p>Build your mill, bridge the gorge and house 10 neighbors. Send ' + upriverVillage + ' <b>a raft of supplies or canoes of food.</b></p>' +
+          (islandWaiting() ? '<p><b>From Pointe</b> · Tap the island boat at Basin landing to trade for bridge stone.</p>' : '')
         : headland
         ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b></p>' +
           '<p>House 6 neighbors for the first boat and 10 for the second.</p>'

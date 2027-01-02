@@ -22,6 +22,20 @@ Vigie proposed moving the Cape off the critical path and following the rescue wi
 
 The Cape teaches clearing, quarry investment and scale. It also repeats the supper requirements before three more villages ask for ten beds. Its one compatible recorded completion took 1,349 simulation seconds. The most recent compatible Two shores and Long lots completions took 647 and 802. This is a reason to **try** a shorter route, with a very small sample. Restore the Cape as a main chapter if new players reach the parish unable to plan planks, stone or clearing. Move Winter road aside if its different clock and one-off outposts interrupt the campaign more than the rescue refreshes it.
 
+## One earned change in the next village
+
+In the revised route the two Pointe relief boats earn one paid exchange per Sault settlement. A skiff from Île aux Pommiers appears below Basin landing. Use it to get bridge stone while keeping both shores for fish, or rely on a quarry or regular barge route. The bridge costs 4 stone and 6 planks. No buildings, people or stock carry over.
+
+| At the landing | What comes back | Cost of that choice |
+| --- | --- | --- |
+| Send 6 planks | 4 stone and 12 food | Spend a full water sawmill batch. Saw another before building the bridge. |
+| Send 22 food | 4 stone and 6 planks | Keep a meal per neighbor. Those are expensive materials compared with a wharf, where 14 food buys 4 stone and 8 planks repeatedly. |
+| Keep the cargo | The island offer stays available in open water | Build a wharf on one shore, or haul quarry tools up the long path first. |
+
+**Why these prices.** Vigie proposed two cargos. Castor compared them against the same scripted openings. At 12 food the sawmill village could buy the whole bridge before producing planks, even though planks were its specialty. Both reviewers checked the revised prices. The sawmill route with a plank exchange ordered its bridge at 132 seconds and quarry at 166, reversing their order. Without it the quarry came at 92 and bridge at 268. Both departures were at 491. A gristmill village with a regular sawmill and two fishing piers could now finish in 509 seconds without building a quarry or wharf. The original one-wharf route also won, in 559 seconds. These are example policies, not optimal times or evidence of enjoyment. See [route comparisons](../Browser/rapids-routes.mjs) and [rule checks](../Browser/rapids-checks.mjs).
+
+The benefit depends on a completed Pointe save on this device when ordering. After payment the Sault trace owns the trip. Resetting Pointe cannot revoke cargo in transit or allow a duplicate delivery. Canceling before completion refunds the cost. A fresh Sault can earn its own visit. Test for a player remembering who sent the boat, weighing both offers or deliberately keeping a different waterfront. If it becomes a routine fastest opening, revise or remove it.
+
 ## What to reuse
 
 **Keep** the parts Simon has singled out in play. Repetitive gathering becomes automation. A tree can be land, heat or a permanent windbreak. Trade uses things the village might still need. A household can do a job that would otherwise cost a plot. The previous two La Seigneurie runs support household choice. They predate the revised winter and cannot establish that the latest balance works.

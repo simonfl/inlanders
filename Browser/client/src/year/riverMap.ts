@@ -18,7 +18,7 @@ import { describe, previousGatherings } from './gatherings.ts'
 import { roadDay, openOutpostCount } from './winterRoad.ts'
 import { lotHoused, lotPillarsDone, lotSeason, lotSeasons, lotYear } from './longLots.ts'
 import { cargoName } from './headland.ts'
-import { convoyName } from './rapids.ts'
+import { convoyName, islandVisitJob } from './rapids.ts'
 import { familiesMeta, seigBookedCount, seigQty, seigSeason, seigSeasons, seigYear } from './seigneury.ts'
 
 export type ChapterState = 'unsettled' | 'active' | 'done'
@@ -147,6 +147,11 @@ function readStop(stop: StopMeta): ChapterSummary {
   // Levels 4, 5, 6 (longLots engine)
   const restored = openLotsSave(stop.id).value
   const g = restored?.candidate, rev = restored?.saved.revision ?? 0
+  if (stop.id === 5 && !g?.celebrated) base.hint = 'Send both boats to earn a trade at the falls.'
+  if (stop.id === 6 && g) {
+    if (g.islandVisit) base.hint = 'Bridge stone delivered by Île aux Pommiers.'
+    else if (islandVisitJob(g)) base.hint = 'Island boat on its way.'
+  }
   if (g?.celebrated) {
     if (stop.id === 4) {
       const pillars = g.arrival?.pillars.length ?? lotPillarsDone(g)
@@ -176,7 +181,7 @@ function readStop(stop: StopMeta): ChapterSummary {
       state: 'done',
       badge: 'Launched',
       stamp: mill + ' · ' + convoy,
-      hint: other,
+      hint: base.hint ?? other,
       revision: rev,
     }
   }
@@ -317,6 +322,10 @@ export function startRiverMap(root: Element) {
   const build = document.documentElement.dataset.build || 'dev'
   const summaries = campaignStops.map(readStop)
   const byId = new Map(summaries.map(s => [s.id, s]))
+  const falls = byId.get(6)!
+  if (byId.get(5)!.state === 'done' && falls.state !== 'done' && !falls.hint) {
+    falls.hint = 'Earned at Pointe · Trade once for bridge stone at Basin landing.'
+  }
   const routeSummaries = routeStops.map(s => byId.get(s.id)!)
   const sideSummaries = sideStops.map(s => byId.get(s.id)!)
   const routeCompleted = routeSummaries.filter(s => s.state === 'done').length

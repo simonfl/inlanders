@@ -4,6 +4,8 @@ January 2 · [River map](http://127.0.0.1:5180/seasons/) · browser `7C6130ABF4A
 
 At 402 × 681, Castor started all seven villages in an isolated browser and confirmed the map resumed the last played. On the final layout, six replay-verified endings linked through to the next village, including a Pointe save with a damaged primary and valid backup. The Cape rejoined at The long lots. This checks navigation and recovery. It does not establish the new order feels better.
 
+The same journey now includes a [return visit from the islanders](CAMPAIGN_REVIEW.md) on build `4DD2E734EC73`. Castor followed the Pointe ending into Sault offline, traded planks through the landing, removed the test Pointe save and reloaded mid-trip. The raft launched with the same receipt. A separate assisted browser run used food and kept two fishing piers. Direct entry without Pointe offered no exchange even with enough planks. Village orders came from the checked routes, while the exchanges used the visible controls.
+
 # Outcome278 — La Seigneurie
 
 January 1 · [La Seigneurie](http://127.0.0.1:5180/seasons/?level=seigneury) · browser `89730A95FDAC`. Jean and Marie can settle two of four craft households. Pick their lots, prepare for four cold nights and haul enough stone to join both banks.

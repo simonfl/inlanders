@@ -36,7 +36,7 @@ export function jobLabel(j: LotJob) {
   }
   if (j.kind !== 'trade') return j.what
   const atSea = j.age - j.walk
-  if (atSea < 0) return 'Loading barge'
+  if (atSea < 0) return j.what === 'Loading island boat' ? j.what : 'Loading barge'
   if (atSea < j.work / 2) return 'Exporting ' + goodsText(j.cost)
   return (atSea < j.work ? 'Returning with ' : 'Unloading ') + goodsText(j.gain)
 }

@@ -17,6 +17,7 @@ import {
   approach, bridgeDeck, castOff, coastWalk, convoyWalk, dockArrival, followApproach, granaryTrip, headlandShoreZ, landingSpot,
   paddleStroke, pointFork, portage, rapidsApproach, rapidsShoreZ, terraceRoad, terraceShoreZ,
 } from './coast.ts'
+import { islandVisitJob } from './rapids.ts'
 import {
   headlandSites,
   hearthLot,
@@ -88,6 +89,7 @@ export class LotsView {
   private tradeLoad: TransformNode
   private tradeReturn: TransformNode
   private skiff?: ReturnType<LotsView['buildSkiff']>
+  islandWaiting = false
   private convoyRig?: ReturnType<LotsView['buildConvoy']>
   private millLoad?: ReturnType<LotsView['buildMillLoad']>
   private waterwheel?: TransformNode
@@ -202,7 +204,7 @@ export class LotsView {
       cargo.parent = this.barge
     }
     this.barge.setEnabled(false)
-    if (this.headland) this.skiff = this.buildSkiff()
+    if (this.headland || this.rapids) this.skiff = this.buildSkiff()
     if (this.rapids) {
       this.convoyRig = this.buildConvoy()
       this.millLoad = this.buildMillLoad()
@@ -1333,9 +1335,31 @@ export class LotsView {
     return root
   }
 
-  private voyage(g: LotGame, seconds: number, elapsed: number) {
+  private voyage(g: LotGame, seconds: number, elapsed: number, fraction: number) {
     if (!this.skiff) return
     const { hull, sail, provisions, repairs, wake } = this.skiff
+    // The boat that took relief at Pointe now sits below Basin landing.
+    // Tie both legs to the worker, so pause, fast-forward and reload agree.
+    if (this.rapids) {
+      const job = islandVisitJob(g)
+      const visible = !g.celebrated && !lotFrozen(g) && (!!job || this.islandWaiting)
+      hull.setEnabled(visible)
+      if (!visible) return
+      const t = job ? Math.min(1, Math.max(0, (job.age + fraction - job.walk) / job.work)) : 0
+      const travel = this.motion ? Math.sin(Math.PI * t) : 0
+      const bob = this.motion ? Math.sin(seconds * 2.3) : 0
+      const landing = this.sites[hearthLot]
+      hull.position.set(landing.x + Math.sin(2 * Math.PI * t) * travel * 1.3,
+        -0.145 + bob * 0.038, rapidsShoreZ(landing.x) - 1.45 - travel * 3.3)
+      hull.rotation.y = this.motion ? 0.12 + Math.PI * t : 0.12
+      hull.rotation.x = bob * 0.031
+      sail.scaling.y = 0.16 + travel * 0.84
+      sail.rotation.y = -0.11 + 0.055 * bob
+      provisions.setEnabled(!!job && (t < 0.5 ? !!job.cost.food : !!job.gain.food))
+      repairs.setEnabled(!!job && (t < 0.5 ? !!job.cost.planks : !!job.gain.planks))
+      wake.setEnabled(travel > 0.1)
+      return
+    }
     const final = this.gathering
     const leaving = final || this.departing
     const cargo = g.boats?.at(-1)?.action
@@ -1897,7 +1921,7 @@ export class LotsView {
     })
 
     if (!delivering) this.millLoad?.root.setEnabled(false)
-    this.voyage(g, ambient, elapsed)
+    this.voyage(g, ambient, elapsed, fraction)
     this.rapidsVoyage(g, ambient, elapsed)
     this.atmosphere(g, ambient, fraction)
     this.scene.render()
