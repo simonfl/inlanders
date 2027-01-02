@@ -148,7 +148,7 @@ function readStop(stop: StopMeta): ChapterSummary {
   const restored = openLotsSave(stop.id).value
   const g = restored?.candidate, rev = restored?.saved.revision ?? 0
   if (stop.id === 5 && !g?.celebrated) base.hint = 'Send both boats to earn a trade at the falls.'
-  if (stop.id === 6 && g) {
+  if (stop.id === 6 && g && !g.celebrated) {
     if (g.islandVisit) base.hint = 'Bridge stone delivered by Île aux Pommiers.'
     else if (islandVisitJob(g)) base.hint = 'Island boat on its way.'
   }
@@ -181,7 +181,7 @@ function readStop(stop: StopMeta): ChapterSummary {
       state: 'done',
       badge: 'Launched',
       stamp: mill + ' · ' + convoy,
-      hint: base.hint ?? other,
+      hint: other,
       revision: rev,
     }
   }

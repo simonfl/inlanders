@@ -1403,7 +1403,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         soonest = remaining
       }
     }
-    if (!next && headland && run.trace.orders.length === 0 && game.stock.planks === 4) {
+    if (headland && game.stock.planks === 4 && !game.jobs.length && !lotFrozen(game) &&
+        !game.boats?.length && !game.plots.some(p => p.building)) {
       return '4 planks · House on dry land or wharf at West cove?'
     }
     if (!next) return 'Tap any lot to build or gather'
@@ -1809,7 +1810,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (checkpoint.recovered) save()
     else if (restored) mirror?.queue(JSON.stringify(run))
     if (!restored) opening()
-    else say(checkpoint.recovered ? 'Recovered last good save' : 'Settlement restored')
+    else {
+      const status = checkpoint.recovered ? 'Recovered last good save' : 'Settlement restored'
+      say(islandWaiting() ? status + ' · Island boat at Basin landing' : status)
+    }
   }
 
   function opening() {
