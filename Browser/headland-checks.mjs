@@ -78,7 +78,18 @@ function makeRunner(stockOverride = {}) {
   assert.equal(crewStatus(l5), '2 more houses needed · 2 beds each')
   assert.equal(homeReserve(l5), 6)
   assert.equal(landingHint(l5), 'Need 6 beds')
-  assert.equal(cargoOffer(l5, 'sendProvisions').detail, '8/22 food · 6/6 logs')
+  assert.equal(cargoOffer(l5, 'sendProvisions').detail, '8/22 food · 4/6 logs')
+  assert.deepEqual(l4.stock, { food: 8, logs: 6, grain: 0, planks: 0, stone: 0 }, 'Long lots keeps original opening stock')
+  assert.deepEqual(freshLots('rapids').stock, { food: 8, logs: 6, grain: 0, planks: 0, stone: 0 }, 'Sault keeps original opening stock')
+  assert.deepEqual(l5.stock, { food: 8, logs: 4, grain: 0, planks: 4, stone: 3 }, 'Pointe opens with salvaged planks and half a stone load')
+  assert.equal(lotIssue(l5, { at: 1, action: 'wharf' }), null, 'Pointe can open West cove wharf at t=0')
+  assert.equal(lotIssue(l5, { at: 3, action: 'house' }), null, 'Pointe can open House #1 at t=0')
+  assert.match(lotIssue(l5, { at: 2, action: 'wharf' }) ?? '', /planks|stone/, 'East cove wharf still requires quarry/mill work')
+  // Legacy trace.base saves with the old 6-log, 0-plank, 0-stone start still replay identically.
+  const legacyBase = freshLots(true)
+  legacyBase.stock = { food: 8, logs: 6, grain: 0, planks: 0, stone: 0 }
+  const legacyTrace = { version: 1, base: legacyBase, orders: [{ at: 1, action: 'pier', time: 0 }] }
+  assert.equal(lotReplay(legacyTrace, 1).stock.logs, 1, 'Saved trace.base preserves old opening stock on replay')
   assert.equal(l5.map, 'headland')
   assert.equal(lotSitesFor(l5).length, 16)
   const coves = lotSitesFor(l5).filter(s => s.terrain === 'shore')
@@ -89,7 +100,7 @@ function makeRunner(stockOverride = {}) {
 
 // Maple is the last windbreak for two possible house sites, even at the start.
 {
-  const { g, act, step, checkReplay } = makeRunner({ planks: 8 })
+  const { g, act, step, checkReplay } = makeRunner({ logs: 6, planks: 8 })
   const maple = () => lotClearImpact(g, 7)
   assert.deepEqual(maple().exposedLots, [3, 8])
   assert.deepEqual(maple().windbreakHouses, [])
@@ -198,7 +209,7 @@ function makeRunner(stockOverride = {}) {
 }
 
 {
-  const { g, act, waitUntil, checkReplay } = makeRunner({ planks: 4 })
+  const { g, act, waitUntil, checkReplay } = makeRunner({ planks: 4, stone: 0 })
   assert.match(lotIssue(g, { at: 2, action: 'wharf' }), /stone/)
   act(1, 'wharf')
   assert.equal(g.stock.planks, 0)
@@ -218,7 +229,7 @@ function makeRunner(stockOverride = {}) {
 
 // No aid from an empty village, on credit, in winter or by selling the new homes.
 {
-  const { g, act, step, checkReplay } = makeRunner({ planks: 32, stone: 30, food: 80 })
+  const { g, act, step, checkReplay } = makeRunner({ logs: 6, planks: 32, stone: 30, food: 80 })
   assert.match(lotIssue(g, { at: 0, action: 'sendRepairs' }), /House 6/)
   for (const i of [3, 4, 5, 8]) act(i, 'house')
   step(40)
@@ -414,9 +425,49 @@ function playHeadland(mode) {
 
   const res = playHeadland('reserve_cove')
   assert.deepEqual(res.g.boats.map(b => b.action), ['sendRepairs', 'sendProvisions'])
+  assert.ok(res.g.boats[0].time < 280, `West wharf + log trade should launch Repairs Boat 1 in Year 1 (got ${res.g.boats[0].time}s)`)
   assert.equal(new Set([conv.g, farm.g, res.g].map(islandOutcome)).size, 3)
   assert.equal(res.g.tradesDone, 2)
   assert.equal(lotBuilt(res.g, 'quarry'), false)
+
+  // Opening 3 stone must NOT allow a zero-quarry, zero-wharf Repairs Boat 1 bypass in Year 1,
+  // while a quarry-first opening reaches Repairs Boat 1 cleanly before freeze.
+  {
+    const bypass = makeRunner()
+    let bypassed = false
+    for (let t = 0; t < 280; t++) {
+      if (bypass.tryAct(0, 'sendRepairs')) { bypassed = true; break }
+      if (bypass.g.population < 6 && lotBeds(bypass.g) >= 6) bypass.tryAct(0, 'invite')
+      if (!lotBuilt(bypass.g, 'pier') && !lotBusy(bypass.g, 1)) bypass.tryAct(1, 'pier')
+      if (!lotBuilt(bypass.g, 'mill') && !lotBusy(bypass.g, 4)) bypass.tryAct(4, 'mill')
+      if (lotBeds(bypass.g) + 2 * bypass.g.jobs.filter(j => j.plan === 'house').length < 6) {
+        for (const s of [3, 5]) if (!bypass.g.plots[s].building && !lotBusy(bypass.g, s) && bypass.tryAct(s, 'house')) break
+      }
+      if (bypass.g.stock.logs < 10) for (const w of [6, 7, 10, 11]) if (bypass.tryAct(w, 'cut')) break
+      lotTick(bypass.g)
+    }
+    assert.equal(bypassed, false, '3 starting stone must block zero-quarry/zero-wharf Repairs Boat 1')
+    bypass.checkReplay()
+
+    const qFirst = makeRunner()
+    let quarryAt = -1
+    let boat1At = -1
+    for (let t = 0; t < 280; t++) {
+      if (qFirst.tryAct(0, 'sendRepairs')) { boat1At = t; break }
+      if (qFirst.g.population < 6 && lotBeds(qFirst.g) >= 6) qFirst.tryAct(0, 'invite')
+      if (!lotBuilt(qFirst.g, 'pier') && !lotBusy(qFirst.g, 1)) qFirst.tryAct(1, 'pier')
+      if (!lotBuilt(qFirst.g, 'mill') && !lotBusy(qFirst.g, 4)) qFirst.tryAct(4, 'mill')
+      if (!lotBuilt(qFirst.g, 'quarry') && !lotBusy(qFirst.g, headlandBluffLot) && qFirst.tryAct(headlandBluffLot, 'quarry')) quarryAt = t
+      if (lotBuilt(qFirst.g, 'quarry') && lotBeds(qFirst.g) + 2 * qFirst.g.jobs.filter(j => j.plan === 'house').length < 6) {
+        for (const s of [3, 5]) if (!qFirst.g.plots[s].building && !lotBusy(qFirst.g, s) && qFirst.tryAct(s, 'house')) break
+      }
+      if (qFirst.g.stock.logs < 12) for (const w of [6, 7, 10, 11]) if (qFirst.tryAct(w, 'cut')) break
+      lotTick(qFirst.g)
+    }
+    assert.ok(quarryAt >= 0 && quarryAt < 100, `Expected early quarry on held 4 planks (got ${quarryAt}s)`)
+    assert.ok(boat1At > 0 && boat1At < 260, `Expected Year 1 Autumn Repairs Boat 1 after 1 quarry load (got ${boat1At}s)`)
+    qFirst.checkReplay()
+  }
 }
 
 // 5. Timber driftwood recovery on Level 5 + 25 randomized deterministic headland runs

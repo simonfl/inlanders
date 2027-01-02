@@ -294,6 +294,9 @@ export function freshLots(mode: boolean | LotMap = false): LotGame {
   if (map === 'headland') {
     g.map = 'headland'
     g.boats = []
+    // Salvaged planks and half a repair stone load let the headland open
+    // straight into a West cove wharf or first house without skipping stone work.
+    g.stock = { food: 8, logs: 4, grain: 0, planks: 4, stone: 3 }
   } else if (map === 'rapids') {
     g.map = 'rapids'
     // Set the terms in the opening village, so replay always pays the same
