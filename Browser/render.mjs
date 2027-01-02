@@ -1,20 +1,23 @@
 // Local development only: isolated headless Chrome, real DOM controls, ordinary game API.
 // Produces rendered evidence when the Windows desktop is unavailable; not a phone playtest.
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, readdir, writeFile, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile, unlink } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 
 const args=process.argv.slice(2),arg=(name,fallback)=>args.includes(name)?args[args.indexOf(name)+1]:fallback;
-const url=new URL(arg('--url','http://127.0.0.1:5180/?scenario=willow-home'));
+const play=args.includes('--play')
+const url=new URL(arg('--url','http://127.0.0.1:5180/'+(play?'seasons/?test&level=map':'?scenario=willow-home')));
 if(url.hostname!=='127.0.0.1'||url.port!=='5180')throw Error('Only the local game is supported.');
-const folder=resolve(arg('--out','artifacts/browser/willow-home/render'));
+if(play&&(url.pathname!=='/seasons/'||!url.searchParams.has('test')||args.includes('--profile')))throw Error('Use --play with /seasons/?test and no persistent profile.')
+const folder=resolve(arg('--out',play?'artifacts/browser/play':'artifacts/browser/willow-home/render'));
 if(!folder.startsWith(resolve('artifacts')+'\\'))throw Error('Keep capture output inside repository artifacts.');
 await mkdir(folder,{recursive:true});
-const profile=resolve(arg('--profile',join(folder,`profile-${Date.now()}`)));
+const profile=play?await mkdtemp(join(folder,'play-')):resolve(arg('--profile',join(folder,`profile-${Date.now()}`)));
 if(!profile.startsWith(resolve('artifacts')+'\\'))throw Error('Use an isolated profile inside repository artifacts.');
 await mkdir(profile,{recursive:true});
 await unlink(join(profile,'DevToolsActivePort')).catch(e=>{if(e.code!=='ENOENT')throw e;});
 const browser=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',[
+  ...(play?['--mute-audio']:[]),
   '--headless=new','--no-first-run','--no-default-browser-check',`--user-data-dir=${profile}`,'--remote-debugging-port=0',
   '--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars','about:blank'
 ],{windowsHide:true,stdio:'ignore'});
@@ -31,7 +34,9 @@ try{
   session=(await call('Target.attachToTarget',{targetId:target.targetId,flatten:true},null)).sessionId;
   await call('Page.enable');await call('Runtime.enable');
   await call('Emulation.setDeviceMetricsOverride',{width:Number(arg('--width','402')),height:Number(arg('--height','740')),deviceScaleFactor:1,mobile:true});
-  if(url.pathname==='/seasons/'){
+  if(play){
+    await (await import('./play.mjs')).playSession({url,call,value,folder,sleep})
+  }else if(url.pathname==='/seasons/'){
     await (await import('./season-render.mjs')).check({url,call,value,folder,sleep})
   }else{
   await call('Page.navigate',{url:url.href});
@@ -63,4 +68,8 @@ try{
   if(gameId&&!url.searchParams.has('watch')&&!url.searchParams.has('replay'))await fetch(`${url.origin}/api/sessions/${gameId}/command`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"pause"}'}).catch(()=>{});
   if(socket?.readyState===1){await call('Browser.close',{},null).catch(()=>{});socket.close();}else browser.kill();
   if(browser.exitCode===null)await Promise.race([new Promise(r=>browser.once('exit',r)),sleep(3000)]);
+  if(play){
+    if(browser.exitCode===null||await realpath(profile)!==profile)throw Error('Check temporary profile before cleanup: '+profile)
+    await rm(profile,{recursive:true,maxRetries:6,retryDelay:300})
+  }
 }

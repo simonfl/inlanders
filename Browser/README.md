@@ -35,6 +35,21 @@ foreach ($suite in 'season','upriver','road','lots','headland','rapids','seigneu
 
 With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
 
+For an unscripted playthrough, start `node Browser/render.mjs --play --width 402 --height 681` from the repository root in an interactive terminal. This opens the river map in a fresh, muted Chrome profile on the local test server. The same village saves follow you through the chapters until you quit.
+
+Try these lines individually. Each line prints the current screen text. The clock keeps running between commands when the game is playing.
+
+```text
+controls
+tap Settle Two shores|shot
+tap Make camp|controls
+tap Birch grove|tap Cut once
+tap Next event|shot
+quit
+```
+
+`controls` lists on-screen buttons with their centers and accessible labels. Tap a unique label prefix or a position like `tap 201 473`. To scroll, use `drag 140 520 140 260`. Use `wait 1000` for a one-second delay, `show` to read the screen again and `shot` to replace `artifacts/browser/play/latest.png`. A missing, ambiguous or disabled button stops the current command chain. The session uses touch events, without game commands or save injection. Stay in Seasons so test mode stays active. Quit explicitly when done. Three minutes of inactivity also closes Chrome and removes the temporary profile.
+
 For the journey, run `node --experimental-strip-types Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=map' --width 402 --height 681 --out artifacts/browser/season-402` with a fresh test profile. It exercises a direct start, the map, backup recovery, a failed write at victory, an existing destination, and an in-flight exchange after the source village has gone.
 
 For the cape at phone size, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=2&motion' --width 402 --height 681 --out artifacts/browser/season-402`. This compares the canopy and water while paused with motion on and off, then plays the bell route and checks level switching.

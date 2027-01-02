@@ -68,6 +68,16 @@ Castor compared the same three scripted strategies at five decision intervals (1
 
 At 375 × 630 Castor placed the west wharf, restarted the isolated settlement and placed a sheltered house instead. Both previews showed the cost and both spent exactly four planks. A restored victory led to the new island offer at the falls. Human interest in that trip is still open.
 
+### Two continuous runs through the recommended order
+
+On `925ff00` / `ECA2822EB126`, we played two overlapping halves in separate 402 × 681 Chrome profiles using the regular controls. These are agent observations. Simon has yet to try the revised route.
+
+**The same building changed jobs.** Castor ordered six batches of planks by hand in Two shores and served the shared catch at the hearth hall. In The long lots the mill started sawing on its own, a surprise given its preview. One yard, four houses and three barge trips earned the trade and warm winter pillars without clearing a single lot. A player can skip the cape and still reach the parish feast.
+
+At Pointe the wharf took the salvaged planks and the best fishing cove. It became the only source of planks and the only source of extra stone. The east pier and two wood yards supported a settlement with **no sawmill, field or quarry**. After sending provisions, Castor missed a winter meal by one food even after an ice fishing trip. Fishing at thaw cleared the debt. Sending provisions again in year three would have left only two safe nights, so Castor waited, traded for repair supplies and sent them in year four with all four nights covered. The next travel button led to Sault. Tapping the boat showed both offers and returning to the map showed three settled chapters.
+
+**Winter changes jobs too.** Vigie's run took the water sawmill and quarry route at Sault, launching a raft with eleven seconds until freeze. A sled rescue on The winter road recovered from a food debt and reached home on turn seven. In La Seigneurie, the Voyageurs and Millers entered winter with only 4 of 16 logs. Two stone trips followed by four cedar trips secured the crossing and a warm thaw. Keep the rescue between the falls and the families. It teaches the player to look for work on the ice just before a village depends on it.
+
 ## What to reuse
 
 **Keep** the parts Simon has singled out in play. Repetitive gathering becomes automation. A tree can be land, heat or a permanent windbreak. Trade uses things the village might still need. A household can do a job that would otherwise cost a plot. The previous two La Seigneurie runs support household choice. They predate the revised winter and cannot establish that the latest balance works.
