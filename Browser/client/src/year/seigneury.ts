@@ -346,8 +346,8 @@ export function seigSledInfo(g: SeigGame, target: number) {
   // Without a permanent Stone Crossing, heavy sleds must return within the 90s thick-ice window (day 240..330)!
   const fitsBeforeThaw = crossing || (frozen && returnsAt <= seigHeavyIceEnd)
   const beforeNextNight = !frozen || duration <= untilNight
-  const maxRunsLeft = crossing
-    ? 99
+  const maxRunsLeft: number | null = crossing
+    ? null
     : frozen && untilIceEnd >= duration
       ? Math.floor(untilIceEnd / duration)
       : 0
