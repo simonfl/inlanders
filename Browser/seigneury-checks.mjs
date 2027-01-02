@@ -52,6 +52,7 @@ function runWithTrace() {
   const verifyReplay = () => {
     const replayed = seigReplay({ version: 1, base, orders }, g.time)
     assert.deepEqual(replayed, g, 'Exact deterministic replay parity failed')
+    assert.deepEqual(JSON.parse(JSON.stringify(g.plots)), g.plots, 'Plot fields must survive a JSON checkpoint')
   }
   return { g, order, tick, verifyReplay }
 }
@@ -441,6 +442,17 @@ function runWithTrace() {
   assert.equal(seigHasBonus(g, 'carpenters'), true)
   verifyReplay()
   console.log('PASS Cottage relocation and cancel refund')
+}
+{
+  const { g, order, tick, verifyReplay } = runWithTrace()
+  order(pinePointSite, 'inviteMillers')
+  tick(30)
+  order(pinePointSite, 'modeFlour')
+  order(millFlatSite, 'moveMillers')
+  tick(30)
+  assert.deepEqual(g.plots[pinePointSite], freshSeigneury().plots[pinePointSite])
+  assert.equal(g.plots[millFlatSite].mode, 'flour')
+  verifyReplay()
 }
 
 for (let runIdx = 0; runIdx < 20; runIdx++) {

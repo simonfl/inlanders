@@ -873,7 +873,9 @@ export function seigApply(g: SeigGame, o: SeigOrder): boolean {
     for (const [k, v] of Object.entries(cost) as [SeigResource, number][]) {
       g.stock[k] += Math.floor(v / 2)
     }
-    p.building = undefined
+    // JSON omits undefined keys. Remove the slot so rebuilding after a
+    // checkpoint inserts it in the same order in live play and replay.
+    delete p.building
     p.rest = false
     p.ripe = 0
     logNote(g, seigPlans[b].name + ' dismantled')
@@ -1105,12 +1107,12 @@ function finishJob(g: SeigGame, job: SeigJob) {
   if (job.kind === 'move' && job.family && job.fromSite !== undefined) {
     const old = g.plots[job.fromSite]
     const prevMode = old.mode
-    old.family = undefined
+    delete old.family
     old.rest = false
-    old.mode = undefined
+    delete old.mode
     p.family = job.family
     p.rest = false
-    p.mode = prevMode
+    if (prevMode) p.mode = prevMode
     g.moves++
     const bonus = seigHasBonus(g, job.family)
     logNote(g, familiesMeta[job.family].title + ' moved to ' + seigSites[job.at].name + (bonus ? ' · wish met!' : ''))

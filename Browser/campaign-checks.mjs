@@ -5,7 +5,7 @@ import { fresh } from './client/src/year/game.ts'
 import { freshRoad } from './client/src/year/winterRoad.ts'
 import { reliefFixture } from './campaign-render.mjs'
 import { freshLots } from './client/src/year/longLots.ts'
-import { freshSeigneury, seigReplay } from './client/src/year/seigneury.ts'
+import { freshSeigneury, hearthSite, seigReplay, westPineSite } from './client/src/year/seigneury.ts'
 import {
   campaignStops, chapterUrl, lastPlayed, markPlayed, nextChapter, routeStops, stopMeta,
 } from './client/src/year/levels.ts'
@@ -61,6 +61,29 @@ for (const [id, game, open] of stops) {
     assert.equal(read().value, undefined, 'wrong map ' + id + ' in ' + other)
     data.delete(wrong)
   }
+  data.clear()
+}
+
+// Reuse the yard lot after the Year 5 checkpoint. The map and settlement
+// reload a JSON copy of the base, not the in-memory object used at save time.
+{
+  const yard = (time, action) => ({ at: westPineSite, time, action })
+  const base = seigReplay({
+    version: 1, base: freshSeigneury(),
+    orders: [yard(0, 'yard'), yard(22, 'pause'), yard(44, 'remove'), yard(44, 'clear')],
+  }, 1600)
+  const trace = {
+    version: 1, base,
+    orders: [
+      { at: hearthSite, time: 1600, action: 'driftwood' },
+      { at: hearthSite, time: 1620, action: 'driftwood' },
+      yard(1640, 'field'),
+    ],
+  }
+  const live = seigReplay(trace, 1662)
+  assert.equal(live.plots[westPineSite].building, 'field')
+  assert.equal(openSeigneurySave().write(record(trace, live)), 'ok')
+  assert.equal(openSeigneurySave().value?.candidate.plots[westPineSite].building, 'field')
   data.clear()
 }
 
