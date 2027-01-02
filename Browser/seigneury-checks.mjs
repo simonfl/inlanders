@@ -18,8 +18,10 @@ import {
   seigClearImpact,
   seigCrossingBuilt,
   seigDay,
+  seigFreezeDay,
   seigHasBonus,
   seigIssue,
+  seigNeeds,
   seigNightFuel,
   seigOpening,
   seigOptions,
@@ -30,11 +32,45 @@ import {
   seigReplay,
   seigSledInfo,
   seigTick,
+  seigWalk,
   seigWishSource,
+  seigYearLength,
   southLoamSite,
   sunTerraceSite,
   westPineSite,
 } from './client/src/year/seigneury.ts'
+
+// No workplaces or new arrivals. Every forecast up to and including freeze
+// should agree with actual food spent at that population, even in year two.
+for (const families of [[], ['millers'], ['millers', 'bakers']]) {
+  const g = freshSeigneury()
+  g.families = families
+  g.stock.food = g.stock.logs = 200
+  for (let year = 0; year < 2; year++) {
+    const expected = g.stock.food - 6 * (1 + families.length)
+    while (seigDay(g) < seigFreezeDay) {
+      assert.equal(g.stock.food - seigNeeds(g).preMeals, expected, 'Meal budget at ' + g.time)
+      seigTick(g)
+    }
+    assert.equal(g.stock.food, expected)
+    while (g.time < (year + 1) * seigYearLength) {
+      assert.equal(seigNeeds(g).preMeals, 0)
+      seigTick(g)
+    }
+  }
+}
+
+// A family finishing its cottage at freeze eats that meal. Arriving one
+// second later means waiting for the first cold night.
+for (const offset of [0, 1]) {
+  const g = freshSeigneury()
+  g.time = seigFreezeDay - (2 * seigWalk(pinePointSite) + 10) + offset
+  assert(seigApply(g, { at: pinePointSite, action: 'inviteVoyageurs' }))
+  const expected = g.stock.food - seigNeeds(g).preMeals
+  assert.equal(seigNeeds(g).preMeals, 2 - offset)
+  while (g.time < seigFreezeDay) seigTick(g)
+  assert.equal(g.stock.food, expected)
+}
 
 function runWithTrace() {
   const base = freshSeigneury()

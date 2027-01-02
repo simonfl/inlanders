@@ -92,6 +92,9 @@ dialog [data-meal].lean{background:#fff2de;border-color:#cf996c}
 dialog [data-meal].lean strong{color:#913c18}
 dialog[data-sheet="Winter plan"]{padding:16px 18px}
 dialog[data-sheet="Winter plan"] p{margin:9px 0;line-height:1.4}
+@media(max-height:620px){
+  dialog[data-sheet="Winter plan"] p{font-size:13px;margin:6px 0}
+}
 dialog summary{cursor:pointer;line-height:44px;color:var(--pine);text-decoration:underline}
 .fine{font-size:12px;color:#636853}
 dialog button{display:block;width:100%;margin-top:6px}
@@ -351,6 +354,12 @@ dialog[data-sheet="Parish Charter"] p{margin:7px 0}
 .lots #stores b,.road #stores b{display:block;line-height:17px}
 .lots #stores b.low,.road #stores b.low,.river #stores b.low{color:#923b1e}
 .lots #stores .target{font-size:12px}
+:is(.lots,.river) :is(#stores,#forecast) .target{color:#35556a;margin-left:2px;letter-spacing:0}
+#forecast .target{display:inline;font-weight:500}
+#sheet .winter-goal{color:#35556a}
+@media(max-width:350px){
+  :is(.lots,.river) #stores .target{font-size:10px;margin-left:1px}
+}
 :is(.lots,.road,.river) #track i{background:var(--pine);border-right:2px solid #fff9dd}
 #app.road #track i{background:#2d637c}
 :is(.lots,.road,.river) #goal{border-left:4px solid var(--shore);background:#f1e7cc;line-height:1.25}

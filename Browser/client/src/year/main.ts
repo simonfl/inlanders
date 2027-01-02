@@ -2,7 +2,7 @@ import { markPlayed, riverMapButton } from './levels.ts'
 import { installOnward, openingLabel } from './journey.ts'
 import './style.css'
 import {positionPins} from './mapPins.ts'
-import {decorateCoast,engraving,pulseStore,workProgress,type EngravingKey} from './coastHud.ts'
+import {decorateCoast,engraving,pulseStore,winterPlanHeader,winterStrip,winterTarget,workProgress,type EngravingKey} from './coastHud.ts'
 import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
 import {startWinterRoad} from './roadController.ts'
 import {startLongLots} from './lotsController.ts'
@@ -490,7 +490,7 @@ function report(){
   const sleep=stock?[button('Sleep until thaw',quantity(forecast.nights,'safe nights')+(upriver?' · Workshops stay active':' · Skip remaining ice trips'),restUntilThaw)]:
     forecast?.fuelRisk?[button('Check the oven','Pause it to save heating logs',()=>{modal.close();select(ovenSite())})]:[]
   const meals=beforeFreeze(game)
-  sheet('Winter plan','<p><b>Food '+game.stock.food+' / '+n.food+' · Logs '+game.stock.logs+' / '+n.logs+'</b><br>'+
+  sheet('Winter plan','<p>'+winterPlanHeader(game.stock,n.food,n.logs)+
     quantity(n.tonight,'nights')+' · '+game.population+' food and '+quantity(n.fuel,'logs')+' each'+
     (owed(game)?'<br>Includes '+owed(game)+' owed now':'')+'</p>'+
     (frozen(game)?'':'<p>'+(meals?'Allow another '+meals+' food before winter. ':'')+'The pier and wood yard stop at freeze.</p>')+
@@ -871,7 +871,7 @@ function render(){
     const key=entry.key as keyof Game['stock']
     const v=g.stock[key]??0
     const target=key==='food'?n.food:key==='logs'?n.logs:0
-    const reserve=target?'<span class="target">/'+target+'</span>':''
+    const reserve=winterTarget(target)
     const held=hold&&key==='grain'?'<span class="held" aria-label="Hold four grain"> · hold 4</span>':''
     const html=v+reserve+held
     if(entry.amount.innerHTML!==html)entry.amount.innerHTML=html
@@ -886,7 +886,7 @@ function render(){
   el('aim').textContent=frozen(g)?'Night in '+fmt(n.until):'Freeze in '+fmt(n.until)
   const outlook=winterForecast(g)
   el('forecast').classList.toggle('warning',!!outlook?.fuelRisk)
-  el('forecast').innerHTML=outlook?.fuelRisk?'<b>Oven will use heating logs · check winter plan</b>':'Reserve &nbsp; · &nbsp; <b class="'+(g.stock.food>=n.food?'ready':'')+'">Food '+g.stock.food+'/'+(n.food-g.hunger)+'</b> &nbsp; · &nbsp; <b class="'+(g.stock.logs>=n.logs?'ready':'')+'">Logs '+g.stock.logs+'/'+(n.logs-g.cold)+'</b> &nbsp; · &nbsp; '+beds(g)+' beds'
+  el('forecast').innerHTML=outlook?.fuelRisk?'<b>Oven will use heating logs · check winter plan</b>':winterStrip(g.stock,n.food,n.logs,beds(g))
   el('track').firstElementChild!.setAttribute('style','width:'+(day(g)/540*100)+'%')
   el('play').textContent=paused?'▶ Play':'Ⅱ Pause'
   el('speed').textContent=speed+'×'

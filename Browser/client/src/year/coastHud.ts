@@ -72,6 +72,26 @@ export function markRoutes(buttons: HTMLButtonElement[], level: 4 | 5 | 6, sleep
   buttons.forEach((b, i) => b.insertAdjacentHTML('afterbegin', engraving(keys[i])))
 }
 
+type Stores = { food: number; logs: number }
+
+// A winter target is a reserve for the remaining nights, never a storage cap.
+// Use the same key on phones, in the desktop sidebar and in the plan.
+export function winterTarget(target: number) {
+  return target ? '<span class="target" role="img" aria-label="Winter target ' + target + '">❄︎' + target + '</span>' : ''
+}
+
+export function winterStrip(stock: Stores, food: number, logs: number, beds?: number) {
+  const item = (name: string, amount: number, target: number) =>
+    '<b class="' + (amount >= target ? 'ready' : '') + '">' + name + ' ' + amount + winterTarget(target) + '</b>'
+  return [item('Food', stock.food, food), item('Logs', stock.logs, logs), ...(beds === undefined ? [] : [beds + ' beds'])].join(' &nbsp; · &nbsp; ')
+}
+
+export function winterPlanHeader(stock: Stores, food: number, logs: number) {
+  const amounts = (f: number, l: number) => f + ' food · ' + l + (l === 1 ? ' log' : ' logs')
+  return '<b>In store · ' + amounts(stock.food, stock.logs) + '</b><br>' +
+    '<b class="winter-goal">❄︎ Winter target · ' + amounts(food, logs) + '</b><br>'
+}
+
 // Keep stock numerals stable as the clock advances. Animate a delivery once,
 // even when several people come home during a single accelerated frame.
 export function stockDisplay(stores: HTMLElement) {
@@ -87,11 +107,8 @@ export function stockDisplay(stores: HTMLElement) {
       const { key, amount, cell } = entry
       const value = game.stock[key]
       const target = key === 'food' ? food : key === 'logs' ? logs : 0
-      const reserve = !target ? '' : game.map === 'rapids'
-        ? '<span class="target" aria-label="Winter target ' + target + '">❄︎' + target + '</span>'
-        : '<span class="target">/' + target + '</span>'
       const held = holding && key === 'grain' ? '<span class="held" aria-label="Hold four grain"> · hold 4</span>' : ''
-      const label = value + reserve + held
+      const label = value + winterTarget(target) + held
       if (amount.innerHTML !== label) amount.innerHTML = label
       amount.classList.toggle('low', value < target)
       if (animate && value > entry.previous) pulseStore(cell)

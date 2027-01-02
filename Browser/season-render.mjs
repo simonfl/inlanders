@@ -77,6 +77,15 @@ export async function check({url,call,value,folder,sleep}){
     const sizes=await value('('+checkResize.toString()+')()')
     assert.equal(sizes.atPaint,sizes.before,'Resize cleared the village before paint')
     assert.notEqual(sizes.redrawn,sizes.before,'Map did not adapt to the new layout')
+    // The opening stores cover winter alone. Show the six portions eaten
+    // before the first cold night so the shortage forecast makes sense.
+    await click('#ledger')
+    const openingPlan=await value('document.querySelector("#sheet").innerText')
+    assert.match(openingPlan,/In store · 10 food · 8 logs/)
+    assert.match(openingPlan,/Winter target · 8 food · 8 logs/)
+    assert.match(openingPlan,/Meals by freeze use 6 food/)
+    assert.match(openingPlan,/Short food on Night 3/)
+    await click('#sheet button')
     // Replay the same legitimate orders that exposed the winter sleep bug.
     // Keep the two consecutive automatic runs and the cedar departure audible.
     const prepare=()=>{
@@ -1451,7 +1460,8 @@ export async function check({url,call,value,folder,sleep}){
     if(width===402&&height===681){
       assert(layout.map>=370)
       assert.equal(layout.goal,layout.hands)
-      assert.match(await value('document.querySelector("#stores").innerText'),/5\/16/)
+      assert.match(await value('document.querySelector("#stores").innerText'),/5❄︎16/)
+      assert.equal(await value('document.querySelector("#stores .target").ariaLabel'),'Winter target 16')
     }
     if(width===1280)assert.equal(layout.width,980)
     if(width===320)assert(await value('document.querySelector("#actions").offsetHeight<80'))

@@ -35,6 +35,7 @@ export type FamilyMeta = {
 export const seigTitle = 'La Seigneurie'
 export const seigYearLength = 400
 export const seigFreezeDay = 240
+const mealInterval = 40
 // Three 28s round trips plus 21s to choose. Waterfront Voyageurs can fit five.
 export const seigHeavyIceEnd = seigFreezeDay + 105
 export const bridgeStone = 12
@@ -429,6 +430,8 @@ export function seigNightFuel(g: SeigGame): number {
   return fuel
 }
 
+const mealsAfter = (day: number) => Math.max(0, Math.floor(seigFreezeDay / mealInterval) - Math.floor(day / mealInterval))
+
 export function seigNeeds(g: SeigGame) {
   const d = seigDay(g)
   const pop = seigPopulation(g)
@@ -438,7 +441,12 @@ export function seigNeeds(g: SeigGame) {
   const until = frozen ? 40 - ((d - seigFreezeDay) % 40) : seigFreezeDay - d
   const winterFood = nights * pop + g.hunger
   const winterLogs = nights * fuel + g.cold
-  const preMeals = frozen ? 0 : Math.floor((seigFreezeDay - d - 1) / 40) * Math.floor(pop / 2)
+  // The last ordinary meal is served on the freeze tick. Each incoming
+  // pair eats one extra portion from the tick their cottage is finished.
+  let preMeals = mealsAfter(d) * Math.floor(pop / 2)
+  for (const job of g.jobs) {
+    if (job.kind === 'build' && job.family) preMeals += mealsAfter(d + job.walk * 2 + job.work - job.age - 1)
+  }
   return { nights, fuel, until, winterFood, winterLogs, preMeals }
 }
 
@@ -1354,7 +1362,7 @@ export function seigTick(g: SeigGame) {
   }
 
   // 4. Warm-season regular meals (every 40s at days 40, 80, 120, 160, 200, 240)
-  if (d > 0 && d <= seigFreezeDay && d % 40 === 0) {
+  if (d > 0 && d <= seigFreezeDay && d % mealInterval === 0) {
     const eat = Math.floor(seigPopulation(g) / 2)
     if (g.stock.food >= eat) {
       g.stock.food -= eat

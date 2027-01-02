@@ -4,7 +4,7 @@
 
 import './seigneury.css'
 import { openSeigneurySave, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
-import { decorateCoast, engraving, pulseStore, workProgress } from './coastHud.ts'
+import { decorateCoast, engraving, pulseStore, winterPlanHeader, winterStrip, winterTarget, workProgress } from './coastHud.ts'
 import { markPlayed, riverMapButton } from './levels.ts'
 import { installOnward, openingLabel } from './journey.ts'
 import { positionPins } from './mapPins.ts'
@@ -471,21 +471,15 @@ export function startSeigneury(root: Element) {
             : 'No more ice trips · thaw in ' + fmt(sledStone.untilThaw)
     sheet(
       'Winter plan',
-      '<p><b>Food ' +
-        game.stock.food +
-        ' / ' +
-        n.winterFood +
-        ' · Logs ' +
-        game.stock.logs +
-        ' / ' +
-        n.winterLogs +
-        '</b><br>' +
+      '<p>' + winterPlanHeader(game.stock, n.winterFood, n.winterLogs) +
         seigQty(n.nights, 'nights') +
         ' · ' +
         seigPopulation(game) +
         ' food and ' +
         seigQty(n.fuel, 'logs') +
         ' each' +
+        (n.preMeals ? '<br>Meals by freeze use ' + n.preMeals + ' food.' : '') +
+        (seigPendingInvites(game).length ? '<br>Winter target rises as families arrive.' : '') +
         (debt ? '<br>Owed now · ' + debt : '') +
         '</p><p><b>' + (crossing ? 'Stone Crossing open' : 'Lone ice sled') + ' · ' +
         sledStone.duration +
@@ -1138,7 +1132,7 @@ export function startSeigneury(root: Element) {
     for (const entry of storeCells) {
       const v = g.stock[entry.key]
       const target = entry.key === 'food' ? n.winterFood : entry.key === 'logs' ? n.winterLogs : 0
-      const html = v + (target ? '<span class="target">/' + target + '</span>' : '')
+      const html = v + winterTarget(target)
       if (entry.amount.innerHTML !== html) entry.amount.innerHTML = html
       entry.amount.classList.toggle('low', v < target)
       if (animate && v > entry.previous) pulseStore(entry.cell)
@@ -1150,19 +1144,7 @@ export function startSeigneury(root: Element) {
     el('forecast').classList.toggle('warning', !!debt)
     el('forecast').innerHTML = debt
       ? '<b>Owed now · ' + debt + '</b>'
-      : 'Winter &nbsp; · &nbsp; <b class="' +
-        (g.stock.food >= n.winterFood ? 'ready' : '') +
-        '">Food ' +
-        g.stock.food +
-        '/' +
-        n.winterFood +
-        '</b> &nbsp; · &nbsp; <b class="' +
-        (g.stock.logs >= n.winterLogs ? 'ready' : '') +
-        '">Logs ' +
-        g.stock.logs +
-        '/' +
-        n.winterLogs +
-        '</b>'
+      : winterStrip(g.stock, n.winterFood, n.winterLogs)
 
     el('track').firstElementChild!.setAttribute('style', 'width:' + (seigDay(g) / seigYearLength) * 100 + '%')
     el('play').textContent = paused ? '▶ Play' : 'Ⅱ Pause'

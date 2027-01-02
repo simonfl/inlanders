@@ -92,7 +92,7 @@ import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
 import { frontispiece } from './coastSheets.ts'
 import { riverPrint } from './rapidsPrint.ts'
-import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
+import { decorateCoast, markRoutes, markSite, stockDisplay, winterPlanHeader, winterStrip, workProgress } from './coastHud.ts'
 import { openLotsSave, relievedIsland, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
 import { reviewMirror } from './mirror.ts'
 import {
@@ -731,15 +731,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       : 'Forecast · Fed and warm through remaining ' + lotQty(forecast.nights, 'nights') + pastNote
     sheet(
       'Winter plan',
-      '<p>' + (rapids ? 'In store / ❄︎ winter target<br>' : '') + '<b>Food ' +
-        game.stock.food +
-        ' / ' +
-        n.winterFood +
-        ' · Logs ' +
-        game.stock.logs +
-        ' / ' +
-        n.winterLogs +
-        '</b><br>' +
+      '<p>' + winterPlanHeader(game.stock, n.winterFood, n.winterLogs) +
         lotQty(n.nights, 'nights') +
         ' · ' +
         game.population +
@@ -1586,21 +1578,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     el('forecast').classList.toggle('warning', !!debt || (!!winterOutlook && winterOutlook.hardNights > 0))
     el('forecast').innerHTML = debt
       ? '<b>Owed now · ' + debt + '</b>'
-      : 'Reserve &nbsp; · &nbsp; <b class="' +
-        (g.stock.food >= n.winterFood ? 'ready' : '') +
-        '">Food ' +
-        g.stock.food +
-        '/' +
-        n.winterFood +
-        '</b> &nbsp; · &nbsp; <b class="' +
-        (g.stock.logs >= n.winterLogs ? 'ready' : '') +
-        '">Logs ' +
-        g.stock.logs +
-        '/' +
-        n.winterLogs +
-        '</b> &nbsp; · &nbsp; ' +
-        lotBeds(g) +
-        ' beds'
+      : winterStrip(g.stock, n.winterFood, n.winterLogs, lotBeds(g))
 
     el('track').firstElementChild!.setAttribute('style', 'width:' + (lotDay(g) / lotYearLength) * 100 + '%')
     el('play').textContent = paused ? '▶ Play' : 'Ⅱ Pause'

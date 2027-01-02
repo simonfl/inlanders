@@ -146,6 +146,8 @@ Yes. Vigie flagged the wait for a warm winter in The long lots. In a replay, ten
 
 Castor tried a different ending in the browser. Exporting 14 food twice before freeze made room for one more batch after the first winter meal. The same village celebrated with trade and baking 66 game seconds before thaw. The oven and pier now show why work has stopped across *Two shores*, *Cap aux Pins*, and all three fishing villages, including when a booked roof or bell crew pauses automation. Look for that rule again when loading relief at Pointe and stocking the convoy at Sault.
 
+**Carry the winter plan along the river.** The blind parish reviewer read 8/16 as storage capacity until they gathered 18 food. The six seasonal settlements now mark winter targets with the same snowflake as Sault. The winter road still projects the next cold turn. At La Seigneurie, Jean and Marie start with 10 food and need eight for winter nights. Six ordinary meals, including one at freeze, leave just four for those nights. The plan now explains the predicted shortage on night three. We checked meal costs against actual consumption, including a household arriving on the freeze tick. The village eats exactly as before.
+
 ### When is it worth handing off a job?
 
 On The winter road, an ice fisher returns four food in 24 seconds. The shanty frees you from sending them again but takes ten seconds between trips. The difference matters if the sled crew visits the forge and skips the mill. Creek mill feeds the walking party and also sends four food each cold turn to **either** rescue.

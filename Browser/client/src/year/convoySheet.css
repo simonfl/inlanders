@@ -1,4 +1,3 @@
-.rapids #stores .target {color:#35556a;margin-left:2px;letter-spacing:0}
 .lots.rapids dialog[data-opening] #sheet>h1 {padding-right:0;margin:1px 0 3px;font-size:27px}
 .rapids .river-print {display:block;width:100%;height:auto;grid-column:1/-1;border-radius:6px}
 .lots.rapids dialog[data-story] .river-letter {font:italic 16px/1.3 Georgia,serif;color:#234637}
@@ -15,9 +14,6 @@
 }
 .rapids #actions [data-falls] small.mill-receipt {
   color:#194d38;background:#e2edcd;border-radius:5px;font-weight:750;letter-spacing:0
-}
-@media(max-width:350px) {
-  .rapids #stores .target {font-size:10px;margin-left:1px}
 }
 .rapids dialog[data-sheet="Upriver convoy"] {
   width:min(380px,95vw);padding:15px 16px;overscroll-behavior:contain
@@ -63,7 +59,6 @@
 .rapids dialog[data-story] p {font-size:14px;line-height:1.4;margin:8px 0}
 .rapids dialog[data-story] p.fine {font-size:12px}
 @media(max-height:620px) {
-  .rapids dialog[data-sheet="Winter plan"] p {font-size:13px;margin:6px 0}
   .rapids dialog:is([data-sheet="Cast off?"],[data-story]) {padding:13px 14px}
   .rapids dialog[data-sheet="Cast off?"] .load-forecast :is(th,td) {padding:4px 6px}
   .rapids dialog[data-sheet="Cast off?"] p {font-size:13px;margin:5px 0}
