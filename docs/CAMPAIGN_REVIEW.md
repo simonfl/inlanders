@@ -110,6 +110,22 @@ At Pointe the wharf took the salvaged planks and the best fishing cove. It becam
 
 We considered rewarding the winter rescue with iron runners at La Seigneurie. In memory, we charged four planks and two logs for either six seconds off each round trip or extra cargo. Vigie found every scripted non-Voyageur pair could buy the upgrade, and the cargo variant copied the Voyageurs' main advantage. Castor separately tried waiting before dispatch and then taking every available cedar trip. With immediate dispatch, the six ordered pairs without Voyageurs already reached a warm thaw. Faster trips raised their remaining logs from 3–11 to 15–25. The upgrade rescued late starts, too. It made winter more forgiving where Simon had wanted more challenge. **Drop the runners.** Keep practicing sled scheduling across the two chapters, and let the family choice determine the advantage.
 
+### When is it worth handing off a job?
+
+On The winter road, an ice fisher returns four food in 24 seconds. The shanty frees you from sending them again but takes ten seconds between trips. The difference matters if the sled crew visits the forge and skips the mill. Creek mill feeds the walking party and also sends four food each cold turn to **either** rescue.
+
+Castor replayed the same six opening orders with [the road rules](../Browser/client/src/year/winterRoad.ts). Fish at 0, break the center drift at 4, cut at 8, fish at 24, supply Timber camp at 32 and cut at 36. At 48, fish again or build a shanty. Try one order every four seconds, prioritize fishing below 12 food and supply outposts down to one turn of warmth before hauling.
+
+| Rescue | Fish by hand | Build the shanty |
+| --- | --- | --- |
+| Walk via Creek mill | Safe in 212s, 22 orders | Safe in 212s, 19 orders |
+| Ride via Forge bend | Safe in 212s, 24 orders | 236s, 19 orders, two hard nights and one cold outpost |
+| Ride and open Creek mill too | Safe in 212s, 26 orders | Safe in 204s, 24 orders |
+
+Safe means no hard nights or cold outposts and enough for the first cold turn after the convoy. These examples show that opening the optional trail can pay for automation. The result depends on timing. Keep the choice, and let players see both work rates before they spend six logs.
+
+At La Seigneurie the question becomes **can I spare the sled for cedar first?** Without Voyageurs, one load of cedar and three loads of stone take 112 seconds. Heavy ice lasts only 105. With Voyageurs two loads bring all 12 stone home. Start a cedar run within 21 seconds of freeze inland or 45 seconds at Pine Point and queue stone while the sled travels. You can have both. It still takes planks, workers and a warm winter to finish by the first thaw.
+
 ### Do the families need their favorite lots?
 
 **Usually they can manage without them.** Vigie found placements that satisfied both wishes for every pair while leaving the best field and fishing site open. In a separate simulation five of six pairs achieved a warm first thaw with both wishes missed. Even away from the waterfront, Voyageurs bring home six stone per trip. In the 84 seconds founders spend hauling stone, Voyageurs can bring home all the stone and a load of cedar.
