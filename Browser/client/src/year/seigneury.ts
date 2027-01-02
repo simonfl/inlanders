@@ -551,14 +551,17 @@ export function seigLotBuildable(g: SeigGame, i: number): boolean {
 }
 
 export function seigCanOpenCrossing(g: SeigGame): boolean {
-  return (
-    !g.celebrated &&
-    g.winters >= 1 &&
-    g.families.length === 2 &&
-    seigCrossingBuilt(g) &&
-    g.hunger === 0 &&
-    g.cold === 0
-  )
+  return !seigIssue(g, { at: crossingSite, action: 'openCrossing' })
+}
+
+// Once the crossing is built, a hard winter can still leave two separate
+// bills. Deliveries pay hunger and cold before adding to the feast stores.
+export function seigOpening(g: SeigGame) {
+  if (g.celebrated || !g.winters || g.families.length !== 2 || !seigCrossingBuilt(g)) return null
+  const cost = seigPrice(g, 'openCrossing')
+  const food = Math.max(0, g.hunger + cost.food! - g.stock.food)
+  const logs = Math.max(0, g.cold + cost.logs! - g.stock.logs)
+  return { ready: seigCanOpenCrossing(g), cost: seigGoodsText(cost), missing: seigGoodsText({ food, logs }), logs }
 }
 
 export function seigIssue(g: SeigGame, o: SeigOrder): string | null {
@@ -730,7 +733,7 @@ export function seigOptions(g: SeigGame, at: number): SeigAction[] {
   if (at === hearthSite) return ['driftwood']
   if (at === crossingSite) {
     if (p.building === 'crossing') {
-      return seigCanOpenCrossing(g) ? ['openCrossing'] : []
+      return seigOpening(g) ? ['openCrossing'] : []
     }
     return ['crossing']
   }

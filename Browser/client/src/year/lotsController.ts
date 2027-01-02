@@ -408,7 +408,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       location.reload()
     })
     start.dataset.reset = 'confirm'
-    sheet(game.celebrated ? 'Begin a new settlement?' : 'Start over?', '<p>Replace this river settlement on this device.</p>', [cancel, start])
+    const islandWarning = headland && game.celebrated
+      ? '<p>Any unused island offer at Sault will close until you send both boats again. Trips underway will finish.</p>'
+      : ''
+    sheet(game.celebrated ? 'Begin a new settlement?' : 'Start over?', '<p>Replace this river settlement on this device.</p>' + islandWarning, [cancel, start])
   }
 
   function directory() {
@@ -954,6 +957,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           : (p.rest ? 'Paused · ' : 'Auto · +' + lotFishYield(game, i) + ' food/run · ') + game.catchLeft + ' fish left'
       }
       if (p.building === 'wharf') {
+        const debt = owed(game)
+        if (debt && !lotFrozen(game)) return 'All trade paused · Deliver ' + debt + ' at home first'
         return lotFrozen(game)
           ? 'River frozen until spring · ' + lotQty(game.tradesDone, 'shipments')
           : 'Barge docked · ' + lotQty(game.tradesDone, 'shipments') + (headland || rapids ? '' : ' · +1 fish to nearby piers')

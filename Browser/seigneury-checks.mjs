@@ -21,6 +21,8 @@ import {
   seigHasBonus,
   seigIssue,
   seigNightFuel,
+  seigOpening,
+  seigOptions,
   seigPendingInvites,
   seigPrice,
   seigQty,
@@ -149,6 +151,48 @@ function runWithTrace() {
   assert.equal(g.arrival.warmWinter, false)
   verifyReplay()
   console.log('PASS Hungry village blocked from auto-win; deliberate Open Crossing resolves recovery')
+}
+
+// A bridge is usable after thaw even if the opening supper is short.
+// Rescue hands settle the debt, but bringing in cedar still takes an order.
+{
+  const { g, order, tick, verifyReplay } = runWithTrace()
+  const schedule = [
+    [0, eastCoveSite, 'pier'],
+    ...[0, 25, 50, 75].map(t => [t, westPineSite, 'cut']),
+    [100, southLoamSite, 'inviteCarpenters'],
+    [130, pinePointSite, 'inviteMillers'],
+    ...[130, 160, 190].map(t => [t, eastWoodsSite, 'cut']),
+    [200, westPineSite, 'cut'],
+    [240, farStoneSite, 'autoSledStone'],
+    [326, crossingSite, 'crossing'],
+    [326, eastCoveSite, 'ice'],
+  ]
+  for (const [time, site, action] of schedule) {
+    tick(time - g.time)
+    order(site, action)
+  }
+  tick(399 - g.time)
+  assert.equal(seigOpening(g), null)
+  tick(1)
+  assert.equal(g.cold, 3)
+  assert.equal(seigOpening(g).missing, '2 food + 5 logs')
+  tick(20)
+  assert.equal(g.cold, 0)
+  assert.equal(seigOpening(g).missing, '2 logs')
+  assert.deepEqual(seigOptions(g, crossingSite), ['openCrossing'])
+  assert.equal(seigCanOpenCrossing(g), false)
+  assert.ok(seigIssue(g, {at: crossingSite, action: 'openCrossing'}))
+  order(farWoodsSite, 'sledLogs')
+  tick(27)
+  assert.equal(seigOpening(g).ready, false)
+  tick(1)
+  assert.equal(seigOpening(g).ready, true)
+  order(crossingSite, 'openCrossing')
+  assert.equal(seigOpening(g), null)
+  assert.equal(g.arrival.warmWinter, false)
+  verifyReplay()
+  console.log('PASS Far-bank cedar pays for the opening after winter rescue clears the debt')
 }
 
 // 5. Compare the same pier, two lots and sled orders with and without

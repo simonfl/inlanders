@@ -1064,8 +1064,8 @@ export function startWinterRoad(root: Element) {
     if (!restored) {
       sheet(
         roadTitle,
-        '<p>Four travelers are stranded above High pass. Each cold turn costs food and firewood.</p>' +
-          '<p><b>First, clear the center trail.</b> Bring 4 food to Timber camp. Then choose how to bring everyone home.</p>' +
+        '<p>Four travelers are stranded above High pass. Each turn costs food and firewood.</p>' +
+          '<p><b>Clear the center trail.</b> Bring 4 food to Timber camp. Keep its stove warm for a second trail crew.</p>' +
           (savedOk ? '' : '<p>Local storage unavailable. Keep this tab open.</p>'),
         [
           button('Find the guides', 'Timber camp · center trail', () => {
