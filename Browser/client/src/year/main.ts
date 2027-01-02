@@ -8,15 +8,15 @@ import {startWinterRoad} from './roadController.ts'
 import {startLongLots} from './lotsController.ts'
 import {startRiverMap} from './riverMap.ts'
 import {startSeigneury} from './seigneuryController.ts'
-import {createAudioRig,fmtClock as fmt,installTapGuard,mountOpeningStill,registerOfflineWorker,stateChecksum,uiButton as button,watchFrameActivity} from './shell.ts'
+import {createAudioRig,fmtClock as fmt,installTapGuard,mountOpeningStill,registerOfflineWorker,uiButton as button,watchFrameActivity} from './shell.ts'
 import {crewSize,isQuarryTrip,stoneTarget,plankTarget,canShoreUp,yardLogs,clearing,grainYield,sitesFor,quarrySite,quaySite,towerNames,sawReserve,isWoodlot,nextPair} from './game.ts'
 import {menuName,describe,previousGatherings,remember} from './gatherings.ts'
 import {reviewMirror} from './mirror.ts'
-import {openCheckpoint} from './checkpoint.ts'
+import {openShoresSave,stateChecksum as checksum,type VillageRecord} from './villageSave.ts'
 import {Bend} from './bend.ts'
 import {hallNeeds,openingHint,summerRelief,supperAdvice} from './guidance.ts'
 import {foodTarget,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
-  options,names,plans,nearWheat,walk,replay, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
+  options,names,plans,nearWheat,walk, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
 
 const root=document.querySelector('#app')!
 const params=new URLSearchParams(location.search)
@@ -53,7 +53,6 @@ const upriver=levelParam==='2'
 const chapter=upriver?2:1
 installOnward(chapter,leaveVillage)
 const view=new Bend(document.querySelector('canvas')!,upriver)
-const storage=upriver?'inlanders-cap-3':'inlanders-year-11'
 root.classList.add('river')
 root.classList.toggle('upriver',upriver)
 decorateCoast(root)
@@ -73,21 +72,13 @@ if(!upriver){
   el('stores').append(bedsCell)
   bedsAmount=bedsCell.querySelector('b')!
 }
-type ViewEvent={time:number,view:string,zoom:number,x:number,z:number}
-type RecordData={id:string,revision:number,trace:Trace,time:number,events:ViewEvent[],marks:number[],sum:string,gathering?:boolean}
+type RecordData=VillageRecord<Trace>
 let game=fresh(upriver)
 const sites=sitesFor(game)
 const newRun=():RecordData=>({id:crypto.randomUUID(),revision:0,trace:{version:1,base:fresh(upriver),orders:[]},time:0,events:[],marks:[],sum:''})
 let run=newRun()
 let restored=false,resetting=false
-const checksum=stateChecksum
-const checkpoint=openCheckpoint(storage,raw=>{
-  const saved=JSON.parse(raw) as RecordData
-  const candidate=replay(saved.trace,saved.time)
-  if(!!candidate.upriver!==upriver||checksum(candidate)!==saved.sum||!Array.isArray(saved.marks)||!Array.isArray(saved.events)||
-    !Number.isSafeInteger(saved.revision)||typeof saved.id!=='string')throw Error('Invalid village')
-  return {saved,candidate}
-})
+const checkpoint=openShoresSave(chapter)
 if(checkpoint.value){
   run=checkpoint.value.saved;game=checkpoint.value.candidate;restored=true
 }
@@ -101,7 +92,7 @@ function checkTab(){
     button('Load latest village','',()=>location.reload())])
   modal.oncancel=e=>e.preventDefault()
 }
-window.addEventListener('storage',e=>{if(!e.key||e.key===storage)checkTab()})
+window.addEventListener('storage',e=>{if(!e.key||e.key===checkpoint.key)checkTab()})
 function save(leaving=false){
   if(resetting||stale)return
   run.gathering=view.gathering
@@ -138,11 +129,11 @@ const resources=(goods:object)=>Object.entries(goods).map(([k,n])=>quantity(n,k)
 // A second tap can land on a command exposed by the first tap. Guard only
 // accidental toggles, confirmations and cancellations. Next and keyboard input stay live.
 installTapGuard(root,'footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-meal],#sheet [data-reset]')
-function sheet(title:string,text:string,buttons:HTMLButtonElement[]){
+function sheet(title:string,text:string,buttons:HTMLButtonElement[],opening=false){
   stopDelivery()
   record('sheet '+title)
   modal.dataset.sheet=title
-  modal.toggleAttribute('data-opening',title===riverTitle||title==='Two shores')
+  modal.toggleAttribute('data-opening',opening)
   modal.scrollTop=0
   el('sheet').innerHTML='<small>LES HABITANTS   /   '+seasons[season(game)].toUpperCase()+'</small><h1>'+title+'</h1>'+text
   el('sheet').append(...buttons)
@@ -991,7 +982,7 @@ if(!restored){
     '<p>Raise a bell tower for ten on the cape. Clear woods for land or keep them to feed a wood yard. Gold marks rich soil.</p>':memory+
     '<p><b>Cut wood and fish</b> for four neighbors. Build a wood yard or pier to keep the work going.</p><p>After winter, welcome two more and host a veillée for both shores.</p>')+
     (savedOk?'':'<p class="fine">Local storage unavailable. Keep this tab open to play.</p>'),
-    [button('Make camp','',()=>{unlock();modal.close();paused=false;save();if(savedOk)markPlayed(chapter);render()}),mapButton()])
+    [button('Make camp','',()=>{unlock();modal.close();paused=false;save();if(savedOk)markPlayed(chapter);render()}),mapButton()],true)
   el('sheet').querySelector('small')!.textContent=openingLabel(chapter)
 }
 else say(checkpoint.recovered?'Recovered last good save · paused':'Village restored · paused')

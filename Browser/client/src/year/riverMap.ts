@@ -1,5 +1,5 @@
 import './riverMap.css'
-import { openCheckpoint } from './checkpoint.ts'
+import { openShoresSave, openRoadSave, openLotsSave, openSeigneurySave } from './villageSave.ts'
 import {
   campaignStops,
   chapterLabel,
@@ -12,14 +12,14 @@ import {
   type ChapterId,
   type StopMeta,
 } from './levels.ts'
-import { registerOfflineWorker, stateChecksum } from './shell.ts'
-import { fresh, replay, season, seasons, year } from './game.ts'
+import { registerOfflineWorker } from './shell.ts'
+import { fresh, season, seasons, year } from './game.ts'
 import { describe, previousGatherings } from './gatherings.ts'
-import { roadDay, roadReplay, openOutpostCount } from './winterRoad.ts'
-import { lotHoused, lotPillarsDone, lotReplay, lotSeason, lotSeasons, lotYear } from './longLots.ts'
+import { roadDay, openOutpostCount } from './winterRoad.ts'
+import { lotHoused, lotPillarsDone, lotSeason, lotSeasons, lotYear } from './longLots.ts'
 import { cargoName } from './headland.ts'
 import { convoyName } from './rapids.ts'
-import { familiesMeta, seigBookedCount, seigQty, seigReplay, seigSeason, seigSeasons, seigYear } from './seigneury.ts'
+import { familiesMeta, seigBookedCount, seigQty, seigSeason, seigSeasons, seigYear } from './seigneury.ts'
 
 export type ChapterState = 'unsettled' | 'active' | 'done'
 
@@ -51,21 +51,6 @@ const pinCoords: Record<ChapterId, { x: number; y: number }> = {
   seigneury: { x: 89, y: 62 },
 }
 
-// Recover the same checkpoint the player will open, including a valid backup.
-function readSaved<T, G>(stop: StopMeta, play: (trace: T, time: number) => G, matches: (game: G) => boolean) {
-  const checkpoint = openCheckpoint(stop.storage, raw => {
-    const saved = JSON.parse(raw)
-    if (!saved.trace || !Number.isSafeInteger(saved.time) || !Number.isSafeInteger(saved.revision) ||
-        !Array.isArray(saved.marks) || !Array.isArray(saved.events) || typeof saved.id !== 'string') {
-      throw Error('Invalid checkpoint')
-    }
-    const g = play(saved.trace, saved.time)
-    if (!matches(g) || stateChecksum(g) !== saved.sum) throw Error('Wrong chapter or stale checkpoint')
-    return { g, rev: saved.revision as number }
-  })
-  return checkpoint.value ?? { g: undefined, rev: 0 }
-}
-
 function readStop(stop: StopMeta): ChapterSummary {
   const base: ChapterSummary = {
     id: stop.id,
@@ -83,7 +68,8 @@ function readStop(stop: StopMeta): ChapterSummary {
   }
 
   if (stop.id === 1 || stop.id === 2) {
-    const { g, rev } = readSaved(stop, replay, game => !!game.upriver === (stop.id === 2))
+    const restored = openShoresSave(stop.id).value
+    const g = restored?.candidate, rev = restored?.saved.revision ?? 0
     if (g?.celebrated) {
       const meal = g.meal === 'loaves' ? 'Fresh loaves' : g.meal === 'shared' ? 'Shared catch' : 'Harvest supper'
       const shore = stop.id === 1 ? (g.hallAt === 16 ? 'Island hall' : 'Hearth hall') + ' · ' + meal : 'Bell rung · Year ' + year({ ...g, time: g.celebrated })
@@ -115,7 +101,8 @@ function readStop(stop: StopMeta): ChapterSummary {
   }
 
   if (stop.id === 3) {
-    const { g, rev } = readSaved(stop, roadReplay, game => !!game.road)
+    const restored = openRoadSave().value
+    const g = restored?.candidate, rev = restored?.saved.revision ?? 0
     if (g?.celebrated) {
       const method = g.plan === 'ride' ? 'Sled rescue' : 'Walked home'
       return { ...base, state: 'done', badge: 'Homecoming', stamp: '4 travelers home · ' + method, revision: rev }
@@ -133,7 +120,8 @@ function readStop(stop: StopMeta): ChapterSummary {
   }
 
   if (stop.id === 'seigneury') {
-    const { g, rev } = readSaved(stop, seigReplay, game => !!game.seigneury)
+    const restored = openSeigneurySave().value
+    const g = restored?.candidate, rev = restored?.saved.revision ?? 0
     if (g?.celebrated && g.arrival) {
       const pair = g.arrival.families.map(id => familiesMeta[id].title).join(' & ')
       return {
@@ -157,8 +145,8 @@ function readStop(stop: StopMeta): ChapterSummary {
   }
 
   // Levels 4, 5, 6 (longLots engine)
-  const expectedMap = stop.id === 6 ? 'rapids' : stop.id === 5 ? 'headland' : undefined
-  const { g, rev } = readSaved(stop, lotReplay, game => !!game.lots && game.map === expectedMap)
+  const restored = openLotsSave(stop.id).value
+  const g = restored?.candidate, rev = restored?.saved.revision ?? 0
   if (g?.celebrated) {
     if (stop.id === 4) {
       const pillars = g.arrival?.pillars.length ?? lotPillarsDone(g)

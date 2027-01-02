@@ -3,7 +3,7 @@
 // preview strip, wish links + check badges, and live winter ice-road readouts.
 
 import './seigneury.css'
-import { openCheckpoint } from './checkpoint.ts'
+import { openSeigneurySave, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
 import { decorateCoast, engraving, pulseStore, workProgress } from './coastHud.ts'
 import { markPlayed, riverMapButton } from './levels.ts'
 import { installOnward, openingLabel } from './journey.ts'
@@ -15,7 +15,6 @@ import {
   installTapGuard,
   mountOpeningStill,
   registerOfflineWorker,
-  stateChecksum as checksum,
   uiButton as button,
   watchFrameActivity,
 } from './shell.ts'
@@ -60,7 +59,6 @@ import {
   seigPopulation,
   seigPrice,
   seigQty,
-  seigReplay,
   seigSeason,
   seigSeasons,
   seigSites,
@@ -83,19 +81,8 @@ import {
 } from './seigneury.ts'
 import { SeigneuryView } from './seigneuryView.ts'
 
-type ViewEvent = { time: number; view: string; zoom: number; x: number; z: number }
-type SeigRecord = {
-  id: string
-  revision: number
-  trace: SeigTrace
-  time: number
-  events: ViewEvent[]
-  marks: number[]
-  sum: string
-  gathering?: boolean
-}
+type SeigRecord = VillageRecord<SeigTrace>
 
-export const seigneuryStorage = 'inlanders-seigneury-2'
 
 export function startSeigneury(root: Element) {
   const el = (id: string) => document.getElementById(id)!
@@ -137,21 +124,7 @@ export function startSeigneury(root: Element) {
   let restored = false
   let resetting = false
 
-  const checkpoint = openCheckpoint(seigneuryStorage, raw => {
-    const saved = JSON.parse(raw) as SeigRecord
-    const candidate = seigReplay(saved.trace, saved.time)
-    if (
-      !candidate.seigneury ||
-      checksum(candidate) !== saved.sum ||
-      !Array.isArray(saved.marks) ||
-      !Array.isArray(saved.events) ||
-      !Number.isSafeInteger(saved.revision) ||
-      typeof saved.id !== 'string'
-    ) {
-      throw Error('Invalid seigneury save')
-    }
-    return { saved, candidate }
-  })
+  const checkpoint = openSeigneurySave()
   if (checkpoint.value) {
     run = checkpoint.value.saved
     game = checkpoint.value.candidate
@@ -178,7 +151,7 @@ export function startSeigneury(root: Element) {
     modal.oncancel = e => e.preventDefault()
   }
   window.addEventListener('storage', e => {
-    if (!e.key || e.key === seigneuryStorage) checkTab()
+    if (!e.key || e.key === checkpoint.key) checkTab()
   })
 
   function save(leaving = false) {

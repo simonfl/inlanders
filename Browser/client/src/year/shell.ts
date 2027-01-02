@@ -1,14 +1,8 @@
-// Shared settlement shell utilities used by all six chapters and the St. Lawrence campaign map.
+// Shared settlement shell utilities used by all seven settlements and the St. Lawrence campaign map.
 import { preference } from './checkpoint.ts'
 import { soundSwitch } from './coastSheets.ts'
 import { RiverMusic } from './riverMusic.ts'
 import { VillageSound } from '../workSound.ts'
-
-export function stateChecksum(state: unknown) {
-  let h = 17
-  for (const c of JSON.stringify(state)) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0
-  return h.toString(16)
-}
 
 export const fmtClock = (s: number) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 

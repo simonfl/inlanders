@@ -1,0 +1,97 @@
+// Run with node --experimental-strip-types Browser/campaign-checks.mjs.
+import assert from 'node:assert/strict'
+import { fresh } from './client/src/year/game.ts'
+import { freshRoad } from './client/src/year/winterRoad.ts'
+import { freshLots, lotReplay } from './client/src/year/longLots.ts'
+import { freshSeigneury } from './client/src/year/seigneury.ts'
+import {
+  campaignStops, chapterUrl, lastPlayed, markPlayed, nextChapter, routeStops, stopMeta,
+} from './client/src/year/levels.ts'
+import {
+  openLotsSave, openRoadSave, openSeigneurySave, openShoresSave, relievedIsland, stateChecksum,
+} from './client/src/year/villageSave.ts'
+
+const data = new Map()
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: k => data.get(k) ?? null,
+  setItem: (k, v) => data.set(k, v),
+  removeItem: k => data.delete(k),
+} })
+globalThis.location = new URL('http://localhost/seasons/?test&level=1')
+
+const ids = [1, 4, 5, 6, 3, 'seigneury']
+assert.deepEqual(routeStops.map(s => s.id), ids)
+assert.equal(new Set(campaignStops.map(s => s.storage)).size, 7)
+for (const [i, id] of ids.entries()) {
+  assert.equal(stopMeta(id).routeStep, i + 1)
+  assert.equal(nextChapter(id), ids[i + 1] ?? 'map')
+}
+assert.equal(nextChapter(2), 4)
+assert.equal(chapterUrl('map').searchParams.get('level'), 'map')
+location.search = '?level=seigneury'
+assert.equal(chapterUrl('map').search, '')
+
+function record(trace, game) {
+  return JSON.stringify({
+    trace, time: game.time, sum: stateChecksum(game), id: 'test', revision: 1, marks: [], events: [],
+  })
+}
+const stops = [
+  [1, fresh(), () => openShoresSave(1)],
+  [2, fresh(true), () => openShoresSave(2)],
+  [3, freshRoad(), openRoadSave],
+  [4, freshLots(false), () => openLotsSave(4)],
+  [5, freshLots('headland'), () => openLotsSave(5)],
+  [6, freshLots('rapids'), () => openLotsSave(6)],
+  ['seigneury', freshSeigneury(), openSeigneurySave],
+]
+for (const [id, game, open] of stops) {
+  const key = stopMeta(id).storage
+  const raw = record({ version: 1, base: game, orders: [] }, game)
+  data.set(key, raw)
+  assert.deepEqual(open().value.candidate, game)
+  markPlayed(id)
+  assert.equal(lastPlayed(), id)
+  for (const [other, , read] of stops) {
+    if (other === id) continue
+    const wrong = stopMeta(other).storage
+    data.set(wrong, raw)
+    assert.equal(read().value, undefined, 'wrong map ' + id + ' in ' + other)
+    data.delete(wrong)
+  }
+  data.clear()
+}
+
+// Start with building supplies so this fixture exercises only the two actual
+// departures and recovery. Full economies are tested in headland-checks.
+const key = stopMeta(5).storage
+const base = freshLots('headland')
+Object.assign(base.stock, { planks: 40, stone: 30, food: 80 })
+const trace = { version: 1, base, orders: [3, 4, 5, 8].map(at => ({ at, action: 'house', time: 0 })) }
+function issue(action) {
+  trace.orders.push({ time: 40, at: 0, action })
+}
+issue('invite')
+issue('sendRepairs')
+const first = record(trace, lotReplay(trace, 40))
+data.set(key, first)
+assert.equal(relievedIsland(), false)
+issue('invite')
+issue('invite')
+issue('sendRepairs')
+const done = record(trace, lotReplay(trace, 40))
+data.set(key, done)
+assert.equal(relievedIsland(), true)
+data.set(key, JSON.stringify({ ...JSON.parse(done), sum: 'bad' }))
+assert.equal(relievedIsland(), false)
+data.set(key + '-old', done)
+assert.equal(relievedIsland(), true)
+assert.equal(openLotsSave(5).recovered, true)
+data.set(key, first)
+assert.equal(relievedIsland(), false, 'a valid new primary takes precedence over a completed backup')
+assert.equal(openLotsSave(5).write(null), 'ok')
+assert.equal(relievedIsland(), false)
+Object.defineProperty(globalThis, 'localStorage', { get() { throw Error('storage unavailable') } })
+assert.equal(relievedIsland(), false)
+assert.equal(lastPlayed(), null)
+console.log('Campaign order, save isolation, both departures and backup recovery passed')

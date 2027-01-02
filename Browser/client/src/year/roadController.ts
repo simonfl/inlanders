@@ -38,7 +38,6 @@ import {
   roadPlans,
   roadPrice,
   roadQty,
-  roadReplay,
   roadSites,
   roadTick,
   roadTitle,
@@ -57,7 +56,7 @@ import {
   type RoadTrace,
 } from './winterRoad.ts'
 import { RoadView } from './roadView.ts'
-import { openCheckpoint } from './checkpoint.ts'
+import { openRoadSave, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
 import { reviewMirror } from './mirror.ts'
 import {
   createAudioRig,
@@ -65,24 +64,12 @@ import {
   installTapGuard,
   mountOpeningStill,
   registerOfflineWorker,
-  stateChecksum as checksum,
   uiButton as button,
   watchFrameActivity,
 } from './shell.ts'
 
-type ViewEvent = { time: number; view: string; zoom: number; x: number; z: number }
-type RoadRecord = {
-  id: string
-  revision: number
-  trace: RoadTrace
-  time: number
-  events: ViewEvent[]
-  marks: number[]
-  sum: string
-  gathering?: boolean
-}
+type RoadRecord = VillageRecord<RoadTrace>
 
-const storage = 'inlanders-road-3'
 
 export function startWinterRoad(root: Element) {
   const el = (id: string) => document.getElementById(id)!
@@ -116,21 +103,7 @@ export function startWinterRoad(root: Element) {
   let restored = false
   let resetting = false
 
-  const checkpoint = openCheckpoint(storage, raw => {
-    const saved = JSON.parse(raw) as RoadRecord
-    const candidate = roadReplay(saved.trace, saved.time)
-    if (
-      !candidate.road ||
-      checksum(candidate) !== saved.sum ||
-      !Array.isArray(saved.marks) ||
-      !Array.isArray(saved.events) ||
-      !Number.isSafeInteger(saved.revision) ||
-      typeof saved.id !== 'string'
-    ) {
-      throw Error('Invalid road save')
-    }
-    return { saved, candidate }
-  })
+  const checkpoint = openRoadSave()
   if (checkpoint.value) {
     run = checkpoint.value.saved
     game = checkpoint.value.candidate
@@ -154,7 +127,7 @@ export function startWinterRoad(root: Element) {
     modal.oncancel = e => e.preventDefault()
   }
   window.addEventListener('storage', e => {
-    if (!e.key || e.key === storage) checkTab()
+    if (!e.key || e.key === checkpoint.key) checkTab()
   })
 
   function save(leaving = false) {
@@ -337,7 +310,7 @@ export function startWinterRoad(root: Element) {
         totalPopulation(game) +
         ' neighbors · ' +
         openOutpostCount(game) +
-        ' families helping · ' + planName() + '</p>' +
+        (openOutpostCount(game) === 1 ? ' family' : ' families') + ' helping · ' + planName() + '</p>' +
         '<p class="fine"><span id="save-status">' +
         menuStatus() +
         '</span><br>Orders, view and marks sync to your playtest laptop.<br>Build ' +

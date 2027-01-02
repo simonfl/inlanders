@@ -48,7 +48,6 @@ import {
   lotPlans,
   lotPrice,
   lotQty,
-  lotReplay,
   lotSalvage,
   lotSawReserve,
   lotSeason,
@@ -88,7 +87,7 @@ import { positionPins } from './mapPins.ts'
 import { frontispiece } from './coastSheets.ts'
 import { riverPrint } from './rapidsPrint.ts'
 import { decorateCoast, markRoutes, markSite, stockDisplay, workProgress } from './coastHud.ts'
-import { openCheckpoint } from './checkpoint.ts'
+import { openLotsSave, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
 import { reviewMirror } from './mirror.ts'
 import {
   createAudioRig,
@@ -96,23 +95,11 @@ import {
   installTapGuard,
   mountOpeningStill,
   registerOfflineWorker,
-  stateChecksum as checksum,
   uiButton as button,
   watchFrameActivity,
 } from './shell.ts'
 
-type ViewEvent = { time: number; view: string; zoom: number; x: number; z: number }
-type LotRecord = {
-  id: string
-  revision: number
-  trace: LotTrace
-  time: number
-  events: ViewEvent[]
-  marks: number[]
-  sum: string
-  gathering?: boolean
-  offeredLaunch?: boolean
-}
+type LotRecord = VillageRecord<LotTrace> & { offeredLaunch?: boolean }
 
 export function startLongLots(root: Element, level: 4 | 5 | 6) {
   const rapids = level === 6
@@ -121,7 +108,6 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   let game = freshLots(mode)
   const sites = lotSitesFor(game)
   const bluff = lotBluffFor(game)
-  const storage = rapids ? 'inlanders-rapids-1' : headland ? 'inlanders-headland-2' : 'inlanders-lots-2'
   const pageTitle = rapids ? rapidsTitle : headland ? headlandTitle : lotsTitle
   const festival = rapids ? rapidsEnding : headland ? islandEnding : 'La Fête des Côtes'
   const landingName = sites[hearthLot].name
@@ -159,22 +145,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   let restored = false
   let resetting = false
 
-  const checkpoint = openCheckpoint(storage, raw => {
-    const saved = JSON.parse(raw) as LotRecord
-    const candidate = lotReplay(saved.trace, saved.time)
-    if (
-      !candidate.lots ||
-      candidate.map !== (mode || undefined) ||
-      checksum(candidate) !== saved.sum ||
-      !Array.isArray(saved.marks) ||
-      !Array.isArray(saved.events) ||
-      !Number.isSafeInteger(saved.revision) ||
-      typeof saved.id !== 'string'
-    ) {
-      throw Error('Invalid lots save')
-    }
-    return { saved, candidate }
-  })
+  const checkpoint = openLotsSave(level)
   if (checkpoint.value) {
     run = checkpoint.value.saved
     game = checkpoint.value.candidate
@@ -198,7 +169,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     modal.oncancel = e => e.preventDefault()
   }
   window.addEventListener('storage', e => {
-    if (!e.key || e.key === storage) checkTab()
+    if (!e.key || e.key === checkpoint.key) checkTab()
   })
 
   function save(leaving = false) {

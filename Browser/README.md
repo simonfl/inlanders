@@ -1,10 +1,12 @@
 # Les Habitants browser prototype
 
-## Six seasonal levels
+## Six chapters and an optional charter
 
 Open the [St. Lawrence map](http://127.0.0.1:5180/seasons/) or select **Village → St. Lawrence map**. Use `/seasons/` on the private HTTPS host from a phone. The [chapter list](../README.md#inlanders) links to each settlement using its permanent `level` ID. The bare host opens an older comparison. Each level saves separately. Babylon.js and the TypeScript simulation run on the device. Time stops when the page is hidden. A reloaded village opens paused.
 
 In [The long lots](http://127.0.0.1:5180/seasons/?level=4), open **Charter** to check the parish requirements. In [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5), open **Coves** to compare fishing and trade. Tap the boat count to inspect the next cargo. The totals include food kept at home. Preview winter before sending. The landing can send aid without a trade wharf.
+
+Run `node --experimental-strip-types Browser/campaign-checks.mjs` from the repository root to test the route, save isolation, recovery and the island relief requirement. It uses in-memory saves only.
 
 In [Sault-au-Moulin](http://127.0.0.1:5180/seasons/?level=6), tap **Falls** to compare the two mills and **Convoy** to see what each voyage needs. The portage reaches the far bank from the start. Build a mill, span the gorge, house ten neighbors and send **one** cargo. Compare what stays home before casting off. The first chance to sail pauses the clock. You can keep preparing or tend the village after departure.
 
