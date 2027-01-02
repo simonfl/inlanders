@@ -4,6 +4,7 @@ import { positionPins } from './mapPins.ts'
 import { decorateCoast, engraving, pulseStore, workProgress } from './coastHud.ts'
 import {
   activeWorkerIds,
+  autoSledPlan,
   rescuePlans,
   passHands,
   nextCold,
@@ -540,6 +541,23 @@ export function startWinterRoad(root: Element) {
     view.home()
   }
 
+  function sledCaption() {
+    const sled = sledStatus(game)
+    if (sled.busy) {
+      const timing = sled.isRelief ? (sled.landsBeforeCold ? ', in time' : ', LATE') : ''
+      return 'Sled → ' + sled.target + ' (' + sled.remaining + 's' + timing + ')'
+    }
+    const wait = autoSledPlan(game)?.wait
+    switch (wait?.reason) {
+      case 'pass': return 'Waiting for High pass crew'
+      case 'relay': return 'Waiting for Relay relief'
+      case 'hands': return 'Waiting for a free hand'
+      case 'cost': return 'Needs ' + wait.food + ' food, ' + roadQty(wait.logs, 'logs') + ' for ' + wait.name
+      case 'reserve': return wait.name + ' waits for ' + wait.food + ' food, ' + roadQty(wait.logs, 'logs') + ' including Relay reserve'
+      default: return 'Sled ready at barn'
+    }
+  }
+
   function caption(i: number) {
     const site = roadSites[i]
     const p = game.plots[i]
@@ -568,11 +586,7 @@ export function startWinterRoad(root: Element) {
     }
     if (site.terrain === 'barn') {
       if (p.building === 'barn') {
-        const sled = sledStatus(game)
-        const sledNote = sled.busy
-          ? 'Sled → ' + sled.target + ' (' + sled.remaining + 's' + (sled.isRelief ? (sled.landsBeforeCold ? ', in time' : ', LATE') : '') + ')'
-          : 'Sled ready at barn'
-        return (p.autoSled ? 'Auto-sled ON · ' : 'Manual sled · ') + sledNote + (ironRunners(game) ? ' · iron runners' : '')
+        return (p.autoSled ? 'Auto-sled ON · ' : 'Manual sled · ') + sledCaption() + (ironRunners(game) ? ' · iron runners' : '')
       }
       const cost = roadPrice(game, barnSite, 'barn').logs!
       return 'Build for ' + cost + ' logs (' + roadActionDuration(game, i, 'barn') + 's) · tow chains & Auto-sled'

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   activeWorkerIds,
+  autoSledPlan,
   barnSite,
   centerDrift,
   convoySafe,
@@ -274,15 +275,32 @@ for (const plan of ['walk', 'ride']) {
   g.outposts.mill = { kind: 'mill', open: true, hauled: false, warmth: 1, tethered: false }
 
   g.stock = { food: 5, logs: 2 }
+  assert.deepEqual(autoSledPlan(g)?.wait, { reason: 'reserve', site: millSite, name: 'Creek mill', food: 7, logs: 4 })
   roadTick(g)
   assert(!g.jobs.some(j => j.sled), 'Auto-sled must protect Relay Post reserve for warmth=1')
 
+  // Cold outpost (warmth=0) drops the Relay reserve and reports direct resupply cost when short.
+  g.outposts.mill.warmth = 0
+  g.stock = { food: 1, logs: 2 }
+  assert.deepEqual(autoSledPlan(g)?.wait, { reason: 'cost', site: millSite, name: 'Creek mill', food: 2, logs: 2 })
+  g.outposts.mill.warmth = 1
+
+  // Relay relief and booked High pass crew take priority over auto-sled.
+  g.hunger = 1
+  assert.equal(autoSledPlan(g)?.wait?.reason, 'relay')
+  g.hunger = 0
+  g.passBooked = true
+  assert.equal(autoSledPlan(g)?.wait?.reason, 'pass')
+  delete g.passBooked
+
   g.stock = { food: 10, logs: 6 }
+  assert.equal(autoSledPlan(g)?.wait, undefined)
   roadTick(g)
   const sledJob = g.jobs.find(j => j.sled)
   assert(sledJob && sledJob.at === millSite)
   roadAdvance(g, 2 * sledJob.walk + sledJob.work)
   assert.equal(g.outposts.mill.warmth, 3)
+  assert.equal(autoSledPlan(g), undefined)
 
   assert(roadApply(g, { at: barnSite, action: 'stopSled' }))
   g.outposts.mill.warmth = 1

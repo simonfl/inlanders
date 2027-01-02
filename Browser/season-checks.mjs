@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {hallNeeds,openingHint} from './client/src/year/guidance.ts'
-import {foodTarget,supperPreview,fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast,invitationReady} from './client/src/year/game.ts'
+import {foodStop,foodTarget,supperPreview,fresh,apply,advance,replay,tick,needs,accessible,beds,options,sites,issue,quietNights,winterForecast,invitationReady} from './client/src/year/game.ts'
 
 const order=(game,at,action)=>apply(game,{at,action})
 const grammar=fresh()
@@ -532,14 +532,36 @@ for(const welcome of ['invite','invitePier']){
 }
 // A baker can make surplus with a spare log. Heating and held grain
 // take precedence. No free supply appears on departure.
-for(const [logs,grain,start] of [[8,6,false],[9,4,false],[9,6,true]]){
+for(const [logs,grain,start,expectedWait] of [[8,6,false,'heat'],[9,4,false,'grain'],[9,6,true,undefined]]){
   const g=structuredClone(ready)
   g.time=900;g.celebrated=0;g.stock={food:24,grain,logs,planks:0}
   g.plots[5].hold=true
+  assert.equal(foodStop(g,g.plots[5]),expectedWait)
   tick(g)
   assert.equal(g.jobs.some(j=>j.what==='Baking'),start)
   assert.equal(g.stock.logs,start?8:logs)
   assert.equal(g.stock.food,24)
+}
+// Shared foodStop() explains why early piers and ovens stop in both Two shores and Cap aux Pins.
+for(const upriver of [false,true]){
+  const g=fresh(upriver)
+  g.plots[2].building='dock';g.plots[4].building='oven'
+  Object.assign(g.stock,{food:24,logs:4,grain:4})
+  assert.equal(foodStop(g,g.plots[2]),'food')
+  assert.equal(foodStop(g,g.plots[4]),'food')
+  g.plots[2].rest=true
+  assert.equal(foodStop(g,g.plots[2]),'paused')
+  g.plots[2].rest=false
+  g.roofBooked=true
+  assert.equal(foodStop(g,g.plots[2]),'crew')
+  assert.equal(foodStop(g,g.plots[4]),'crew')
+  delete g.roofBooked
+  g.stock.food=20;g.catchLeft=0
+  assert.equal(foodStop(g,g.plots[2]),'fishedOut')
+  g.stock.grain=0
+  assert.equal(foodStop(g,g.plots[4]),'grain')
+  g.stock.grain=4;g.stock.logs=0
+  assert.equal(foodStop(g,g.plots[4]),'logs')
 }
 // At freeze one menu spends food, the other fuel. A single meal
 // before freeze or a working oven can change the answer.

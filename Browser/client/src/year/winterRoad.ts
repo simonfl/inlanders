@@ -843,6 +843,35 @@ function recoverRelay(g: RoadGame) {
   }
 }
 
+export type AutoSledWait =
+  | { reason: 'pass' | 'relay' | 'hands'; site: number; name: string }
+  | { reason: 'cost' | 'reserve'; site: number; name: string; food: number; logs: number }
+
+// Keep auto-sled dispatch and the Sled barn caption on the same rules.
+// Only report a blocker when an open outpost actually needs relief (warmth <= 1).
+export function autoSledPlan(g: RoadGame): { target: OutpostState; cost: RoadGoods; wait?: AutoSledWait } | undefined {
+  const barn = g.plots[barnSite]
+  if (barn.building !== 'barn' || !barn.autoSled || sledInUse(g)) return
+  const target = outpostList(g)
+    .filter(o => o.open && o.warmth <= 1 && !roadBusy(g, outpostMeta[o.kind].site))
+    .sort((a, b) => a.warmth - b.warmth)[0]
+  if (!target) return
+  const site = outpostMeta[target.kind].site
+  const name = roadSites[site].name
+  const cost = roadPrice(g, site, 'resupply')
+  if (g.passBooked) return { target, cost, wait: { reason: 'pass', site, name } }
+  if (g.hunger || g.cold) return { target, cost, wait: { reason: 'relay', site, name } }
+  if (!roadAvailable(g)) return { target, cost, wait: { reason: 'hands', site, name } }
+  const urgent = target.warmth === 0
+  const need = roadNeeds(g)
+  const food = (cost.food ?? 0) + (urgent ? 0 : need.turnFood)
+  const logs = (cost.logs ?? 0) + (urgent ? 0 : need.turnLogs)
+  if (g.stock.food < food || g.stock.logs < logs) {
+    return { target, cost, wait: { reason: urgent ? 'cost' : 'reserve', site, name, food, logs } }
+  }
+  return { target, cost }
+}
+
 function automateRoad(g: RoadGame) {
   const shed = g.plots[spruceSite]
   if (roadAvailable(g) && shed.building === 'shed' && !shed.rest && !roadBusy(g, spruceSite) && shed.next <= g.time && g.stock.logs < 18) {
@@ -852,33 +881,20 @@ function automateRoad(g: RoadGame) {
   if (roadAvailable(g) && shanty.building === 'shanty' && !shanty.rest && !roadBusy(g, iceSite) && shanty.next <= g.time && g.stock.food < 18) {
     startJob(g, iceSite, 'auto', 'Ice fishing', actionWork(g, 'fish'), {}, { food: 4 })
   }
-  const barn = g.plots[barnSite]
-  if (barn.building === 'barn' && barn.autoSled && !sledInUse(g) && roadAvailable(g) && !g.hunger && !g.cold) {
-    const cost = roadPrice(g, millSite, 'resupply')
-    const need = roadNeeds(g)
-    const candidates = outpostList(g)
-      .filter(o => o.open && o.warmth <= 1 && !roadBusy(g, outpostMeta[o.kind].site))
-      .sort((a, b) => a.warmth - b.warmth)
-    const target = candidates[0]
-    if (target) {
-      const urgent = target.warmth === 0
-      const foodReserve = urgent ? 0 : need.turnFood
-      const logReserve = urgent ? 0 : need.turnLogs
-      if (g.stock.food >= (cost.food ?? 0) + foodReserve && g.stock.logs >= (cost.logs ?? 0) + logReserve) {
-        const at = outpostMeta[target.kind].site
-        startJob(
-          g,
-          at,
-          'auto',
-          'Auto-sled · ' + roadSites[at].name,
-          actionWork(g, 'resupply', true),
-          cost,
-          {},
-          { sled: true }
-        )
-        note(g, 'Auto-sled dispatched to ' + roadSites[at].name)
-      }
-    }
+  const plan = autoSledPlan(g)
+  if (plan && !plan.wait) {
+    const at = outpostMeta[plan.target.kind].site
+    startJob(
+      g,
+      at,
+      'auto',
+      'Auto-sled · ' + roadSites[at].name,
+      actionWork(g, 'resupply', true),
+      plan.cost,
+      {},
+      { sled: true }
+    )
+    note(g, 'Auto-sled dispatched to ' + roadSites[at].name)
   }
 }
 

@@ -523,11 +523,31 @@ function sendFisher(g:Game){
 // four nights. Baskets may overshoot the target, just as they did at 24.
 export const foodTarget=(g:Game)=>g.upriver?Math.max(24,4*g.population)+(g.hall===2&&!g.celebrated&&!frozen(g)?price(supperOrder(g),g).food!:0):g.population===6&&g.hall===2&&!g.celebrated&&!frozen(g)?
   24+price(supperOrder(g),g).food!:24
+const expectedFood=(g:Game)=>g.jobs.reduce((sum,j)=>sum+(j.gain.food||0),g.stock.food)
+// Use the same restart conditions in automate() and the selected pier or oven.
+export function foodStop(g:Game,p:Plot){
+  if(p.building!=='dock'&&p.building!=='oven')return
+  if(p.building==='dock'&&frozen(g))return 'frozen'
+  if(p.rest)return 'paused'
+  if(g.roofBooked)return 'crew'
+  if(p.building==='dock'&&!g.catchLeft)return 'fishedOut'
+  const target=foodTarget(g)
+  if(g.stock.food>=target)return 'food'
+  if(p.building==='oven'){
+    if(g.stock.grain<2+(p.hold?4:0))return 'grain'
+    if(g.stock.logs<=0)return 'logs'
+    // Extra loaves must not consume winter fuel or duplicate a catch on its way.
+    const extra=g.stock.food>=(g.upriver?Math.max(24,g.population*4):24)
+    if(extra&&g.stock.logs<=needs(g).logs)return 'heat'
+    if(extra&&expectedFood(g)>=target)return 'incoming'
+  }
+  if(p.next>g.time)return 'between'
+  if(!available(g))return 'hands'
+}
 function automate(g:Game){
   const sites=sitesFor(g)
   let launching=false,quarry:Job|undefined
   const target=foodTarget(g)
-  const expected=()=>g.jobs.reduce((sum,j)=>sum+(j.gain.food||0),g.stock.food)
   for(const [i,p] of g.plots.entries()){
     if(!available(g))break
     if(!p.building||p.rest||busy(g,i)||p.next>g.time)continue
@@ -538,18 +558,14 @@ function automate(g:Game){
         break
       case 'yard':if(!frozen(g)&&g.stock.logs<18)auto('Logging',14,{logs:yardLogs(g,i)});break
       case 'dock':
-        if(!frozen(g)&&g.stock.food<target && g.catchLeft){
+        if(!foodStop(g,p)){
           sendFisher(g)
           launching=true
         }
         break
       case 'field':if(!frozen(g)&&p.ripe && g.time>=p.ripe)auto('Harvesting',9,{grain:grainYield(sites[i])});break
       case 'oven':{
-        // Extra loaves must not consume winter fuel or duplicate a catch on its way.
-        const extra=g.stock.food>=(g.upriver?Math.max(24,g.population*4):24)
-        if(g.stock.grain>=2+(p.hold?4:0)&&g.stock.logs>0&&g.stock.food<target&&
-          (!extra||(g.stock.logs>needs(g).logs&&expected()<target)))
-          auto('Baking',nearWheat(g,i)?7:19,{food:6},{grain:2,logs:1})
+        if(!foodStop(g,p))auto('Baking',nearWheat(g,i)?7:19,{food:6},{grain:2,logs:1})
         break
       }
     }
@@ -557,7 +573,7 @@ function automate(g:Game){
   // Only pair departures on the same tick. Rescue, booked crews and each
   // ordinary workplace have first claim on hands. Count food already out.
   if(launching&&available(g)&&g.catchLeft&&deepWater(g)){
-    if(expected()<target)sendFisher(g)
+    if(expectedFood(g)<target)sendFisher(g)
   }
   // Size the load after food and ordinary jobs have claimed their hands.
   // Two free haulers can finish the final four without spending bell planks.

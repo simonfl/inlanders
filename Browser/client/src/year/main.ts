@@ -15,7 +15,7 @@ import {reviewMirror} from './mirror.ts'
 import {openShoresSave,stateChecksum as checksum,type VillageRecord} from './villageSave.ts'
 import {Bend} from './bend.ts'
 import {hallNeeds,openingHint,summerRelief,supperAdvice} from './guidance.ts'
-import {foodTarget,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
+import {foodStop,foodTarget,quantity,isPierTrip,deepWater,sharedCatch,supperOrder,welcomes,welcomeNames,isWelcome,quietNights,winterForecast,supperReady,yearLength,hall,islandHall,hallSite,isHall,hallVisible,hallNames,homes,invitationReady,cedar,fishers,woodcutters,cargo,crossing,returns,tripTime,available,request,season,seasons,day,year,fresh,tick,needs,beds,busy,built,frozen,accessible,apply,issue,price,
   options,names,plans,nearWheat,walk, type Action,type Game,type Order,type Trace,type Plan} from './game.ts'
 
 const root=document.querySelector('#app')!
@@ -592,7 +592,6 @@ function caption(i:number){
     if(!j&&s.terrain==='trees'&&p.stock&&!frozen(game))return p.stock+' standing · Yard yields '+yardLogs(game,i,true)+' logs/trip'
     if(!j&&!p.building&&i===quarrySite&&accessible(game,i))return 'Cut stone for the quay and bell tower'
     if(!j&&!p.building&&i===quaySite)return 'Bring families upriver after thaw'
-    if(!j&&p.building==='dock'&&!frozen(game))return game.catchLeft+' fish left · stock up to '+foodTarget(game)+' food'
   }
   const held=p.hold?' · '+Math.min(4,game.stock.grain)+'/4 grain held':''
   // Site captions always describe the orders available at that site.
@@ -617,10 +616,29 @@ function caption(i:number){
     if(p.building==='bridge')return 'Open · cross together in every season'
     if(p.rest)return 'Paused'+held
     if(p.building==='field')return p.ripe && !frozen(game)?'Wheat · '+Math.max(0,p.ripe-game.time)+'s to harvest':'New crop in spring'
-    if(p.building==='oven')return '2 grain + 1 log → 6 food'+(held||(nearWheat(game,i)?' · near wheat':''))
-    if(p.building==='dock'&&foodTarget(game)>24)return game.catchLeft+' fish left · Gathering up to '+foodTarget(game)+' food for supper and winter'
-    if(p.building==='dock')return (frozen(game)?'Closed for winter':game.catchLeft+' fish left')+
-      (deepWater(game)?' · Deep water · +8 per run':game.shore[0].homes===2?' · Six neighbors unlock deeper water':' · Help both fishing homes')
+    if(p.building==='oven'){
+      const wait=foodStop(game,p)
+      if(wait==='crew')return 'Waiting for '+(upriver?'bell':'roof')+' crew'
+      if(wait==='food')return 'Bakes only below '+foodTarget(game)+' food'
+      if(wait==='grain')return p.hold?'Holding 4 grain · bake at 6':'Needs 2 grain + 1 log to bake'
+      if(wait==='logs')return 'Needs 1 log to bake'
+      if(wait==='heat')return 'Saving logs for heating'
+      if(wait==='incoming')return 'Catch on the way for supper'
+      if(wait==='between')return 'Resting '+(p.next-game.time)+'s · 2 grain + 1 log → 6 food'
+      if(wait==='hands')return 'Waiting for a free hand'
+      return '2 grain + 1 log → 6 food'+(held||(nearWheat(game,i)?' · near wheat':''))
+    }
+    if(p.building==='dock'){
+      const wait=foodStop(game,p)
+      if(wait==='crew')return 'Waiting for '+(upriver?'bell':'roof')+' crew'
+      if(wait==='fishedOut')return 'Shoal returns next season'
+      if(wait==='food')return 'Fishes only below '+foodTarget(game)+' food'
+      if(wait==='hands')return 'Waiting for a free hand · '+game.catchLeft+' fish left'
+      const status=wait==='between'?'Resting '+(p.next-game.time)+'s':game.catchLeft+' fish left'
+      if(upriver)return status+' · stock up to '+foodTarget(game)+' food'
+      if(foodTarget(game)>24)return status+' · Gathering up to '+foodTarget(game)+' food for supper and winter'
+      return status+(deepWater(game)?' · Deep water · +8 fish at refill':game.shore[0].homes===2?' · Six neighbors unlock deeper water':' · Help both fishing homes')
+    }
     if(p.building==='yard')return frozen(game)?'Closed for winter':'Automatic · stores up to 18 logs'
     return plans[p.building].info
   }

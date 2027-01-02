@@ -120,7 +120,7 @@ We considered rewarding the winter rescue with iron runners at La Seigneurie. In
 
 Yes. Vigie flagged the wait for a warm winter in The long lots. In a replay, ten people had 79 food and only 18 of 24 bread baked. They needed 40 food for winter. The oven would start again only below 44. Left alone, they could earn the charter at thaw with trade and a warm winter.
 
-Castor tried a different ending in the browser. Exporting 14 food twice before freeze made room for one more batch after the first winter meal. The same village celebrated with trade and baking 66 game seconds before thaw. The oven and pier now show why work has stopped. Look for that rule again when loading relief at Pointe and stocking the convoy at Sault.
+Castor tried a different ending in the browser. Exporting 14 food twice before freeze made room for one more batch after the first winter meal. The same village celebrated with trade and baking 66 game seconds before thaw. The oven and pier now show why work has stopped across *Two shores*, *Cap aux Pins*, and all three fishing villages, including when a booked roof or bell crew pauses automation. Look for that rule again when loading relief at Pointe and stocking the convoy at Sault.
 
 ### When is it worth handing off a job?
 
@@ -134,7 +134,7 @@ Castor replayed the same six opening orders with [the road rules](../Browser/cli
 | Ride via Forge bend | Safe in 212s, 24 orders | 236s, 19 orders, two hard nights and one cold outpost |
 | Ride and open Creek mill too | Safe in 212s, 26 orders | Safe in 204s, 24 orders |
 
-Safe means no hard nights or cold outposts and enough for the first cold turn after the convoy. These examples show that opening the optional trail can pay for automation. The result depends on timing. The ice hole and spruce stand now show both work rates before you spend six logs.
+Safe means no hard nights or cold outposts and enough for the first cold turn after the convoy. These examples show that opening the optional trail can pay for automation. The result depends on timing. The ice hole and spruce stand now show both work rates before you spend six logs, and the sled barn now states when Auto-sled is holding for Relay post reserves or waiting for a pass crew while an outpost is low.
 
 At La Seigneurie the question becomes **can I spare the sled for cedar first?** Without Voyageurs, one load of cedar and three loads of stone take 112 seconds. Heavy ice lasts only 105. With Voyageurs two loads bring all 12 stone home. Start a cedar run within 21 seconds of freeze inland or 45 seconds at Pine Point and queue stone while the sled travels. You can have both. It still takes planks, workers and a warm winter to finish by the first thaw.
 
