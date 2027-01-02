@@ -1,3 +1,9 @@
+# Outcome279 — The St. Lawrence journey
+
+January 2 · [River map](http://127.0.0.1:5180/seasons/) · browser `7C6130ABF4A6`. Try six chapters in sequence, with a side charter at Cap aux Pins. The map previews what changes. Choose the next village at a celebration or stay and tend the current one. All villages remain open, with separate saves. See the [campaign review](CAMPAIGN_REVIEW.md) for the disputed order and the question about earned help.
+
+At 402 × 681, Castor started all seven villages in an isolated browser and confirmed the map resumed the last played. On the final layout, six replay-verified endings linked through to the next village, including a Pointe save with a damaged primary and valid backup. The Cape rejoined at The long lots. This checks navigation and recovery. It does not establish the new order feels better.
+
 # Outcome278 — La Seigneurie
 
 January 1 · [La Seigneurie](http://127.0.0.1:5180/seasons/?level=seigneury) · browser `89730A95FDAC`. Jean and Marie can settle two of four craft households. Pick their lots, prepare for four cold nights and haul enough stone to join both banks.

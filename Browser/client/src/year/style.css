@@ -65,20 +65,12 @@ footer button{padding:6px 8px;font-size:13px;flex:auto}
 footer #speed{min-width:44px;flex:none}
 dialog{max-width:min(410px,94vw);padding:23px 22px 20px;background:var(--linen);color:inherit;border-radius:20px;border:1px solid var(--rim);box-shadow:0 20px 70px #09282159;max-height:86dvh}
 dialog::backdrop{background:#152f28a6}
-dialog[data-sheet="Two shores, before the ice"]{margin:auto auto max(10px,env(safe-area-inset-bottom));padding:16px 18px}
-dialog[data-sheet="Two shores, before the ice"]::backdrop{background:#152f2833}
-dialog[data-sheet="Two shores, before the ice"] h1{font-size:25px;margin:5px 0}
-dialog[data-sheet="Two shores, before the ice"] p{margin:7px 0;font-size:13px;line-height:1.4}
-dialog[data-sheet="Two shores, before the ice"] p.fine{font-size:11px}
 dialog[data-sheet="Your village"] #sheet,dialog[data-sheet="Neighbors"] #sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 dialog:is([data-sheet="Your village"],[data-sheet="Neighbors"]) #sheet>:is(h1,small,p,button:first-of-type){grid-column:1/-1;margin:0}
 dialog[data-sheet="Your village"] #sheet>button:last-child{grid-column:1/-1}
 dialog:is([data-sheet="Your village"],[data-sheet="Neighbors"]) button{margin:0;padding:8px 5px;font-size:13px}
 dialog:is([data-sheet="Your village"],[data-sheet="Neighbors"]) button small{letter-spacing:0}
 dialog[data-sheet="Neighbors"] button[data-worker]{min-height:66px}
-@media(min-width:960px) and (min-height:580px){
-  dialog[data-sheet="Two shores, before the ice"]{width:280px;margin:auto auto auto 10px}
-}
 dialog button:first-of-type small,dialog button.primary small{color:#f9e6b6;letter-spacing:normal}
 #pins[hidden]{display:none}
 dialog small{letter-spacing:.09em;color:#876236}
@@ -225,6 +217,12 @@ dialog button:first-of-type,.primary,#play{background:var(--pine);border-color:v
 #supper p{font:clamp(15px,3.5vw,20px) Georgia;margin:0 0 14px;text-shadow:0 1px 4px #0d2118}
 #supper button{min-width:min(138px,43vw);padding:7px 10px;margin:0 3px;background:#143c33;color:#fff5d5}
 #supper #tend{background:#ffe3a6;color:#173831;border-color:#ffe3a6}
+#supper #onward{display:block;margin:9px auto 0;width:min(92vw,380px);background:#fff8e5;color:#153831;border:1px solid #e2d2a7}
+#supper #onward small{display:block;margin-top:2px;color:#385447;font:500 13px/1.25 system-ui;letter-spacing:0;text-transform:none}
+@media(max-height:480px){
+  #supper #onward{display:inline-block;width:auto;margin:3px;min-width:0}
+  #supper #onward small{display:none}
+}
 #welcome{padding:10px 0;font-size:13px;text-align:center;border-block:1px solid var(--rim);margin:10px 0}
 #welcome b{font:700 16px Georgia}
 #welcome div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;margin:7px 0}
@@ -316,7 +314,7 @@ dialog[data-sheet="The way is clear"] button.lean strong{color:#913c18}
 :is(.headland,.rapids) #supper p{max-width:480px;margin:0 auto 14px;text-wrap:balance}
 dialog[data-opening]{margin:auto auto max(10px,env(safe-area-inset-bottom));padding:14px 16px}
 dialog[data-opening]::backdrop{background:#152f2833}
-dialog[data-opening] #sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+dialog[data-opening] #sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 dialog[data-opening] #sheet>:is(small,h1,p,button:first-of-type){grid-column:1/-1;margin:0}
 dialog[data-opening] h1{font-size:24px;margin:2px 0}
 dialog[data-opening] p{margin:3px 0;font-size:13px;line-height:1.36}

@@ -1,4 +1,14 @@
-# Active question — Can I pick two families with a winter plan in mind?
+# Active question — Does finishing one village make me want to start the next?
+
+**January 2 · One trip along the St. Lawrence.** Simon asked both builders to review progression, order and reusable mechanics. The pleasure to test is recognizing something you learned or earned and getting to use it differently. He liked choosing a craft family, deciding whether to cut the last trees and accumulating supplies to help others.
+
+**Baseline.** On `4aa49b9` / `89730A95FDAC` the celebration offers a recap and continued tending. The river chart has six saves and a separate experiment. Opening all seven in order led Continue back to Two shores. Each start throws away the previous economy. The strongest competing explanation for repetition is that starting four people and working up to ten beds feels the same regardless of map order.
+
+**Comparison.** One revised route with an optional bell charter. Keep every village accessible. Show its new decision before starting. At victory offer a direct invitation to the next village alongside the existing recap and tending. Check the new path against saved destinations and independent starts. Use Pointe to Sault as the test for an earned choice. Only add a playable benefit if both reviewers can name a cost, a viable route without it and a way to observe a different decision. No extra currency, tech tree or level as a substitute for evidence.
+
+**Decision.** Time box to the nine-hour review ending 13:11 UTC. Look for a player anticipating what changes, following the invitation and using a familiar skill differently. Reject the proposed order if skipping the Cape strands new players at the parish or the rescue interrupts the build-up. Drop an earned choice if it is a compulsory opening click or just shortens a timer. Verify actual UI, simulation and replay separately. Check the map at phone width, a recognizable ending with action still visible, safe return to each village, offline use and failed writes. Human enjoyment remains open until Simon tries it.
+
+## Previous question — Can I pick two families with a winter plan in mind?
 
 **January 1 · La Seigneurie, one focused revision.** Keep choosing two households. Simon enjoyed both the village and the choice, found winter a little easy and wanted to understand the families before choosing. The moment to test is looking at the offer and thinking, “With those two, I can spend my winter trips on stone.” A competing explanation is that the final minute feels easy because the interesting decisions are already over.
 

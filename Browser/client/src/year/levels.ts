@@ -1,13 +1,4 @@
-export const chapters = [
-  [1, 'Two shores', 'Settle both banks before the ice.', 'inlanders-year-11'],
-  [2, 'Cap aux Pins', 'Clear a place for the bell tower.', 'inlanders-cap-3'],
-  [3, 'Winter road', 'Bring the stranded travelers home.', 'inlanders-road-3'],
-  [4, 'The long lots', 'Build and charter a parish.', 'inlanders-lots-2'],
-  [5, 'Pointe-aux-Roches', 'Send two boats to the island.', 'inlanders-headland-2'],
-  [6, 'Sault-au-Moulin', 'Harness the falls and send a convoy.', 'inlanders-rapids-1'],
-] as const
-
-export type ChapterLevel = (typeof chapters)[number][0]
+export type ChapterLevel = 1 | 2 | 3 | 4 | 5 | 6
 export type ChapterId = ChapterLevel | 'seigneury'
 type Button = (name: string, detail: string, click: () => void) => HTMLButtonElement
 
@@ -34,7 +25,7 @@ export const campaignStops: readonly StopMeta[] = [
     kind: 'route',
     title: 'Two shores',
     short: 'Two shores',
-    detail: 'Settle both banks before the ice.',
+    detail: 'Share supper after the first thaw.',
     storage: 'inlanders-year-11',
     unlocks: 'Seasons · Clay oven · Sawmill · Timber bridge',
   },
@@ -96,7 +87,7 @@ export const campaignStops: readonly StopMeta[] = [
     short: 'Cap aux Pins',
     detail: 'Clear a wooded cape for the bell tower.',
     storage: 'inlanders-cap-3',
-    unlocks: 'Quarry shoring · Woodlot clearing · Ten-person bell hoist',
+    unlocks: 'Quarry shoring · Woodlot clearing · Eight-hand bell hoist',
     ruleNote: 'Optional bell charter · recommended after Two shores',
     recommendedAfter: 1,
   },
@@ -167,28 +158,4 @@ export function riverMapButton(button: Button, leave: (url: URL) => void, canSav
   return button('St. Lawrence map', canSave ? 'Route, unlocks & progress' : 'Local save unavailable', () => {
     leave(chapterUrl('map'))
   })
-}
-
-export function nextChapterButton(current: ChapterId, button: Button, leave: (url: URL) => void, canSave: boolean) {
-  const target = nextChapter(current)
-  if (target === 'map') return riverMapButton(button, leave, canSave)
-  const meta = stopMeta(target)
-  return button('Next · ' + chapterLabel(target), canSave ? meta.unlocks : 'Local save unavailable', () => {
-    leave(chapterUrl(target))
-  })
-}
-
-// Hand the destination back to the active page so its own save and stale-tab
-// checks always run. Keep query flags such as ?test through every transition.
-export function otherChapters(current: ChapterId, button: Button, leave: (url: URL) => void, canSave: boolean) {
-  return [
-    riverMapButton(button, leave, canSave),
-    ...campaignStops
-      .filter(stop => stop.id !== current)
-      .map(stop =>
-        button(chapterLabel(stop.id), canSave ? stop.detail : 'Local save unavailable', () => {
-          leave(chapterUrl(stop.id))
-        })
-      ),
-  ]
 }

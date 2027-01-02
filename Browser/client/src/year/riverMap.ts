@@ -1,4 +1,5 @@
 import './riverMap.css'
+import { openCheckpoint } from './checkpoint.ts'
 import {
   campaignStops,
   chapterLabel,
@@ -12,13 +13,13 @@ import {
   type StopMeta,
 } from './levels.ts'
 import { registerOfflineWorker, stateChecksum } from './shell.ts'
-import { fresh, replay, season, seasons, year, type Game, type Trace } from './game.ts'
+import { fresh, replay, season, seasons, year } from './game.ts'
 import { describe, previousGatherings } from './gatherings.ts'
-import { roadDay, roadReplay, openOutpostCount, type RoadGame, type RoadTrace } from './winterRoad.ts'
-import { lotHoused, lotPillarsDone, lotReplay, lotSeason, lotSeasons, lotYear, type LotGame, type LotTrace } from './longLots.ts'
+import { roadDay, roadReplay, openOutpostCount } from './winterRoad.ts'
+import { lotHoused, lotPillarsDone, lotReplay, lotSeason, lotSeasons, lotYear } from './longLots.ts'
 import { cargoName } from './headland.ts'
 import { convoyName } from './rapids.ts'
-import { familiesMeta, seigBookedCount, seigQty, seigReplay, seigSeason, seigSeasons, seigYear, type SeigGame, type SeigTrace } from './seigneury.ts'
+import { familiesMeta, seigBookedCount, seigQty, seigReplay, seigSeason, seigSeasons, seigYear } from './seigneury.ts'
 
 export type ChapterState = 'unsettled' | 'active' | 'done'
 
@@ -50,14 +51,19 @@ const pinCoords: Record<ChapterId, { x: number; y: number }> = {
   seigneury: { x: 89, y: 62 },
 }
 
-function readRaw(key: string): Record<string, unknown> | null {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return null
-    return JSON.parse(raw) as Record<string, unknown>
-  } catch {
-    return null
-  }
+// Recover the same checkpoint the player will open, including a valid backup.
+function readSaved<T, G>(stop: StopMeta, play: (trace: T, time: number) => G, matches: (game: G) => boolean) {
+  const checkpoint = openCheckpoint(stop.storage, raw => {
+    const saved = JSON.parse(raw)
+    if (!saved.trace || !Number.isSafeInteger(saved.time) || !Number.isSafeInteger(saved.revision) ||
+        !Array.isArray(saved.marks) || !Array.isArray(saved.events) || typeof saved.id !== 'string') {
+      throw Error('Invalid checkpoint')
+    }
+    const g = play(saved.trace, saved.time)
+    if (!matches(g) || stateChecksum(g) !== saved.sum) throw Error('Wrong chapter or stale checkpoint')
+    return { g, rev: saved.revision as number }
+  })
+  return checkpoint.value ?? { g: undefined, rev: 0 }
 }
 
 function readStop(stop: StopMeta): ChapterSummary {
@@ -75,20 +81,12 @@ function readStop(stop: StopMeta): ChapterSummary {
     stamp: '',
     revision: 0,
   }
-  const saved = readRaw(stop.storage)
 
   if (stop.id === 1 || stop.id === 2) {
-    let g: Game | undefined
-    if (saved && saved.trace && typeof saved.time === 'number') {
-      try {
-        const candidate = replay(saved.trace as Trace, saved.time)
-        if (!!candidate.upriver === (stop.id === 2) && stateChecksum(candidate) === saved.sum) g = candidate
-      } catch { /* ignore stale or incompatible save */ }
-    }
-    const rev = typeof saved?.revision === 'number' ? saved.revision : 0
+    const { g, rev } = readSaved(stop, replay, game => !!game.upriver === (stop.id === 2))
     if (g?.celebrated) {
       const meal = g.meal === 'loaves' ? 'Fresh loaves' : g.meal === 'shared' ? 'Shared catch' : 'Harvest supper'
-      const shore = stop.id === 1 ? (g.hallAt === 16 ? 'Island hall' : 'Hearth hall') + ' · ' + meal : 'Bell rung · Year ' + year(g)
+      const shore = stop.id === 1 ? (g.hallAt === 16 ? 'Island hall' : 'Hearth hall') + ' · ' + meal : 'Bell rung · Year ' + year({ ...g, time: g.celebrated })
       return { ...base, state: 'done', badge: 'Settled', stamp: shore, revision: rev }
     }
     if (g && (g.time > 0 || rev > 0)) {
@@ -117,14 +115,7 @@ function readStop(stop: StopMeta): ChapterSummary {
   }
 
   if (stop.id === 3) {
-    let g: RoadGame | undefined
-    if (saved && saved.trace && typeof saved.time === 'number') {
-      try {
-        const candidate = roadReplay(saved.trace as RoadTrace, saved.time)
-        if (candidate.road && stateChecksum(candidate) === saved.sum) g = candidate
-      } catch { /* ignore stale save */ }
-    }
-    const rev = typeof saved?.revision === 'number' ? saved.revision : 0
+    const { g, rev } = readSaved(stop, roadReplay, game => !!game.road)
     if (g?.celebrated) {
       const method = g.plan === 'ride' ? 'Sled rescue' : 'Walked home'
       return { ...base, state: 'done', badge: 'Homecoming', stamp: '4 travelers home · ' + method, revision: rev }
@@ -142,14 +133,7 @@ function readStop(stop: StopMeta): ChapterSummary {
   }
 
   if (stop.id === 'seigneury') {
-    let g: SeigGame | undefined
-    if (saved && saved.trace && typeof saved.time === 'number') {
-      try {
-        const candidate = seigReplay(saved.trace as SeigTrace, saved.time)
-        if (candidate.seigneury && stateChecksum(candidate) === saved.sum) g = candidate
-      } catch { /* ignore stale save */ }
-    }
-    const rev = typeof saved?.revision === 'number' ? saved.revision : 0
+    const { g, rev } = readSaved(stop, seigReplay, game => !!game.seigneury)
     if (g?.celebrated && g.arrival) {
       const pair = g.arrival.families.map(id => familiesMeta[id].title).join(' & ')
       return {
@@ -174,14 +158,7 @@ function readStop(stop: StopMeta): ChapterSummary {
 
   // Levels 4, 5, 6 (longLots engine)
   const expectedMap = stop.id === 6 ? 'rapids' : stop.id === 5 ? 'headland' : undefined
-  let g: LotGame | undefined
-  if (saved && saved.trace && typeof saved.time === 'number') {
-    try {
-      const candidate = lotReplay(saved.trace as LotTrace, saved.time)
-      if (candidate.lots && candidate.map === expectedMap && stateChecksum(candidate) === saved.sum) g = candidate
-    } catch { /* ignore stale save */ }
-  }
-  const rev = typeof saved?.revision === 'number' ? saved.revision : 0
+  const { g, rev } = readSaved(stop, lotReplay, game => !!game.lots && game.map === expectedMap)
   if (g?.celebrated) {
     if (stop.id === 4) {
       const pillars = g.arrival?.pillars.length ?? lotPillarsDone(g)
@@ -304,7 +281,7 @@ function chooseHeroTarget(summaries: ChapterSummary[], recent: ChapterId | null)
           return {
             target: next,
             label: 'Next · ' + next.title,
-            sub: chapterLabel(next.id) + ' · ' + next.unlocks,
+            sub: 'Chapter ' + next.routeStep + ' · ' + next.unlocks,
           }
         }
       }
@@ -334,7 +311,7 @@ function chooseHeroTarget(summaries: ChapterSummary[], recent: ChapterId | null)
     return {
       target: nextUnsettled,
       label: 'Settle ' + nextUnsettled.title,
-      sub: chapterLabel(nextUnsettled.id) + ' · ' + nextUnsettled.unlocks,
+      sub: 'Chapter ' + nextUnsettled.routeStep + ' · ' + nextUnsettled.unlocks,
     }
   }
 
@@ -380,7 +357,7 @@ export function startRiverMap(root: Element) {
             .map(s => {
               const p = pinCoords[s.id]
               const meta = stopMeta(s.id)
-              const mark = s.state === 'done' ? '✓' : s.routeStep !== undefined ? String(s.routeStep) : '★'
+              const mark = s.routeStep !== undefined ? String(s.routeStep) : '★'
               const pinClass = `valley-pin ${s.state}${s.kind === 'side' ? ' side' : ''}`
               return `<button class="${pinClass}" data-map-level="${s.id}" style="left:${p.x}%;top:${p.y}%" aria-label="${chapterLabel(s.id)} (${s.badge})">
                 <span class="pin-dot">${mark}</span>

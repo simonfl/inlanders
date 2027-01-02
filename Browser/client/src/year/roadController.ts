@@ -1,4 +1,5 @@
-import { otherChapters } from './levels.ts'
+import { markPlayed, riverMapButton } from './levels.ts'
+import { installOnward, openingLabel } from './journey.ts'
 import { positionPins } from './mapPins.ts'
 import { decorateCoast, engraving, pulseStore, workProgress } from './coastHud.ts'
 import {
@@ -218,6 +219,7 @@ export function startWinterRoad(root: Element) {
   function sheet(title: string, text: string, buttons: HTMLButtonElement[]) {
     record('sheet ' + title)
     modal.dataset.sheet = title
+    modal.toggleAttribute('data-opening', title === roadTitle)
     modal.scrollTop = 0
     el('sheet').innerHTML = '<small>LES HABITANTS   /   ' + roadPhase(game).toUpperCase() + '</small><h1>' + title + '</h1>' + text
     el('sheet').append(...buttons)
@@ -241,7 +243,8 @@ export function startWinterRoad(root: Element) {
     location.assign(link)
   }
 
-  const chapters = () => otherChapters(3, button, leaveVillage, savedOk)
+  const mapButton = () => riverMapButton(button, leaveVillage, savedOk)
+  installOnward(3, leaveVillage)
 
   function crewStatus(g: RoadGame) {
     const ready = roadAvailable(g)
@@ -342,7 +345,7 @@ export function startWinterRoad(root: Element) {
         '</p>',
       [
         back(),
-        ...chapters(),
+        mapButton(),
         button('Neighbors', crewStatus(game), neighbors),
         button('Road goal', roadTitle, goal),
         button('Find a place', 'All sites', directory),
@@ -538,7 +541,7 @@ export function startWinterRoad(root: Element) {
         fmt(game.celebrated) + ' · ' + arrival.people + ' neighbors and four guests</p>',
       [
         button('Back to the convoy', '', () => modal.close()),
-        ...chapters(),
+        mapButton(),
         button('Begin a new winter road', 'Try the other way down', () => confirmReset(true)),
       ]
     )
@@ -1081,13 +1084,14 @@ export function startWinterRoad(root: Element) {
     })
     checkTab()
     if (stale) return
+    if (restored) markPlayed(3)
     if (restored && run.gathering && game.celebrated) ending()
     if (checkpoint.recovered) save()
     else if (restored) mirror?.queue(JSON.stringify(run))
     if (!restored) {
       sheet(
         roadTitle,
-        '<p>Four travelers are stranded above High pass. Luc and Marie know the way.</p>' +
+        '<p>Four travelers are stranded above High pass. Each cold turn costs food and firewood.</p>' +
           '<p><b>First, clear the center trail.</b> Bring 4 food to Timber camp. Then choose how to bring everyone home.</p>' +
           (savedOk ? '' : '<p>Local storage unavailable. Keep this tab open.</p>'),
         [
@@ -1096,11 +1100,13 @@ export function startWinterRoad(root: Element) {
             modal.close()
             paused = false
             save()
+            if (savedOk) markPlayed(3)
             render()
           }),
-          ...chapters(),
+          mapButton(),
         ]
       )
+      el('sheet').querySelector('small')!.textContent = openingLabel(3)
     } else {
       say(checkpoint.recovered ? 'Recovered last good save · paused' : 'Winter road restored · paused')
     }

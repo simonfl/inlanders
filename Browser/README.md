@@ -2,7 +2,7 @@
 
 ## Six seasonal levels
 
-Choose a [seasonal level](../README.md#inlanders) or switch in **Village**. On a phone use the private HTTPS host with `/seasons/` for Two shores or `/seasons/?level=2` through `/seasons/?level=6` for the others. The bare host opens an older comparison. Each level saves separately. Babylon.js and the TypeScript simulation run on the device. Time stops when the page is hidden. A reloaded village opens paused.
+Open the [St. Lawrence map](http://127.0.0.1:5180/seasons/) or select **Village → St. Lawrence map**. Use `/seasons/` on the private HTTPS host from a phone. The [chapter list](../README.md#inlanders) links to each settlement using its permanent `level` ID. The bare host opens an older comparison. Each level saves separately. Babylon.js and the TypeScript simulation run on the device. Time stops when the page is hidden. A reloaded village opens paused.
 
 In [The long lots](http://127.0.0.1:5180/seasons/?level=4), open **Charter** to check the parish requirements. In [Pointe-aux-Roches](http://127.0.0.1:5180/seasons/?level=5), open **Coves** to compare fishing and trade. Tap the boat count to inspect the next cargo. The totals include food kept at home. Preview winter before sending. The landing can send aid without a trade wharf.
 

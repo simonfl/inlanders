@@ -237,7 +237,9 @@ export async function check({url,call,value,folder,sleep}){
       await click('#menu')
       await value('window.leaving=true')
       await click('#sheet button:nth-of-type(2)')
-      await wait('!window.leaving&&!!window.inlandersYear')
+      await wait('!window.leaving&&!!document.querySelector(".map-shell")')
+      await click(`[data-map-level="${up ? 2 : 1}"]`)
+      await wait('!!window.inlandersYear')
       assert.equal(await value('!!inlandersYear.observe().upriver'),up)
     }
     // Failure can arrive on the write immediately before navigation.

@@ -5,7 +5,8 @@
 import './seigneury.css'
 import { openCheckpoint } from './checkpoint.ts'
 import { decorateCoast, engraving, pulseStore, workProgress } from './coastHud.ts'
-import { chapterUrl, otherChapters, riverMapButton } from './levels.ts'
+import { markPlayed, riverMapButton } from './levels.ts'
+import { installOnward, openingLabel } from './journey.ts'
 import { positionPins } from './mapPins.ts'
 import { reviewMirror } from './mirror.ts'
 import {
@@ -260,6 +261,8 @@ export function startSeigneury(root: Element) {
     location.assign(link)
   }
 
+  installOnward('seigneury', leaveVillage)
+
   function menuStatus() {
     return (
       (savedOk ? 'Saved here' : 'Local save unavailable') +
@@ -295,13 +298,6 @@ export function startSeigneury(root: Element) {
         button('Neighbors', seigAvailable(game) + ' free', neighbors),
         button('Find a place', 'All ' + seigSites.length + ' sites', directory),
         riverMapButton(button, leaveVillage, savedOk),
-        button('Classic levels', 'Chapters 1–6', () =>
-          sheet('Classic St. Lawrence chapters', '<p>Each settlement keeps its own save.</p>', [
-            button('Back to ' + seigTitle, '', menu),
-            ...otherChapters(6, button, leaveVillage, savedOk).slice(1),
-            button('Level 6 · Sault-au-Moulin', 'Harness the falls and send a convoy.', () => leaveVillage(chapterUrl(6))),
-          ])
-        ),
         ...audioRig.controls(),
       ]
     )
@@ -1398,6 +1394,7 @@ export function startSeigneury(root: Element) {
     })
     checkTab()
     if (stale) return
+    if (restored) markPlayed('seigneury')
     if (restored && run.gathering && game.celebrated) ending()
     if (checkpoint.recovered) save()
     else if (restored) mirror?.queue(JSON.stringify(run))
@@ -1413,12 +1410,13 @@ export function startSeigneury(root: Element) {
             modal.close()
             paused = false
             save()
+            if (savedOk) markPlayed('seigneury')
             render()
           }),
           riverMapButton(button, leaveVillage, savedOk),
         ]
       )
-      el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   LA SEIGNEURIE'
+      el('sheet').querySelector('small')!.textContent = openingLabel('seigneury')
     } else {
       say(checkpoint.recovered ? 'Recovered last good save' : 'Seigneury restored')
     }

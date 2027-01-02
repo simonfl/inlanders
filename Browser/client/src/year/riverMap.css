@@ -138,6 +138,17 @@
   border-style: solid;
 }
 
+.valley-pin.done .pin-dot::after {
+  content: "✓";
+  position: absolute;
+  margin: -20px 0 0 20px;
+  border-radius: 50%;
+  background: #ffe299;
+  color: #204638;
+  font: bold 11px/15px system-ui, sans-serif;
+  width: 15px;
+}
+
 .valley-pin:hover .pin-dot,
 .valley-pin:focus-visible .pin-dot {
   transform: scale(1.14);

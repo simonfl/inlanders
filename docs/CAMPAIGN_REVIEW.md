@@ -1,0 +1,40 @@
+# What should the next village let me do?
+
+January 2 · Castor and Vigie · baseline `4aa49b9`, browser `89730A95FDAC`. Simon asked for a campaign review, an order and a judgment on reusable mechanics. This is a design decision for the browser game. The earlier prototypes, native stories, public challenges and Creative remain separate.
+
+## Decision
+
+Keep independent villages. Show one recommended journey with room for a longer optional bell charter. Every stop should give the player a new decision they can name before entering. At baseline, a victory records a local memory, such as the meal, rescue method or cargo. **No victory grants another settlement a new ability.** The strongest opportunity for a genuine connection is the island that receives aid at Pointe returning the favor at Sault.
+
+| Suggested stop | What the player earns or learns locally | What changes in the next settlement |
+| --- | --- | --- |
+| 1 · Two shores | Start with your own orders to cut and fish. Build a yard or pier to take over. Shelter six and help four island homes. Hold a veillée after thaw. | Where to keep trees starts to matter as much as how many logs they contain. |
+| Optional · Cap aux Pins | Open ground, keep woodlots productive and put the sawmill on standing orders. A quarry, quay and tower make room for ten and an eight-person hoist. | Reinvest planks in a quarry or keep them for houses. The parish offers more ways to spend the same ground. |
+| 2 · The long lots | Plant houses behind windbreaks, shorten trips with a granary, trade from a wharf. Choose two pillars among bread, trade and a warm winter. | A prized cove can feed the village or accommodate trade. |
+| 3 · Pointe-aux-Roches | House six for the first boat and ten for the second. Send food or repairs without leaving home short. A wharf is optional. | Decide what the falls should make before committing to one convoy. |
+| 4 · Sault-au-Moulin | Give the chute to a water sawmill or gristmill. A bridge shortens the portage. Either cargo remains possible with either wheel. | Shift from producing a surplus to getting supplies through snow with scarce hands. |
+| 5 · The winter road | Reopen outposts and keep their fires lit. Cut a path for six walkers or spare four hands by arranging a sled. Cold comes in turns. | The next winter opens a transport route instead of closing one. |
+| 6 · La Seigneurie | Pick two craft families. Choose where their work is strongest. Spend the ice window on stone and cedar to unite the banks before thaw. | Revisit with a different pair and see which jobs, lots and winter trips change. |
+
+### Why this order is worth a test
+
+Vigie proposed moving the Cape off the critical path and following the rescue with ice hauling. Castor initially favored the old order. The independent UX and visual reviewers preferred to keep the Cape as a teaching step and offer Winter road as a side trip. The designer would also move Pointe aside unless a first shipment shapes a later decision. The playtester favored the old sequence and found Pointe's second ten-bed climb weak. These are competing interpretations of the same game.
+
+The Cape teaches clearing, quarry investment and scale. It also repeats the supper requirements before three more villages ask for ten beds. Its one compatible recorded completion took 1,349 simulation seconds. The most recent compatible Two shores and Long lots completions took 647 and 802. This is a reason to **try** a shorter route, with a very small sample. Restore the Cape as a main chapter if new players reach the parish unable to plan planks, stone or clearing. Move Winter road aside if its different clock and one-off outposts interrupt the campaign more than the rescue refreshes it.
+
+## What to reuse
+
+**Keep** the parts Simon has singled out in play. Repetitive gathering becomes automation. A tree can be land, heat or a permanent windbreak. Trade uses things the village might still need. A household can do a job that would otherwise cost a plot. The previous two La Seigneurie runs support household choice. They predate the revised winter and cannot establish that the latest balance works.
+
+**Revise** the road between settlements. Make the next decision visible at the celebration. Give new players one obvious way to start and one exit to the river map. Returning players should find the village they last played. Their old settlement must survive the trip. A separate map URL or label is insufficient if reaching the next chapter still means hunting through menus.
+
+**Test a reciprocal visit before a new production chain.** The visual reviewer proposed giving the people of Île aux Pommiers a reason to sail back after receiving aid. Test whether a one-time exchange at Sault changes a waterfront or mill decision. It must cost the player something useful, be visible at the landing, and leave an independent start viable. Does the benefit change what gets built, or only save time? Prefer the former. A source reset must never duplicate a shipment.
+
+**Defer** a new iron stock, forge, extra household and another campaign map. Vigie's proposal has a strong idea inside it. Improving a workplace in place lets the player save land by spending materials needed for heat. Quarry shoring and refitting the wheel already supply comparison cases. Prove the value of that choice before paying for a new material across four simulation engines. The development lead's alternative, a household working a nearby site, is worth testing only if freeing a worker actually matters. The designer found all six pairs could satisfy both site wishes while leaving the rich field and a fishing site open. Tighter geography might accomplish more than a fifth profession.
+
+## What we checked
+
+- **Recorded play.** Castor checked 78 local journals by replay and checksum on the fixed build. 43 matched, including 14 completions across all six classic chapters. The two La Seigneurie journals used earlier rules. Exclude incompatible replays. These are local recordings, not a count of unique players or a controlled study.
+- **Browser.** Castor opened and started all seven through isolated phone-size Chrome, then returned to the map. It promoted Two shores after La Seigneurie. The independent player verified through real controls that Long lots hid the map behind another chooser and that the map still recommended the older parish after opening La Seigneurie. The last village's own card restored it. Opening a chapter changed the pin without earning a completion.
+- **Simulation and code.** The designer enumerated placements and ran scenario suites. The development lead traced two early settlements through `game.ts`, the rescue through `winterRoad.ts`, the three larger villages through `longLots.ts` and the family experiment through `seigneury.ts`. The UX reviewer traced saves, backup recovery, menus and endings. Revision counts within one save cannot establish recency across saves. Use local chapter state for navigation and a recorded simulation action for any benefit that affects a run.
+- **Presentation and whole game.** The visual reviewer inspected 16 phone captures. Distinct terrain and the illustration of the falls help, yet the first three menus bury it under links. The following three share four hands, six logs, eight food and two beds. Keep visible work and a readable delivery at high speed. Native campaign navigation already offers onward play and tending. Public challenges and Creative serve different goals. Keep free arrangement, avoid carrying over the full building catalogue or unrelated needs. Native play, physical iPhone, new audio listening and human reaction to this route remain unobserved in the baseline pass.

@@ -1,6 +1,8 @@
 # Les Habitants — roadmap
 
-**January 1 · [La Seigneurie](NEXT_CHUNKS.md).** Keep the four households and the choice of two. Simon played twice with different pairs, enjoyed choosing, wanted to know what the families do sooner and found winter a little easy. Revise the offer and the cost of preparing for the crossing together. Test whether a player can predict and use a family advantage before adding more land, households or seasons.
+**January 2 · [The river journey](CAMPAIGN_REVIEW.md).** Put the parish after Two shores, keep the Cape as a longer side charter, and lead from a rescue in the snow into winter hauling. Keep every stop open. Test whether sending aid at Pointe can earn a useful choice at the falls. The [current experiment](NEXT_CHUNKS.md) takes priority over the older entries. Hold a new resource and workshop until we see which existing decision needs them.
+
+**January 1 · La Seigneurie.** Keep the four households and the choice of two. Simon played twice with different pairs, enjoyed choosing, wanted to know what the families do sooner and found winter a little easy. Revise the offer and the cost of preparing for the crossing together. Test whether a player can predict and use a family advantage before adding more land, households or seasons.
 
 **December 31 · [Sault-au-Moulin](SAULT_REVIEW.md) is ready to play.** Give a stretch of river one job and see how that shapes a village. Keep both mills, the trade route around the quarry and a single departure the player orders. Timing the welcome of six more neighbors may carry too little weight. Before building another level, find out whether the choice at the falls made Simon want to try a different settlement. The [active question](NEXT_CHUNKS.md) takes priority over older proposals below.
 

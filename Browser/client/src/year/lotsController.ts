@@ -75,7 +75,8 @@ import {
   aidStatus, canWelcome, cargoes, cargoName, cargoOffer, catchStatus, crewStatus, firstLetter, goodsText as resources,
   homeReserve, island, islandEnding, islandOutcome, islandStory, jobLabel, landingHint, loadingForecast, pierStatus,
 } from './headland.ts'
-import { otherChapters } from './levels.ts'
+import { markPlayed, riverMapButton } from './levels.ts'
+import { installOnward, openingLabel } from './journey.ts'
 import { paddleStroke } from './coast.ts'
 import { cargoTallies } from './convoySheet.ts'
 import {
@@ -307,14 +308,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     location.assign(link)
   }
 
-  function levelsButton(returnTo: () => void) {
-    return button('Other levels', 'St. Lawrence map', () => sheet('Other levels',
-      '<p>' + (savedOk ? 'Each settlement keeps its own save on this device.' : 'Local saving unavailable.') + '</p>',
-      [
-        button('Back to ' + pageTitle, '', returnTo),
-        ...otherChapters(level, button, leaveVillage, savedOk),
-      ]))
-  }
+  const mapButton = () => riverMapButton(button, leaveVillage, savedOk)
+  installOnward(level, leaveVillage)
 
   function workerButtons() {
     return lotNames.slice(0, game.population).map((name, i) => {
@@ -381,7 +376,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         goalButton(),
         button('Neighbors', lotAvailable(game) + ' free', neighbors),
         button('Find a lot', 'All ' + sites.length + ' sites', directory),
-        levelsButton(menu),
+        mapButton(),
         ...audioRig.controls(),
       ]
     )
@@ -850,7 +845,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         '</p>',
       [
         button(rapids ? 'Back to the convoy' : headland ? 'Back to the boats' : 'Back to the festival', '', () => modal.close()),
-        levelsButton(story),
+        mapButton(),
         button('Begin a new settlement', rapids ? 'Try the other mill' : headland ? 'Try a different cargo' : 'Try a different pillar route', () => confirmReset(true)),
       ]
     )
@@ -1767,6 +1762,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     })
     checkTab()
     if (stale) return
+    if (restored) markPlayed(level)
     if (restored && run.gathering && game.celebrated) ending()
     if (checkpoint.recovered) save()
     else if (restored) mirror?.queue(JSON.stringify(run))
@@ -1783,8 +1779,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         : headland
         ? '<p>A storm tore the roofs off homes on Île aux Pommiers. <b>Send two boats of aid.</b></p>' +
           '<p>House 6 neighbors for the first boat and 10 for the second.</p>'
-        : '<p><b>House 10 neighbors.</b> Earn two pillars through baking, river trade or a warm winter.</p>' +
-          '<p>Host the charter at your Parish hall with 10 food and 4 logs.</p>') +
+        : '<p><b>Keep woods for shelter or clear room for homes.</b> House 10 neighbors and choose two pillars from baking, trade and a warm winter.</p>' +
+          '<p>Host the charter at the parish hall with 10 food and 4 logs.</p>') +
         (savedOk ? '' : '<p class="fine">Local storage unavailable. Keep this tab open.</p>'),
       [
         button(rapids ? 'Settle the falls' : headland ? 'Claim the headland' : 'Claim the coast', 'Start in Spring · 4 neighbors', () => {
@@ -1792,12 +1788,13 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
           modal.close()
           paused = false
           save()
+          if (savedOk) markPlayed(level)
           render()
         }),
-        levelsButton(opening),
+        mapButton(),
       ]
     )
-    el('sheet').querySelector('small')!.textContent = 'LES HABITANTS   /   LEVEL ' + level
+    el('sheet').querySelector('small')!.textContent = openingLabel(level)
   }
 
   let lastSave = 0

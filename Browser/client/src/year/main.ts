@@ -1,4 +1,5 @@
-import { otherChapters } from './levels.ts'
+import { markPlayed, riverMapButton } from './levels.ts'
+import { installOnward, openingLabel } from './journey.ts'
 import './style.css'
 import {positionPins} from './mapPins.ts'
 import {decorateCoast,engraving,pulseStore,workProgress,type EngravingKey} from './coastHud.ts'
@@ -49,6 +50,8 @@ else if(levelParam==='5'){startLongLots(root,5)}
 else if(levelParam==='6'){startLongLots(root,6)}
 else{
 const upriver=levelParam==='2'
+const chapter=upriver?2:1
+installOnward(chapter,leaveVillage)
 const view=new Bend(document.querySelector('canvas')!,upriver)
 const storage=upriver?'inlanders-cap-3':'inlanders-year-11'
 root.classList.add('river')
@@ -139,6 +142,7 @@ function sheet(title:string,text:string,buttons:HTMLButtonElement[]){
   stopDelivery()
   record('sheet '+title)
   modal.dataset.sheet=title
+  modal.toggleAttribute('data-opening',title===riverTitle||title==='Two shores')
   modal.scrollTop=0
   el('sheet').innerHTML='<small>LES HABITANTS   /   '+seasons[season(game)].toUpperCase()+'</small><h1>'+title+'</h1>'+text
   el('sheet').append(...buttons)
@@ -200,14 +204,14 @@ function leaveVillage(link:URL|string){
   }
   location.assign(link)
 }
-const chapters=()=>otherChapters(upriver?2:1,button,leaveVillage,savedOk)
+const mapButton=()=>riverMapButton(button,leaveVillage,savedOk)
 function menu(){
   const earlier=button('Earlier villages','Leave for older prototypes',()=>leaveVillage('/?scenario=camp-home'),!navigator.onLine)
   earlier.dataset.earlier=''
   sheet('Your village',
     '<p>'+game.population+' neighbors · '+beds(game)+' beds · '+quantity(game.winters,'winters')+'</p>'+
     '<p class="fine"><span id="save-status">'+menuStatus()+'</span><br>Orders, view and marks sync to your playtest laptop.<br>Build '+document.documentElement.dataset.build+'</p>',
-    [back(),...chapters(),button('Neighbors',game.roofBooked?upriver?'Gathering bell crew':'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(game.celebrated?'New village':'Start over','',()=>confirmNewVillage(false)),...audioRig.controls(),earlier])
+    [back(),mapButton(),button('Neighbors',game.roofBooked?upriver?'Gathering bell crew':'Gathering roof crew':crewStatus(game),neighbors),button('Village goal',upriver?riverTitle:game.population===4?'Invite Anne & Jacques':'Veillée',goal),button('Find a place','All sites',directory),button(game.celebrated?'New village':'Start over','',()=>confirmNewVillage(false)),...audioRig.controls(),earlier])
 }
 function confirmNewVillage(fromStory:boolean){
   const finished=!!game.celebrated
@@ -410,7 +414,7 @@ function story(){
   const site=hallSite(g)
   if(upriver){
     sheet('The first peal','<p>Margot pulled the rope. Across the river four doors opened. The quarry crew heard it all the way up the bluff.</p><p>Year '+year(g)+' · Ten neighbors · '+menuName(g)+'</p>',
-      [button('Back to the tower','',()=>modal.close()),...chapters(),button('Begin a new village','Cap aux Pins',()=>confirmNewVillage(true))])
+      [button('Back to the tower','',()=>modal.close()),mapButton(),button('Begin a new village','Cap aux Pins',()=>confirmNewVillage(true))])
     return
   }
   const past=previousGatherings(g)
@@ -436,7 +440,7 @@ function story(){
     '<p>'+tableStory+' '+memory+'</p>'+
     '<p>'+winter+'<br>'+sites[site].name+' · Year '+(Math.floor(g.celebrated/540)+1)+
     '<br>'+menuName(g)+' · Six neighbors and four guests</p>'+earlier,
-    [button('Back to the table','',()=>modal.close()),...chapters(),
+    [button('Back to the table','',()=>modal.close()),mapButton(),
       button('Begin a new village',invitation,()=>confirmNewVillage(true))])
 }
 el('tend').onclick=()=>{
@@ -976,17 +980,19 @@ Object.assign(window,{inlandersYear:{
 }})
 checkTab()
 if(stale)return
+if(restored)markPlayed(chapter)
 if(restored&&run.gathering&&game.celebrated)ending()
 if(checkpoint.recovered)save()
 else if(restored)mirror?.queue(JSON.stringify(run))
 if(!restored){
   const last=upriver?undefined:previousGatherings(game)[0]
   const memory=last?'<p class="last-table">Last gathering · '+describe(last)+'</p>':''
-  sheet(upriver?riverTitle:'Two shores, before the ice',(upriver?
+  sheet(upriver?riverTitle:'Two shores',(upriver?
     '<p>Raise a bell tower for ten on the cape. Clear woods for land or keep them to feed a wood yard. Gold marks rich soil.</p>':memory+
-    '<p>Cut wood and fish to keep four neighbors warm and fed. After winter, welcome two more and host a veillée for both shores.</p>')+
-    '<p class="fine">'+(savedOk?'Orders, view and marks save here and sync to your laptop.':'Local storage unavailable. Keep this tab open to play.')+'</p>',
-    [button('Make camp','',()=>{unlock();modal.close();paused=false;save();render()}),...chapters()])
+    '<p><b>Cut wood and fish</b> for four neighbors. Build a wood yard or pier to keep the work going.</p><p>After winter, welcome two more and host a veillée for both shores.</p>')+
+    (savedOk?'':'<p class="fine">Local storage unavailable. Keep this tab open to play.</p>'),
+    [button('Make camp','',()=>{unlock();modal.close();paused=false;save();if(savedOk)markPlayed(chapter);render()}),mapButton()])
+  el('sheet').querySelector('small')!.textContent=openingLabel(chapter)
 }
 else say(checkpoint.recovered?'Recovered last good save · paused':'Village restored · paused')
 }
