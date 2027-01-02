@@ -28,7 +28,7 @@ function openVillage<T, G extends { time: number }>(
   id: ChapterId, play: (trace: T, time: number) => G, matches: (game: G) => boolean
 ) {
   const key = stopMeta(id).storage
-  const checkpoint = openCheckpoint(key, raw => {
+  return openCheckpoint(key, raw => {
     const saved = JSON.parse(raw) as VillageRecord<T>
     if (!saved.trace || !Number.isSafeInteger(saved.time) || !Number.isSafeInteger(saved.revision) ||
         !Array.isArray(saved.marks) || !Array.isArray(saved.events) || typeof saved.id !== 'string') {
@@ -40,7 +40,6 @@ function openVillage<T, G extends { time: number }>(
     }
     return { saved, candidate }
   })
-  return { ...checkpoint, key }
 }
 
 export function openShoresSave(id: 1 | 2) {

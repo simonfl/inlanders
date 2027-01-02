@@ -1464,17 +1464,20 @@ export function freshSeigneury(): SeigGame {
 }
 
 export function seigReplay(trace: SeigTrace, untilTime: number): SeigGame {
+  if (trace.version !== 1) throw Error('Different rules version')
   const g = structuredClone(trace.base)
+  // The river map replays every village. Reject a bad clock before ticking
+  // so even an unreadable last chapter can fall back to its previous save.
+  if (!Number.isSafeInteger(g.time) || g.time < 0 || !Number.isSafeInteger(untilTime) ||
+      untilTime < g.time || untilTime - g.time > 86400) throw Error('Invalid duration')
   const orders = [...trace.orders].sort((a, b) => (a.time ?? 0) - (b.time ?? 0))
-  let idx = 0
-  while (g.time < untilTime) {
-    while (idx < orders.length && (orders[idx].time ?? 0) <= g.time) {
-      seigApply(g, orders[idx++])
-    }
-    seigTick(g)
+  for (const order of orders) {
+    const at = order.time ?? trace.base.time
+    if (!Number.isSafeInteger(at) || at < g.time) throw Error('Invalid order time')
+    if (at > untilTime) break
+    while (g.time < at) seigTick(g)
+    if (!seigApply(g, order)) throw Error('Invalid order at ' + at)
   }
-  while (idx < orders.length && (orders[idx].time ?? 0) <= g.time) {
-    seigApply(g, orders[idx++])
-  }
+  while (g.time < untilTime) seigTick(g)
   return g
 }

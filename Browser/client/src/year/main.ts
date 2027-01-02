@@ -92,7 +92,7 @@ function checkTab(){
     button('Load latest village','',()=>location.reload())])
   modal.oncancel=e=>e.preventDefault()
 }
-window.addEventListener('storage',e=>{if(!e.key||e.key===checkpoint.key)checkTab()})
+window.addEventListener('storage',e=>{if(checkpoint.watches(e.key))checkTab()})
 function save(leaving=false){
   if(resetting||stale)return
   run.gathering=view.gathering

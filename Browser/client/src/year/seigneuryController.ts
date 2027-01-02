@@ -151,7 +151,7 @@ export function startSeigneury(root: Element) {
     modal.oncancel = e => e.preventDefault()
   }
   window.addEventListener('storage', e => {
-    if (!e.key || e.key === checkpoint.key) checkTab()
+    if (checkpoint.watches(e.key)) checkTab()
   })
 
   function save(leaving = false) {

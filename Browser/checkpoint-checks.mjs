@@ -41,6 +41,26 @@ for(let i=0;i<20;i++){
   assert.equal(recovered.write(finished),'stale')
   assert.equal(data.size,0)
 }
+// Both tabs load the only remaining copy and neither has space to repair
+// the primary. Once one resets, the other must not restore the old village.
+data.clear()
+data.set('camp-old','{"time":900}')
+const former=load(), current=load()
+failKey='camp'
+for(const tab of [former,current]){
+  assert(tab.recovered && tab.watches('camp-old') && tab.watches(null))
+  assert.equal(tab.write(JSON.stringify(tab.value)),'unavailable')
+}
+assert.equal(current.write(null),'ok')
+failKey=''
+assert.equal(current.changed(),false)
+assert(former.changed())
+assert.equal(former.write(JSON.stringify(former.value)),'stale')
+assert.equal(former.write(null),'stale')
+assert.equal(data.size,0)
+assert.equal(current.write('{"time":1}'),'ok')
+assert(!current.watches('camp-old') && current.watches('camp'))
+data.clear()
 for(const key of ['camp','camp-old']){
   data.set('camp','{')
   data.set('camp-old','{"time":900}')

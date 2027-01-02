@@ -5,7 +5,7 @@ import { fresh } from './client/src/year/game.ts'
 import { freshRoad } from './client/src/year/winterRoad.ts'
 import { reliefFixture } from './campaign-render.mjs'
 import { freshLots } from './client/src/year/longLots.ts'
-import { freshSeigneury } from './client/src/year/seigneury.ts'
+import { freshSeigneury, seigReplay } from './client/src/year/seigneury.ts'
 import {
   campaignStops, chapterUrl, lastPlayed, markPlayed, nextChapter, routeStops, stopMeta,
 } from './client/src/year/levels.ts'
@@ -62,6 +62,28 @@ for (const [id, game, open] of stops) {
     data.delete(wrong)
   }
   data.clear()
+}
+
+// A bad final chapter must not stall the river map or displace its backup.
+{
+  const key = stopMeta('seigneury').storage
+  const base = freshSeigneury()
+  const trace = { version: 1, base, orders: [] }
+  const saved = record(trace, base)
+  data.set(key + '-old', saved)
+  assert.throws(() => seigReplay(trace, 86401), /Invalid duration/)
+  for (const bad of [
+    { time: 86401 },
+    { trace: { ...trace, version: 2 } },
+    { trace: { ...trace, orders: [{ at: 0, action: 'crossing', time: 0 }] } },
+  ]) {
+    data.set(key, JSON.stringify({ ...JSON.parse(saved), ...bad }))
+    const settlement = openSeigneurySave()
+    assert(settlement.recovered)
+    assert.deepEqual(settlement.value.candidate, base)
+  }
+  data.delete(key)
+  data.delete(key + '-old')
 }
 
 // Start with building supplies so this fixture exercises only the two actual

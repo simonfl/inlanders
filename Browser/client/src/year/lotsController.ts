@@ -184,7 +184,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     modal.oncancel = e => e.preventDefault()
   }
   window.addEventListener('storage', e => {
-    if (!e.key || e.key === checkpoint.key) checkTab()
+    if (checkpoint.watches(e.key)) checkTab()
     if (rapids && !stale && (!e.key || e.key === pointe.storage || e.key === pointe.storage + '-old')) {
       const available = relievedIsland()
       if (available !== islandHelp) {
