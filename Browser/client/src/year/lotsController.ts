@@ -1413,6 +1413,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         !game.boats?.length && !game.plots.some(p => p.building)) {
       return '4 planks · House on dry land or wharf at West cove?'
     }
+    // Winter hides the skiff. Keep the earned offer findable after the restore toast fades.
+    if (!next && islandWaiting() && lotFrozen(game)) return 'Island boat at thaw · See offers in Basin'
     if (!next) return 'Tap any lot to build or gather'
     const who = next.what === 'Loading island boat' ? 'Island boat' : next.kind === 'trade' ? 'Barge' : lotNames[next.id]
     return who + ' bringing ' + resources(next.gain) + ' · ' + soonest + 's'
@@ -1818,7 +1820,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (!restored) opening()
     else {
       const status = checkpoint.recovered ? 'Recovered last good save' : 'Settlement restored'
-      say(islandWaiting() ? status + ' · Island boat at Basin landing' : status)
+      say(islandWaiting() && !lotFrozen(game) ? status + ' · Island boat at Basin landing' : status)
     }
   }
 

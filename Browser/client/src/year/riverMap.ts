@@ -316,10 +316,7 @@ function chooseHeroTarget(summaries: ChapterSummary[], recent: ChapterId | null)
   }
 }
 
-export function startRiverMap(root: Element) {
-  document.title = 'Les Habitants · St. Lawrence Route'
-  root.className = 'campaign-map'
-  const build = document.documentElement.dataset.build || 'dev'
+function renderMap(root: Element, build: string) {
   const summaries = campaignStops.map(readStop)
   const byId = new Map(summaries.map(s => [s.id, s]))
   const falls = byId.get(6)!
@@ -333,7 +330,6 @@ export function startRiverMap(root: Element) {
   const recent = lastPlayed()
   const hero = chooseHeroTarget(summaries, recent)
 
-  let offlineReady = false
   root.innerHTML = `
     <div class="map-shell">
       <div class="map-top" role="banner">
@@ -437,25 +433,7 @@ export function startRiverMap(root: Element) {
   })
 
   const earlier = root.querySelector<HTMLButtonElement>('#earlier-link')!
-  const statusEl = root.querySelector<HTMLElement>('#map-status')!
-  const updateStatus = () => {
-    earlier.disabled = !navigator.onLine
-    statusEl.textContent =
-      (offlineReady ? 'Ready offline' : 'All chapters open · Saves stay on this device') +
-      (navigator.onLine ? '' : ' · Offline') +
-      ' · Build ' +
-      build
-  }
   earlier.onclick = () => location.assign('/?scenario=camp-home')
-  updateStatus()
-  registerOfflineWorker(
-    () => {
-      offlineReady = true
-      updateStatus()
-    },
-    updateStatus
-  )
-
   Object.assign(window, {
     inlandersMap: {
       summary: () => structuredClone(summaries),
@@ -463,6 +441,48 @@ export function startRiverMap(root: Element) {
       lastPlayed: () => recent,
     },
   })
+}
+
+export function startRiverMap(root: Element) {
+  document.title = 'Les Habitants · St. Lawrence Route'
+  root.className = 'campaign-map'
+  const build = document.documentElement.dataset.build || 'dev'
+  let offlineReady = false
+  const updateStatus = () => {
+    const earlier = root.querySelector<HTMLButtonElement>('#earlier-link')!
+    const statusEl = root.querySelector<HTMLElement>('#map-status')!
+    earlier.disabled = !navigator.onLine
+    statusEl.textContent =
+      (offlineReady ? 'Ready offline' : 'All chapters open · Saves stay on this device') +
+      (navigator.onLine ? '' : ' · Offline') +
+      ' · Build ' +
+      build
+  }
+  let dirty = false
+  const refresh = () => {
+    dirty = false
+    renderMap(root, build)
+    updateStatus()
+  }
+  refresh()
+
+  // Browser Back can revive the old map without running the entry point.
+  // Re-read progress on return, without re-registering the offline worker
+  // or replaying all seven settlements for every save in a different tab.
+  window.addEventListener('storage', () => { dirty = true })
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) refresh()
+  })
+  window.addEventListener('focus', () => {
+    if (dirty) refresh()
+  })
+  registerOfflineWorker(
+    () => {
+      offlineReady = true
+      updateStatus()
+    },
+    updateStatus
+  )
 
   root.removeAttribute('inert')
   document.getElementById('loading')?.remove()

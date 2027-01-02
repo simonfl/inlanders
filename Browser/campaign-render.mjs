@@ -66,6 +66,8 @@ export async function checkJourney({ url, call, value, wait, click }) {
   await value(`localStorage.setItem(${key}+"-old",${JSON.stringify(reliefFixture(true))});localStorage.setItem(${key},"bad")`)
   await call('Page.reload')
   await wait('window.inlandersMap?.summary().find(s => s.id === 5)?.state === "done"')
+  const history = await call('Page.getNavigationHistory')
+  const mapEntry = history.entries[history.currentIndex]
   await click('[data-map-level="5"]')
   await wait('!!document.querySelector(".gathering #onward")')
   await value(`window.originalWrite = Storage.prototype.setItem
@@ -100,5 +102,28 @@ export async function checkJourney({ url, call, value, wait, click }) {
   assert.equal(result.islandVisit, 'islandPlanks')
   assert.equal(result.tradesDone, 0)
   assert.equal(result.stock.stone, stock.stone + 4)
-  console.log('PASS direct start, map, backup, failed exit, restored destination, island boat and independent replay')
+
+  // Browser Back may revive a frozen map with the old completion and offer.
+  await call('Page.navigateToHistoryEntry', { entryId: mapEntry.id })
+  await wait('window.inlandersMap?.summary().find(s => s.id === 5)?.state === "unsettled"')
+  assert.match(await value('inlandersMap.summary().find(s => s.id === 6).hint'), /stone delivered/)
+  assert.equal(await value('document.querySelector(".map-tally b").textContent'), '0/6')
+
+  // A winter bookmark restores an unused offer while its skiff is hidden.
+  const trace = { version: 1, base: freshLots('rapids'), orders: orders.slice(0, i) }
+  const winter = JSON.stringify({
+    trace, time: 282, sum: stateChecksum(lotReplay(trace, 282)), id: 'test-falls',
+    revision: 1, marks: [], events: [],
+  })
+  await value(`localStorage.setItem(${key},${JSON.stringify(reliefFixture(true))})
+    localStorage.setItem(${JSON.stringify(stopMeta(6).storage)},${JSON.stringify(winter)})`)
+  const direct = new URL(url)
+  direct.searchParams.set('level', '6')
+  await call('Page.navigate', { url: direct.href })
+  await wait('window.inlandersYear?.observe().time === 282')
+  await wait('document.querySelector("#title")?.textContent.includes("Island boat at thaw")')
+  await click('#actions button:first-child')
+  await click('#sheet [data-exchange="island"]')
+  assert.equal(await value('document.querySelectorAll("#sheet [data-exchange]:disabled").length'), 2)
+  console.log('PASS direct start, map, backup, failed exit, restored destination, island boat, browser Back and winter offers')
 }
