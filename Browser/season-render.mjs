@@ -15,6 +15,18 @@ export async function check({url,call,value,folder,sleep}){
     for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,...pt,button:'left',clickCount:1})
     await sleep(450)
   }
+  const menuItem=async label=>{
+    const pick=name=>{
+      const buttons=[...document.querySelectorAll('dialog[open] #sheet > button')]
+      const i=buttons.findIndex(b=>b.innerText.trim().startsWith(name))
+      if(i<0)return null
+      buttons[i].scrollIntoView({block:'nearest'})
+      return '#sheet > button:nth-of-type('+(i+1)+')'
+    }
+    const selector=await value('('+pick.toString()+')('+JSON.stringify(label)+')')
+    assert(selector,'Missing menu action '+label)
+    await click(selector)
+  }
   const capture=async name=>{
     await sleep(700)
     const shot=await call('Page.captureScreenshot',{format:'png'})
@@ -269,7 +281,7 @@ export async function check({url,call,value,folder,sleep}){
     const switchLevel=async up=>{
       await click('#menu')
       await value('window.leaving=true')
-      await click('#sheet button:nth-of-type(2)')
+      await menuItem('St. Lawrence map')
       await wait('!window.leaving&&!!document.querySelector(".map-shell")')
       await click(`[data-map-level="${up ? 2 : 1}"]`)
       await wait('!!window.inlandersYear')
@@ -284,7 +296,7 @@ export async function check({url,call,value,folder,sleep}){
       }
     })()`)
     await click('#menu')
-    await click('#sheet button:nth-of-type(2)')
+    await menuItem('St. Lawrence map')
     assert.match(await value("document.querySelector('#sheet').innerText"),/Leave without saving/)
     await click('#sheet button')
     assert.equal(await value('inlandersYear.observe().celebrated'),g.celebrated)
@@ -580,10 +592,13 @@ export async function check({url,call,value,folder,sleep}){
     assert.match(await value('document.querySelector("#sheet").innerText'),/storage unavailable/)
     await click('#sheet button')
     await click('#menu')
-    await click('#sheet button:nth-last-child(4)')
-    await click('#sheet button:nth-last-child(3)')
-    assert.match(await value('document.querySelector("#sheet").innerText'),/Enable sounds/)
-    assert.match(await value('document.querySelector("#sheet").innerText'),/Music on/)
+    const switches=()=>value(`[...document.querySelectorAll('#sheet [role=switch]')].map(b=>[b.ariaChecked,b.disabled])`)
+    await menuItem('Sound')
+    assert.deepEqual(await switches(),[['false',false],['false',true]])
+    await menuItem('Sound')
+    assert.deepEqual(await switches(),[['true',false],['true',false]])
+    await menuItem('Music')
+    assert.deepEqual(await switches(),[['true',false],['false',false]])
     console.log('PASS mark retention at compaction, corrupt primary, failed recovery write and denied preferences')
     return
   }
@@ -1541,8 +1556,8 @@ export async function check({url,call,value,folder,sleep}){
   // CDP and localStorage both omit optional fields whose value is undefined.
   assert.deepEqual(JSON.parse(JSON.stringify(replay(final.trace,540))),await value('inlandersYear.observe()'))
   await click('#menu')
-  await click('#sheet button:nth-last-child(2)')
-  await click('#sheet button:last-child')
+  await menuItem('Start over')
+  await click('[data-reset=confirm]')
   await wait('!!window.inlandersYear && inlandersYear.observe().time===0')
   await arrival()
   console.log('PASS cold/reload/reset map, roster, resize, canoe, aid, paused transitions and replay through thaw')
