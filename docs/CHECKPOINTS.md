@@ -1,3 +1,11 @@
+# Outcome278 — La Seigneurie
+
+January 1 · [La Seigneurie](http://127.0.0.1:5180/seasons/?level=seigneury) · browser `89730A95FDAC`. Jean and Marie can settle two of four craft households. Pick their lots, prepare for four cold nights and haul enough stone to join both banks.
+
+Simon enjoyed two runs on `7566fc1`, especially choosing families. The revised offer compares work, inputs and open bonus lots before settlement. The bridge takes 12 stone and 8 planks. Founders need three stone trips. Voyageurs need two. At freeze, plan those trips while paused. Starting supplies are unchanged. The revision uses a separate save slot. All six classic chapters remain available.
+
+An independent browser reviewer compared crafts at phone width without placing a cottage. A separate touch run with Carpenters and Bakers spent the last log on the fourth night, reached a warm thaw and restored offline. All 12 invitation orders have a tested warm route. The revised difficulty awaits human play.
+
 # Outcome277 — Sault-au-Moulin
 
 December 31 · [Level 6](http://127.0.0.1:5180/seasons/?level=6) · `84edf46` · browser `D7EE23304F3C`. Choose a sawmill or gristmill for the falls, bridge the portage, house ten neighbors and send a timber raft or provision canoes to Saint-Roch-d'en-Haut. See the winter cost before departure. Each of the six villages saves separately.

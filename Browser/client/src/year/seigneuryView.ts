@@ -27,6 +27,7 @@ import {
   southLoamSite,
   streamChuteSite,
   westPineSite,
+  woodStock,
   type FamilyId,
   type SeigBuilding,
   type SeigGame,
@@ -611,7 +612,7 @@ export class SeigneuryView {
       const standing = seigHasStandingWood(g, w)
       node.setEnabled(standing)
       if (standing) {
-        const ratio = Math.max(0.45, g.plots[w].stock / 16)
+        const ratio = Math.max(0.45, g.plots[w].stock / woodStock)
         node.scaling.set(1, ratio, 1)
       }
     }
@@ -619,6 +620,15 @@ export class SeigneuryView {
 
   private attachControls() {
     const locate = (e: PointerEvent) => {
+      // Tree pins sit above their plot. Prefer the visible marker over
+      // a neighboring plot whose ground happens to be under that marker.
+      const pin = (e.target as Element).closest<HTMLElement>('[data-site]')
+      if (pin && !pin.classList.contains('quiet')) {
+        const r = pin.getBoundingClientRect()
+        if (Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < 16) {
+          return Number(pin.dataset.site)
+        }
+      }
       const rect = this.canvas.getBoundingClientRect()
       const tx = e.clientX - rect.left
       const ty = e.clientY - rect.top

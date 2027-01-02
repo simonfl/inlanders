@@ -29,7 +29,7 @@ With the server running, `./Browser/check-year-sync.ps1` exercises file-lock rec
 
 For the cape at phone size, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=2&motion' --width 402 --height 681 --out artifacts/browser/season-402`. This compares the canopy and water while paused with motion on and off, then plays the bell route and checks level switching.
 
-For La Seigneurie, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=seigneury' --width 402 --height 681 --out artifacts/browser/seigneury`. This checks map resizing, two consecutive automatic stone runs, a manual cedar trip, the finished bridge forecast and sleep through day 330 to a warm thaw.
+For La Seigneurie, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=seigneury' --width 402 --height 681 --out artifacts/browser/seigneury`. This checks map resizing, consecutive automatic stone runs, a manual cedar trip, the finished bridge forecast and sleep past thinning ice to a warm thaw.
 
 To check interruption without reloading, run this against the local server in PowerShell with Chrome installed.
 

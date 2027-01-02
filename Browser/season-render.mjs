@@ -96,7 +96,7 @@ export async function check({url,call,value,folder,sleep}){
         order(0,1,'inviteVoyageurs') && order(0,7,'cut') &&
         order(22,10,'pier') && order(22,7,'cut') && order(22,8,'cut') &&
         order(80,2,'inviteMillers') && order(80,8,'yard') &&
-        order(160,1,'autoSledStone')
+        order(110,7,'cut') && order(160,1,'autoSledStone')
     }
     assert.equal(await value('('+prepare.toString()+')()'),true,'Expected a fresh, isolated village')
     await value('inlandersYear.advance(80)')
@@ -119,7 +119,7 @@ export async function check({url,call,value,folder,sleep}){
     assert.match(await value('document.querySelector("#sheet button").innerText'),/Sleep until thaw/i)
     await click('#sheet button')
     const g=await value('inlandersYear.observe()')
-    assert.equal(g.time,400,'Day 330 must not interrupt sleep once the bridge is built')
+    assert.equal(g.time,400,'Thinning ice must not interrupt sleep once the bridge is built')
     assert.equal(g.arrival?.warmWinter,true)
     assert.equal(g.stoneTrips,2)
     assert.equal(g.woodTrips,1)

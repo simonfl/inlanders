@@ -70,3 +70,43 @@
     text-align: left;
   }
 }
+
+/* Make the entire household offer a preview button. */
+.seigneury dialog:has([data-pick-family]) {
+  width: min(430px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 13px;
+}
+.seigneury dialog:has([data-pick-family]) :is(h1,p) {
+  margin: 4px 0;
+}
+.seigneury dialog:has([data-pick-family]) h1 {
+  font-size: 23px;
+}
+.seigneury dialog:has([data-pick-family]) p {
+  font-size: 13px;
+}
+.seigneury #sheet button[data-pick-family] {
+  display: grid;
+  gap: 2px;
+  padding: 8px 11px;
+  margin: 6px 0;
+  text-align: left;
+  font: 500 13px/1.26 system-ui, sans-serif;
+  color: #233933;
+  background: #fffcf2;
+  border: 1px solid #cabf9f;
+  box-shadow: 0 2px 0 #8b77451f;
+}
+.seigneury [data-pick-family] strong {
+  color: #184437;
+  font-size: 15px;
+}
+.seigneury [data-pick-family] strong::after {
+  content: '›';
+  float: right;
+}
+.seigneury .family-perk {
+  color: #426143;
+}

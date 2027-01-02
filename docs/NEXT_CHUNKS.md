@@ -1,4 +1,14 @@
-# Active question — Would I give up my best lot now for who will need it when the river freezes?
+# Active question — Can I pick two families with a winter plan in mind?
+
+**January 1 · La Seigneurie, one focused revision.** Keep choosing two households. Simon enjoyed both the village and the choice, found winter a little easy and wanted to understand the families before choosing. The moment to test is looking at the offer and thinking, “With those two, I can spend my winter trips on stone.” A competing explanation is that the final minute feels easy because the interesting decisions are already over.
+
+**Baseline and comparison.** On `7566fc1` both villages won at first thaw. Replaying only orders through the bridge commitment at 307s and 298s still wins, with zero and 14 logs respectively. Simon’s second village put the Millers away from the stream. We don't know whether that was deliberate. Compare against one revision on the same map. Show each craft, inputs and site advantage together before commitment. Make the bridge demand more preparation, keep the opening supplies and protect time to choose at freeze.
+
+**Decision.** Budget one build and a replay review. Support the idea if the player can anticipate a pair’s benefit, change a preparation or cargo decision and see that plan pay off. Reject the added pressure if it only rewards tapping faster or forces a single pair. Check phone readability, both selection paths, warm routes with and without Voyageurs and recovery after a missed winter. Scripted results cannot establish enjoyment. Hold further expansion for human play.
+
+**Ready for a second comparison · [Play](http://127.0.0.1:5180/seasons/?level=seigneury).** The bridge costs 12 stone and 8 planks. Woods hold 14 logs and regrow in 75 seconds. The river gives a 105-second ice window and the freeze prompt lets the player plan while paused. A fixed pier and sawmill route missed a warm first thaw in all 12 invitation orders. Adapting wood gathering and omitting a redundant sawmill won in all 12. The same two lots worked throughout, so this shows a preparation choice and leaves the value of changing lots unresolved. Keep the scope here for owner play.
+
+## Previous question — Would I give up my best lot now for who will need it when the river freezes?
 
 **Track C Vertical Slice 1 · [La Seigneurie](http://127.0.0.1:5180/seasons/?level=seigneury) · January 1.** Track B shipped the illustrated St. Lawrence campaign map and consolidated client shell (`f0b6184` / `06D6392ED4D2`), leaving all six classic chapters and their saves untouched. Here we test a sharper structural break than *Sault-au-Moulin*'s single wheel or *The long lots*' ten-bed land pressure: one persistent village through a real first winter where **four named craft households are offered and the player chooses two**, one prized wooded waterfront lot (**Pine Point**) is wanted by two different families, and **the frozen St. Lawrence becomes an active winter ice-sled road** to far-bank stone and firewood.
 

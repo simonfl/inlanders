@@ -1,5 +1,7 @@
 # Les Habitants — roadmap
 
+**January 1 · [La Seigneurie](NEXT_CHUNKS.md).** Keep the four households and the choice of two. Simon played twice with different pairs, enjoyed choosing, wanted to know what the families do sooner and found winter a little easy. Revise the offer and the cost of preparing for the crossing together. Test whether a player can predict and use a family advantage before adding more land, households or seasons.
+
 **December 31 · [Sault-au-Moulin](SAULT_REVIEW.md) is ready to play.** Give a stretch of river one job and see how that shapes a village. Keep both mills, the trade route around the quarry and a single departure the player orders. Timing the welcome of six more neighbors may carry too little weight. Before building another level, find out whether the choice at the falls made Simon want to try a different settlement. The [active question](NEXT_CHUNKS.md) takes priority over older proposals below.
 
 **December 31 · Make work visible on the coast.** Simon's [Pointe-aux-Roches](POINTE_REVIEW.md) village kept two fishing piers and sent two different cargoes without a wharf. Eight more orders followed the first sailing. Keep the freedom to trade or feed the village locally. The presentation pass makes the work behind each delivery easier to follow. The trace alone can't tell us if preparing the second boat was fun. Hold expansion until we know more. If the second voyage felt repetitive, try a remaining need that depends on what the island received.

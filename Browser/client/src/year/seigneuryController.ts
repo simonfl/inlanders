@@ -22,6 +22,9 @@ import {
   crossingSite,
   eastCoveSite,
   eastWoodsSite,
+  bridgePlanks,
+  bridgeStone,
+  seigFreezeDay,
   familiesMeta,
   familyOrder,
   farStoneSite,
@@ -91,7 +94,7 @@ type SeigRecord = {
   gathering?: boolean
 }
 
-export const seigneuryStorage = 'inlanders-seigneury-1'
+export const seigneuryStorage = 'inlanders-seigneury-2'
 
 export function startSeigneury(root: Element) {
   const el = (id: string) => document.getElementById(id)!
@@ -202,7 +205,8 @@ export function startSeigneury(root: Element) {
   let paused = true
   let speed = 1
   let selected = -1
-  let choosingFamily = false // Inline tray picker for choosing a family
+  const bridgeCost = seigGoodsText(seigPlans.crossing.cost)
+  const iceWindow = fmt(seigHeavyIceEnd - seigFreezeDay)
   let previewFamily: { id: FamilyId; mode: 'invite' | 'move'; at: number } | null = null
   let confirmClear = false
   let confirmRemove = false
@@ -378,6 +382,23 @@ export function startSeigneury(root: Element) {
     ])
   }
 
+  function stonePlan() {
+    if (seigCrossingBuilt(game) || seigCrossingOrdered(game)) return ''
+    const sled = seigSledInfo(game, farStoneSite)
+    const inbound = game.jobs.find(j => j.sled)?.gain.stone ?? 0
+    const trips = Math.ceil((bridgeStone - game.stock.stone - inbound) / sled.stoneGain)
+    if (trips <= 0) return inbound ? 'Last stone load on its way' : 'Stone ready'
+    const budget = seigFrozen(game) ? sled.untilIceEnd : seigHeavyIceEnd - seigFreezeDay
+    // Repeat begins on the following tick, or immediately upon return.
+    const slack = budget - trips * sled.duration - (sled.returnIn || 1)
+    const need = seigQty(trips, 'stone trips')
+    if (slack === -1 && !sled.returnIn) return need + ' · pull manually now'
+    if (slack < 0) return need + ' needed · finish next winter'
+    if (game.autoSled === 'stone') return need + ' · repeat on'
+    if (sled.returnIn) return need + ' after this load · queue repeat'
+    return need + ' · start repeat ' + (seigFrozen(game) ? 'within ' + fmt(slack) : 'by ' + fmt(slack) + ' after freeze')
+  }
+
   function goalSheet() {
     if (game.celebrated) return revisit()
     const pending = seigPendingInvites(game)
@@ -391,7 +412,7 @@ export function startSeigneury(root: Element) {
       ? '✓ Stone Crossing raised across the bend'
       : crossingJob?.plan === 'crossing'
         ? '○ Building Stone Crossing · ' + (crossingJob.walk * 2 + crossingJob.work - crossingJob.age) + 's left'
-        : '○ Raise the Stone Crossing at Crossing Footings (8 stone + 6 planks)'
+        : '○ Raise the Stone Crossing at Crossing Footings (' + bridgeCost + ')'
     const thawLine = seigCanOpenCrossing(game)
       ? '○ Open the Crossing at Crossing Footings (4 food + 2 logs)'
       : game.winters > 0 && game.lastHard === 0 && game.hunger === 0 && game.cold === 0
@@ -402,14 +423,15 @@ export function startSeigneury(root: Element) {
         (pending.length ? ' · ' + pending.length + ' moving in' : ''),
       '  ' + familiesLine,
       crossingLine,
+      stonePlan(),
       thawLine,
-    ]
+    ].filter(Boolean)
     const btns = [
       back(),
       button('Winter plan', 'Check cold nights & sleds', report),
       button(
         seigCanOpenCrossing(game) ? 'Open the Crossing' : 'Crossing Footings',
-        seigCanOpenCrossing(game) ? '4 food + 2 logs · celebrate' : seigCrossingBuilt(game) ? 'Complete' : '8 stone + 6 planks',
+        seigCanOpenCrossing(game) ? '4 food + 2 logs · celebrate' : seigCrossingBuilt(game) ? 'Complete' : bridgeCost,
         () => {
           modal.close()
           select(crossingSite)
@@ -422,7 +444,7 @@ export function startSeigneury(root: Element) {
         lines.join('<br>') +
         '</p><p class="fine">' + (seigCrossingBuilt(game)
           ? 'The Stone Crossing keeps both banks connected year-round.'
-          : 'Thick ice lasts 1:30. The founders can make 3 trips, or waterfront Voyageurs can make 4. The bridge stays open year-round.') + '</p>',
+          : 'Thick ice lasts ' + iceWindow + '. The founders can make 3 trips, or waterfront Voyageurs can make 5. The bridge stays open year-round.') + '</p>',
       btns
     )
   }
@@ -445,7 +467,7 @@ export function startSeigneury(root: Element) {
     const sleep = f.canSleep
       ? [
           button(
-            f.skipsIceWindow ? 'Skip ice window (' + game.stock.stone + '/8 stone)' : 'Sleep until thaw',
+            f.skipsIceWindow ? 'Skip ice window (' + game.stock.stone + '/' + bridgeStone + ' stone)' : 'Sleep until thaw',
             f.skipsIceWindow
               ? 'Warning · skips winter stone hauling!'
               : seigQty(f.nights, 'safe nights') + ' · all sleds home',
@@ -462,7 +484,7 @@ export function startSeigneury(root: Element) {
     const route = sledStone.maxRunsLeft === null
       ? 'Open all year'
       : !seigFrozen(game)
-        ? 'Thick ice lasts 1:30'
+        ? 'Thick ice lasts ' + iceWindow
         : sledStone.returnIn
           ? 'Sled back in ' + fmt(sledStone.returnIn) + ' · ' + seigQty(sledStone.maxRunsLeft - 1, 'trips') + ' left'
           : sledStone.maxRunsLeft
@@ -494,6 +516,7 @@ export function startSeigneury(root: Element) {
         sledStone.logsGain +
         ' cedar logs)' +
         '<br>' + clock + fmt(n.until) + ' · ' + route +
+        (crossing || seigCrossingOrdered(game) ? '' : '<br>' + stonePlan()) +
         '</p><p><b>At thaw · ' +
         f.stock.food +
         ' food · ' +
@@ -528,7 +551,7 @@ export function startSeigneury(root: Element) {
     const detail =
       d === 240
         ? (seigCrossingBuilt(game) ? 'The Stone Crossing stays open all winter. ' :
-          'The thick winter ice holds for 1:30! Pull the lone sled to Far Slate Bluff for crossing stone or Far Cedar Stand for firewood. ') +
+          'Thick ice lasts ' + iceWindow + '. ' + stonePlan() + '.<br>') +
           'Four cold nights need ' +
           n.winterFood +
           ' food and ' +
@@ -540,11 +563,18 @@ export function startSeigneury(root: Element) {
               ? 'Visit Crossing Footings with 4 food + 2 logs to open the crossing and celebrate.'
               : seigCrossingBuilt(game)
                 ? 'Your Stone Crossing holds strong across the thaw.'
-                : 'Build the Stone Crossing (8 stone + 6 planks) to unite both banks.')
+                : 'Build the Stone Crossing (' + bridgeCost + ') to unite both banks.')
           : d === 160
-            ? 'Freeze arrives in ' + fmt(240 - d) + '. Check where your cottages stand and save near-bank woods for warmth.'
+            ? 'Freeze in ' + fmt(seigFreezeDay - d) + '. ' +
+              (seigCrossingBuilt(game) ? 'Stock food and firewood.' : 'Prepare ' + bridgePlanks + ' planks. ' + stonePlan() + '.')
             : 'River fish have returned (20 in the cove).' + (seigBookedCount(game) < 2 ? ' Choose your households before winter freeze.' : '')
     sheet(title, '<p>' + detail + '</p>', [
+      ...(d === seigFreezeDay && !seigCrossingBuilt(game) && game.stock.stone < bridgeStone
+        ? [button('Plan stone trips', 'Far Slate Bluff · stay paused', () => {
+            modal.close()
+            select(farStoneSite)
+          })]
+        : []),
       button('Continue', '', () => {
         modal.close()
         paused = false
@@ -645,7 +675,6 @@ export function startSeigneury(root: Element) {
   }
 
   function clearPreview() {
-    choosingFamily = false
     previewFamily = null
     confirmClear = false
     confirmRemove = false
@@ -653,9 +682,33 @@ export function startSeigneury(root: Element) {
     view.previewLinkTo = -1
   }
 
+  function compareHouseholds(lot = -1) {
+    const pending = seigPendingInvites(game)
+    const available = familyOrder.filter(id => !game.families.includes(id) && !pending.includes(id))
+    const here = (id: FamilyId) => lot >= 0 && seigWishSource(game, id, lot) >= 0
+    const cards = available.slice().sort((a, b) => Number(here(b)) - Number(here(a))).map(id => {
+      const m = familiesMeta[id]
+      const matches = seigSites.filter(site => seigLotBuildable(game, site.id) &&
+        !seigBusy(game, site.id) && seigWishSource(game, id, site.id) >= 0)
+      const card = button('', '', () => {
+        modal.close()
+        startFamilyPreview(id, 'invite', lot)
+      })
+      card.dataset.pickFamily = id
+      const lots = here(id) ? '✓ Here' : matches.length ? matches.map(s => s.name).join(', ') : 'No matching lot open'
+      card.innerHTML = '<strong>' + m.icon + ' ' + m.title + '</strong><span>' + m.baselineText +
+        '</span><span class="family-perk"><b>' + lots + '</b> · ' + m.bonusText + '</span>'
+      return card
+    })
+    if (!available.length) return
+    const price = seigGoodsText(seigPrice(game, inviteActionFor(available[0])))
+    sheet(lot >= 0 ? seigSites[lot].name : 'Choose a household',
+      '<p>Tap to preview · ' + price + ' to settle</p>', [...cards, back()])
+  }
+
   function bestLotFor(id: FamilyId, preferred = -1): number {
     if (preferred >= 0 && seigLotBuildable(game, preferred)) return preferred
-    const open = seigSites.map((_, idx) => idx).filter(idx => seigLotBuildable(game, idx))
+    const open = seigSites.map((_, idx) => idx).filter(idx => seigLotBuildable(game, idx) && !seigBusy(game, idx))
     const match = open.find(idx => seigWishSource(game, id, idx) >= 0)
     return match ?? open[0] ?? -1
   }
@@ -668,7 +721,6 @@ export function startSeigneury(root: Element) {
       render()
       return
     }
-    choosingFamily = false
     confirmClear = false
     confirmRemove = false
     previewFamily = { id, mode, at: lot }
@@ -744,7 +796,7 @@ export function startSeigneury(root: Element) {
       if (p.building === 'crossing') {
         return seigCanOpenCrossing(game) ? 'Ready to open · 4 food + 2 logs' : 'Permanent stone crossing open'
       }
-      return '8 stone + 6 planks · joins both banks'
+      return bridgeCost + ' · joins both banks'
     }
     if (i === farStoneSite || i === farWoodsSite) {
       const info = seigSledInfo(game, i)
@@ -960,41 +1012,11 @@ export function startSeigneury(root: Element) {
         confirmBtn,
         ...(mode === 'invite'
           ? [
-              button('Other family', 'Compare 4 crafts', () => {
-                previewFamily = null
-                choosingFamily = true
-                render()
-              }),
+              button('Other family', 'Compare crafts', () => compareHouseholds(at)),
             ]
           : []),
         button('Cancel', '', () => {
           clearPreview()
-          render()
-        }),
-      ]
-    } else if (choosingFamily) {
-      const targetLot = i >= 0 && seigLotBuildable(game, i) ? i : -1
-      const pending = seigPendingInvites(game)
-      const booked = seigBookedCount(game)
-      const availableFams = familyOrder.filter(id => !game.families.includes(id) && !pending.includes(id))
-      el('title').textContent =
-        targetLot >= 0
-          ? 'Choose a household for ' + seigSites[targetLot].name + ' (' + booked + '/2 chosen)'
-          : 'Choose a craft household (' + booked + '/2 chosen) · Tap to preview'
-      actions = [
-        ...availableFams.map(id => {
-          const m = familiesMeta[id]
-          const matchHere = targetLot >= 0 && seigWishSource(game, id, targetLot) >= 0
-          const b = button(
-            m.icon + ' ' + m.title + (matchHere ? ' ✓' : ''),
-            m.names.join(' & ') + ' · ' + m.wishLabel,
-            () => startFamilyPreview(id, 'invite', targetLot)
-          )
-          b.dataset.pickFamily = id
-          return b
-        }),
-        button('Back', '', () => {
-          choosingFamily = false
           render()
         }),
       ]
@@ -1017,7 +1039,7 @@ export function startSeigneury(root: Element) {
           : 'Built'
         : crossingJob?.plan === 'crossing'
           ? 'Building · ' + (crossingJob.walk * 2 + crossingJob.work - crossingJob.age) + 's'
-          : game.stock.stone + '/8 stone'
+          : game.stock.stone + '/' + bridgeStone + ' stone'
       el('title').textContent = game.celebrated
         ? 'Both banks joined · Keep tending your persistent seigneury'
         : seigCanOpenCrossing(game)
@@ -1032,13 +1054,10 @@ export function startSeigneury(root: Element) {
               ? 'Stone Crossing open · Prepare food and logs before freeze'
               : booked < 2
                 ? 'Choose ' + (2 - booked) + ' craft ' + (booked === 1 ? 'household' : 'households') + ' before winter freeze'
-                : 'Prepare wood, food & 6 planks before freeze · Thick ice lasts 1:30'
+                : 'Prepare wood, food & ' + bridgePlanks + ' planks before freeze · Thick ice lasts ' + iceWindow
       actions = [
         booked < 2
-          ? button('Households', booked + '/2 chosen', () => {
-              choosingFamily = true
-              render()
-            })
+          ? button('Households', booked + '/2 chosen', () => compareHouseholds())
           : button('Crossing', crossingSub, () => select(crossingSite)),
         ...(frozen
           ? [
@@ -1059,10 +1078,7 @@ export function startSeigneury(root: Element) {
       const siteActions = seigOptions(game, i).map(a => actionBtn(i, a))
       const extra: HTMLButtonElement[] = []
       if (seigLotBuildable(game, i) && seigBookedCount(game) < 2 && !seigBusy(game, i)) {
-        const settleBtn = button('Settle family', 'Preview crafts here', () => {
-          choosingFamily = true
-          render()
-        })
+        const settleBtn = button('Settle family', 'Preview crafts here', () => compareHouseholds(i))
         settleBtn.className = 'primary'
         settleBtn.dataset.settleHere = 'true'
         extra.push(settleBtn)
@@ -1088,7 +1104,7 @@ export function startSeigneury(root: Element) {
       ]
     }
 
-    const stamp = [i, choosingFamily, previewFamily?.id, previewFamily?.at, confirmClear, confirmRemove, actions.map(a => a.outerHTML)].join()
+    const stamp = [i, previewFamily?.id, previewFamily?.at, confirmClear, confirmRemove, actions.map(a => a.outerHTML)].join()
     if (stamp !== key) {
       el('actions').replaceChildren(...actions)
       key = stamp
@@ -1122,7 +1138,7 @@ export function startSeigneury(root: Element) {
         : '✓ Crossing'
       : crossingJob?.plan === 'crossing'
         ? 'Building ' + (crossingJob.walk * 2 + crossingJob.work - crossingJob.age) + 's'
-        : g.stock.stone + '/8 stone'
+        : g.stock.stone + '/' + bridgeStone + ' stone'
     const famTag = g.families.length === 2 ? '2/2 families' : booked + '/2 chosen'
     el('date').textContent = 'Year ' + seigYear(g) + '   ·   ' + seigSeasons[k]
     el('goal').textContent = g.celebrated

@@ -102,9 +102,9 @@ function runWithTrace() {
 // 3. Regression: Wood yard never stalls at stock === 1 (harvests last log & regrows across thaw!)
 {
   const { g, order, tick, verifyReplay } = runWithTrace()
-  order(westPineSite, 'yard') // stock 16 -> five 3-log runs leave stock 1 -> 6th run harvests 1 -> stock 0 -> regrows!
+  order(westPineSite, 'yard') // stock 14 -> four 3-log runs leave stock 2 -> 5th run harvests 2 -> stock 0 -> regrows!
   tick(220)
-  assert.equal(g.plots[westPineSite].stock === 16 || g.plots[westPineSite].stock === 0 || g.plots[westPineSite].stock >= 2, true)
+  assert.equal(g.plots[westPineSite].stock === 0 || g.plots[westPineSite].stock >= 2, true)
   // Verify regrowth works cleanly across winter thaw too
   tick(260) // into Year 2 Spring/Summer
   assert.equal(g.plots[westPineSite].stock >= 1 || g.plots[westPineSite].next > 0, true, 'Wood yard regrew cleanly across thaw')
@@ -128,13 +128,16 @@ function runWithTrace() {
   tick(30)
   order(farStoneSite, 'sledStone')
   tick(30)
+  order(farStoneSite, 'sledStone')
+  tick(28)
   order(crossingSite, 'crossing')
-  tick(120) // passes thaw (400) and meal boundary (440)
+  tick(92) // past thaw
   assert.equal(g.celebrated, 0, 'Hungry/hard-winter village MUST NOT auto-celebrate on rescue ticks!')
   assert.equal(g.lastHard >= 1, true)
   assert.equal(g.rescues >= 1, true)
   // Now recover deliberately & open the Crossing with 4 food + 2 logs!
   tick(40)
+  order(pinePointSite, 'fish')
   if (!seigIssue(g, { at: eastCoveSite, action: 'fish' })) order(eastCoveSite, 'fish')
   if (!seigIssue(g, { at: westPineSite, action: 'cut' })) order(westPineSite, 'cut')
   tick(30)
@@ -148,43 +151,57 @@ function runWithTrace() {
   console.log('PASS Hungry village blocked from auto-win; deliberate Open Crossing resolves recovery')
 }
 
-// 5. Castor's 12-pair identical-script probe: verify the blind generic script NO LONGER wins warm 12/12!
+// 5. Compare the same pier, two lots and sled orders with and without
+// adapting the workshop and wood supply to each of the 12 invitation orders.
 {
   const fams = ['carpenters', 'millers', 'bakers', 'voyageurs']
-  let warmWins = 0
-  for (const f1 of fams) {
-    for (const f2 of fams) {
-      if (f1 === f2) continue
-      const g = freshSeigneury()
-      const tryOrder = (at, action) => {
-        if (!seigIssue(g, { at, action })) seigApply(g, { at, action })
+  let blindWins = 0
+  for (const first of fams) for (const second of fams) {
+    if (first === second) continue
+    const pair = [first, second]
+    for (const adapt of [false, true]) {
+      const { g, order, tick, verifyReplay } = runWithTrace()
+      const to = time => tick(time - g.time)
+      order(eastCoveSite, 'pier')
+      for (const time of [0, 25, 50, 75]) {
+        to(time)
+        order(westPineSite, 'cut')
       }
-      const step = n => { for (let i = 0; i < n; i++) seigTick(g) }
-      tryOrder(eastCoveSite, 'pier')
-      tryOrder(westPineSite, 'cut')
-      step(25); tryOrder(westPineSite, 'cut')
-      step(25); tryOrder(westPineSite, 'cut')
-      step(25); tryOrder(westPineSite, 'cut')
-      step(25); tryOrder(cedarKnollSite, inviteActionFor(f1))
-      step(30); tryOrder(ridgeClearingSite, inviteActionFor(f2)); tryOrder(eastWoodsSite, 'cut')
-      step(30); tryOrder(sunTerraceSite, 'sawmill'); tryOrder(eastWoodsSite, 'cut')
-      step(30); tryOrder(eastWoodsSite, 'cut')
-      step(240 - g.time)
-      // Lone sled + 90s thick-ice window: try Stone, Cedar, Stone, Cedar (4th blocked for non-Voyageurs!)
-      tryOrder(farStoneSite, 'sledStone'); step(28)
-      tryOrder(farWoodsSite, 'sledLogs'); step(28)
-      tryOrder(farStoneSite, 'sledStone'); step(28)
-      tryOrder(farWoodsSite, 'sledLogs'); step(28)
-      tryOrder(crossingSite, 'crossing')
-      step(400 - g.time)
-      if (g.celebrated === 400 && g.arrival?.warmWinter) warmWins++
+      to(100)
+      order(cedarKnollSite, inviteActionFor(first))
+      to(130)
+      order(ridgeClearingSite, inviteActionFor(second))
+      order(eastWoodsSite, 'cut')
+      to(160)
+      if (!adapt || !pair.some(id => id === 'millers' || id === 'carpenters')) order(sunTerraceSite, 'sawmill')
+      order(eastWoodsSite, 'cut')
+      to(190)
+      order(eastWoodsSite, 'cut')
+      if (adapt) {
+        to(200)
+        order(westPineSite, 'cut')
+        if (!pair.includes('carpenters')) {
+          to(218)
+          order(eastWoodsSite, 'cut')
+        }
+      }
+      to(240)
+      order(farStoneSite, 'autoSledStone')
+      to(326)
+      order(crossingSite, 'crossing')
+      to(350)
+      order(farWoodsSite, 'sledLogs')
+      to(400)
+      verifyReplay()
+      if (adapt) assert.equal(g.arrival?.warmWinter, true, pair.join(' then '))
+      else if (g.arrival?.warmWinter) blindWins++
     }
   }
-  console.log('12-pair blind-script probe warm wins:', warmWins + '/12')
-  assert.equal(warmWins < 12, true, `Blind identical script must not win warm 12/12 (got ${warmWins}/12)`)
+  assert.ok(blindWins < 12, 'One unmodified opening wins with every pair')
+  console.log('PASS household plans: 12/12 warm, fixed opening ' + blindWins + '/12')
 }
 
-// 6. No-Voyageur Plan A: Carpenters (Pine Point) + Bakers (Sun Terrace) — 3 Founder sleds (2 stone + 1 cedar), Warm First Thaw!
+// 6. No-Voyageur Plan A: Carpenters (Pine Point) + Bakers (Sun Terrace) — 3 Founder sleds (3 stone loads), Warm First Thaw!
 {
   const { g, order, tick, verifyReplay } = runWithTrace()
   order(pinePointSite, 'inviteCarpenters')
@@ -208,8 +225,13 @@ function runWithTrace() {
 
   order(westPineSite, 'yard')
   order(eastWoodsSite, 'cut')
+  tick(28)
+  order(eastWoodsSite, 'cut')
+  tick(28)
+  order(eastWoodsSite, 'cut')
   tick(240 - g.time)
-  // Founders' lone sled (28s): fits 3 departures in 90s thick ice (2 stone + 1 cedar)!
+  assert.equal(g.stock.logs, 4 * seigNightFuel(g))
+  // Founders' lone sled (28s): fits 3 departures in 105s thick ice (3 stone loads)!
   assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 3)
   order(farStoneSite, 'sledStone')
   // Verify simultaneous second sled is blocked!
@@ -217,17 +239,17 @@ function runWithTrace() {
   tick(28)
   order(farStoneSite, 'sledStone')
   tick(28)
-  order(farWoodsSite, 'sledLogs')
+  order(farStoneSite, 'sledStone')
   tick(28)
-  // 4th departure at day 324 must be blocked by thinning ice (324 + 28 > 330)!
+  // 4th departure at day 324 must be blocked by thinning ice (324 + 28 > 345)!
   assert.equal(seigIssue(g, { at: farWoodsSite, action: 'sledLogs' }), 'Ice thins before return')
 
   order(crossingSite, 'crossing')
   tick(400 - g.time)
   assert.equal(g.celebrated, 400)
   assert.equal(g.arrival.warmWinter, true)
-  assert.equal(g.stoneTrips, 2)
-  assert.equal(g.woodTrips, 1)
+  assert.equal(g.stoneTrips, 3)
+  assert.equal(g.woodTrips, 0)
   verifyReplay()
   console.log('PASS No-Voyageur Plan A (Carpenters Pine Point + Bakers Sun Terrace, 3 Founder sleds, warm)')
 }
@@ -251,21 +273,24 @@ function runWithTrace() {
   order(sunTerraceSite, 'inviteBakers') // 6 logs + 6 food
   tick(28)
   assert.equal(seigHasBonus(g, 'bakers'), true)
-  // Millers waterwheel already made 6 planks -> switch to Flour mode + build Wood Yard!
+  // The wheel made planks. Switch to flour and fell the remaining timber.
   order(millFlatSite, 'modeFlour')
-  order(westPineSite, 'yard')
+  order(westPineSite, 'cut')
+  order(eastWoodsSite, 'cut')
+  tick(30)
+  order(westPineSite, 'cut')
   order(eastWoodsSite, 'cut')
   tick(30)
   order(eastWoodsSite, 'cut')
   tick(240 - g.time)
-  // 3 Founder sleds (2 stone + 1 cedar) via Repeat-sled scheduling!
+  // 3 Founder sleds (3 stone loads) via Repeat-sled scheduling!
   order(farStoneSite, 'autoSledStone')
-  tick(60) // auto-runs 2 stone trips and stops cleanly at 8 stone!
-  assert.equal(g.stock.stone, 8)
-  assert.equal(g.autoSled, null, 'Auto-stone stopped cleanly at 8 stone')
-  order(farWoodsSite, 'sledLogs')
-  tick(30)
+  tick(86)
+  assert.equal(g.stock.stone, 12)
+  assert.equal(g.autoSled, null, 'Auto-stone stops at the bridge price')
   order(crossingSite, 'crossing')
+  tick(24)
+  order(farWoodsSite, 'sledLogs')
   tick(400 - g.time)
   assert.equal(g.celebrated, 400)
   assert.equal(g.arrival.warmWinter, true)
@@ -273,7 +298,7 @@ function runWithTrace() {
   console.log('PASS No-Voyageur Plan B (Millers Mill Flat + Bakers Sun Terrace, 3 Founder sleds, warm)')
 }
 
-// 8. Voyageurs Plan: Voyageurs (Pine Point) + Millers (Mill Flat) — 4 swift 20s sleds (2 stone + 2 cedar), auto-stone stops at 8!
+// 8. Voyageurs Plan: Voyageurs (Pine Point) + Millers (Mill Flat) — 4 swift 20s sleds (2 stone + 2 cedar), auto-stone stops at 12!
 {
   const { g, order, tick, verifyReplay } = runWithTrace()
   order(pinePointSite, 'inviteVoyageurs')
@@ -301,11 +326,11 @@ function runWithTrace() {
   order(millFlatSite, 'modeFlour')
   order(pinePointSite, 'autoSledStone')
   tick(240 - g.time)
-  assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 4, 'Waterfront Voyageurs fit 4 sled runs in 90s thick ice!')
+  assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 5, 'Waterfront Voyageurs fit 5 sled runs in 105s thick ice!')
   tick(15)
   const inFlight = seigSledInfo(g, farStoneSite)
   assert.equal(inFlight.returnIn, 5)
-  assert.equal(inFlight.maxRunsLeft, 4, 'One trip returning and three more departures still fit')
+  assert.equal(inFlight.maxRunsLeft, 5, 'One trip returning and four more departures still fit')
   tick(29) // 2 swift 20s stone runs = 12 stone -> auto-stone MUST stop!
   assert.equal(g.stoneTrips, 2, 'Auto-stone stopped after 2 runs (no wasted 3rd/4th stone load)')
   assert.equal(g.autoSled, null)
@@ -314,15 +339,15 @@ function runWithTrace() {
   tick(30)
   assert.equal(seigCrossingBuilt(g), true)
   assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, null, 'Finished crossing never leaks 99 sentinel')
-  assert.equal(seigSledInfo(g, farWoodsSite).fitsBeforeThaw, true, 'Bridge haul remains open past day 330')
-  tick(340 - g.time)
-  assert.equal(seigSledInfo(g, farWoodsSite).fitsBeforeThaw, true, 'Bridge haul works at day 340 after thick ice')
+  assert.equal(seigSledInfo(g, farWoodsSite).fitsBeforeThaw, true, 'Bridge haul remains open past day 345')
+  tick(350 - g.time)
+  assert.equal(seigSledInfo(g, farWoodsSite).fitsBeforeThaw, true, 'Bridge haul works at day 350 after thick ice')
   tick(400 - g.time)
   assert.equal(g.celebrated, 400)
   assert.equal(g.arrival.warmWinter, true)
   assert.equal(g.woodTrips >= 2, true, 'Voyageurs ran 2+ cedar loads after stone')
   verifyReplay()
-  console.log('PASS Voyageurs Plan (Voyageurs Pine Point + Millers Mill Flat, 4-run window, auto-stone stops cleanly)')
+  console.log('PASS Voyageurs Plan (Voyageurs Pine Point + Millers Mill Flat, 5-run window, auto-stone stops cleanly)')
 }
 
 // 9. Cottage relocation + cancel refund + 20 exploratory deterministic replay checks
