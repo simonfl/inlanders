@@ -3,6 +3,7 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {replay} from './client/src/year/game.ts'
 export async function check({url,call,value,folder,sleep}){
+  if(url.searchParams.get('level')==='seigneury')assert(url.searchParams.has('test'),'Use ?test for La Seigneurie checks')
   const wait=async expr=>{
     for(let i=0;i<100;i++){if(await value(expr))return;await sleep(150)}
     throw Error('Timed out on '+expr+' '+await value('document.body.innerText'))
@@ -50,6 +51,81 @@ export async function check({url,call,value,folder,sleep}){
   if(upgrade)await network(true)
   await call('Page.navigate',{url:url.href})
   await wait('!!window.inlandersYear')
+  if(url.searchParams.get('level')==='seigneury'){
+    await click('#sheet button')
+    // A wrapping action label changes the space for the map. Resizing its
+    // WebGL buffer after animation frames clears the village just before paint.
+    const checkResize=async()=>{
+      window.inlandersYear.advance(0)
+      const canvas=document.querySelector('canvas:not(#arrival)')
+      const height=canvas.style.height
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(canvas.height)))
+      const before=await frame()
+      const observed=new Promise(resolve=>{
+        const watcher=new ResizeObserver(()=>{watcher.disconnect();resolve(canvas.height)})
+        watcher.observe(canvas)
+      })
+      canvas.style.height=(canvas.clientHeight-18)+'px'
+      const atPaint=await observed
+      const redrawn=await frame()
+      canvas.style.height=height
+      return {before,atPaint,redrawn}
+    }
+    const sizes=await value('('+checkResize.toString()+')()')
+    assert.equal(sizes.atPaint,sizes.before,'Resize cleared the village before paint')
+    assert.notEqual(sizes.redrawn,sizes.before,'Map did not adapt to the new layout')
+    // Replay the same legitimate orders that exposed the winter sleep bug.
+    // Keep the two consecutive automatic runs and the cedar departure audible.
+    const prepare=()=>{
+      const game=window.inlandersYear
+      game.advance(0)
+      const order=(t,lot,action)=>{
+        game.advance(t-game.observe().time)
+        document.querySelector('dialog[open]')?.close()
+        if(game.observe().time!==t || !game.order({at:lot,action}))return false
+        return true
+      }
+      const start=AudioBufferSourceNode.prototype.start
+      window.sledCues=[]
+      AudioBufferSourceNode.prototype.start=function(...args){
+        // The sleigh bell is the only 1.85s effect in workSound.ts.
+        if(Math.abs(this.buffer?.duration-1.85)<0.001)window.sledCues.push(game.observe().time)
+        return start.apply(this,args)
+      }
+      return game.observe().time===0 &&
+        order(0,1,'inviteVoyageurs') && order(0,7,'cut') &&
+        order(22,10,'pier') && order(22,7,'cut') && order(22,8,'cut') &&
+        order(80,2,'inviteMillers') && order(80,8,'yard') &&
+        order(160,1,'autoSledStone')
+    }
+    assert.equal(await value('('+prepare.toString()+')()'),true,'Expected a fresh, isolated village')
+    await value('inlandersYear.advance(80)')
+    assert.match(await value('document.querySelector("dialog[open]").innerText'),/freezes/)
+    await click('#sheet button:last-child')
+    await click('#speed')
+    await click('#speed')
+    await wait('inlandersYear.observe().stoneTrips===2')
+    await value('inlandersYear.advance(0)')
+    const times=await value('window.sledCues')
+    assert.equal(times.length,2,'Expected one bell per dispatch, got '+JSON.stringify(times))
+    assert.equal(await value('inlandersYear.observe().autoSled'),null)
+    assert.equal(await value('inlandersYear.order({at:13,action:"sledLogs"}) && inlandersYear.order({at:11,action:"crossing"})'),true)
+    await value('inlandersYear.advance(318-inlandersYear.observe().time)')
+    assert.equal(await value('window.sledCues.length'),3,'One manual cedar departure')
+    await click('#ledger')
+    const plan=await value('document.querySelector("#sheet").innerText')
+    assert.match(plan,/Stone Crossing open/i)
+    assert.doesNotMatch(plan,/99 sled|thick ice/i)
+    assert.match(await value('document.querySelector("#sheet button").innerText'),/Sleep until thaw/i)
+    await click('#sheet button')
+    const g=await value('inlandersYear.observe()')
+    assert.equal(g.time,400,'Day 330 must not interrupt sleep once the bridge is built')
+    assert.equal(g.arrival?.warmWinter,true)
+    assert.equal(g.stoneTrips,2)
+    assert.equal(g.woodTrips,1)
+    console.log('PASS La Seigneurie: one bell per trip, bridge forecast and uninterrupted sleep to warm thaw')
+    return
+  }
   if(url.searchParams.get('level')==='2'){
     const {buildVillage}=await import('./upriver-route.mjs')
     const {trace,g}=JSON.parse(JSON.stringify(buildVillage(true)))

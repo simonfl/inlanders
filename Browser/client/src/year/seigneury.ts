@@ -346,13 +346,13 @@ export function seigSledInfo(g: SeigGame, target: number) {
   // Without a permanent Stone Crossing, heavy sleds must return within the 90s thick-ice window (day 240..330)!
   const fitsBeforeThaw = crossing || (frozen && returnsAt <= seigHeavyIceEnd)
   const beforeNextNight = !frozen || duration <= untilNight
-  const maxRunsLeft: number | null = crossing
-    ? null
-    : frozen && untilIceEnd >= duration
-      ? Math.floor(untilIceEnd / duration)
-      : 0
+  // An outbound sled has already spent part of its trip on the ice.
+  const active = g.jobs.find(j => j.sled)
+  const returnIn = active ? active.walk * 2 + active.work - active.age : 0
+  const maxRunsLeft = crossing ? null : (active ? 1 : 0) + Math.floor(Math.max(0, untilIceEnd - returnIn) / duration)
   return {
     target,
+    returnIn,
     duration,
     walk,
     work,
@@ -654,7 +654,7 @@ export function seigIssue(g: SeigGame, o: SeigOrder): string | null {
     const expected = action === 'sledStone' ? farStoneSite : farWoodsSite
     if (at !== expected) return 'Wrong far-bank site'
     if (!seigCanCrossIce(g)) return 'Wait for winter freeze or stone crossing'
-    if (seigSledInUse(g)) return 'Lone sled is already on the ice'
+    if (seigSledInUse(g)) return seigCrossingBuilt(g) ? 'Sled already in use' : 'Lone sled is already on the ice'
     const info = seigSledInfo(g, at)
     if (!info.fitsBeforeThaw) return 'Ice thins before return'
     if (seigAvailable(g) < 1) return 'Everyone is working'

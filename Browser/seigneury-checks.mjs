@@ -302,7 +302,11 @@ function runWithTrace() {
   order(pinePointSite, 'autoSledStone')
   tick(240 - g.time)
   assert.equal(seigSledInfo(g, farStoneSite).maxRunsLeft, 4, 'Waterfront Voyageurs fit 4 sled runs in 90s thick ice!')
-  tick(44) // 2 swift 20s stone runs = 12 stone -> auto-stone MUST stop!
+  tick(15)
+  const inFlight = seigSledInfo(g, farStoneSite)
+  assert.equal(inFlight.returnIn, 5)
+  assert.equal(inFlight.maxRunsLeft, 4, 'One trip returning and three more departures still fit')
+  tick(29) // 2 swift 20s stone runs = 12 stone -> auto-stone MUST stop!
   assert.equal(g.stoneTrips, 2, 'Auto-stone stopped after 2 runs (no wasted 3rd/4th stone load)')
   assert.equal(g.autoSled, null)
   order(pinePointSite, 'autoSledLogs')

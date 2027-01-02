@@ -82,10 +82,15 @@ export class SeigneuryView {
   private mats = new Map<string, StandardMaterial>()
   private lastSeason = -1
   private lastCold = false
+  resizePending = true
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
-    const overlook = createOverlook(canvas, new Vector3(0, 0, -0.4), '#add4d1ff', () => this.resize(), {
+    const overlook = createOverlook(canvas, new Vector3(0, 0, -0.4), '#add4d1ff', () => {
+      // A tray reflow can notify after the frame. Resizing then clears WebGL
+      // before paint, so leave the current image intact until we can redraw it.
+      this.resizePending = true
+    }, {
       alpha: -Math.PI * 0.5,
       radius: 48,
     })
@@ -648,7 +653,8 @@ export class SeigneuryView {
     })
   }
 
-  resize() {
+  private resize() {
+    this.resizePending = false
     this.engine.resize()
     this.applyZoom()
   }
@@ -688,6 +694,7 @@ export class SeigneuryView {
   }
 
   render(g: SeigGame, part: number) {
+    if (this.resizePending) this.resize()
     const season = seigSeason(g)
     const frozen = seigFrozen(g)
     if (season !== this.lastSeason) {

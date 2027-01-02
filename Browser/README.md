@@ -19,7 +19,7 @@ For Level 6, `departure` reconstructs the choice immediately before dispatch, in
 For isolated review, use a separate browser profile and `/seasons/?test` or append a level number as in `/seasons/?test&level=6`. This suppresses uploads and still writes local saves. Use ordinary controls for a playtest. For scripted checks, `window.inlandersYear` exposes `observe()`, `preview({at, action})`, `order({at, action})`, `advance(seconds)` and `trace()`. Seasonal sheets pause advancement. Run the rules and local recovery checks from the repository root with Node 24.
 
 ```powershell
-foreach ($suite in 'season','upriver','road','lots','headland','rapids','checkpoint','gesture') {
+foreach ($suite in 'season','upriver','road','lots','headland','rapids','seigneury','checkpoint','gesture') {
     node --experimental-strip-types "Browser/$suite-checks.mjs"
     if ($LASTEXITCODE) { throw "$suite checks failed" }
 }
@@ -28,6 +28,8 @@ foreach ($suite in 'season','upriver','road','lots','headland','rapids','checkpo
 With the server running, `./Browser/check-year-sync.ps1` exercises file-lock recovery on one disposable recording.
 
 For the cape at phone size, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=2&motion' --width 402 --height 681 --out artifacts/browser/season-402`. This compares the canopy and water while paused with motion on and off, then plays the bell route and checks level switching.
+
+For La Seigneurie, run `node Browser/render.mjs --url 'http://127.0.0.1:5180/seasons/?test&level=seigneury' --width 402 --height 681 --out artifacts/browser/seigneury`. This checks map resizing, two consecutive automatic stone runs, a manual cedar trip, the finished bridge forecast and sleep through day 330 to a warm thaw.
 
 To check interruption without reloading, run this against the local server in PowerShell with Chrome installed.
 
