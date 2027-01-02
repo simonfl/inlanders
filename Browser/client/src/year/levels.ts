@@ -37,7 +37,7 @@ export const campaignStops: readonly StopMeta[] = [
     short: 'Long lots',
     detail: 'Build and charter a river parish.',
     storage: 'inlanders-lots-2',
-    unlocks: 'Stone quarry · Granary · Windbreak woods · Trade wharf',
+    unlocks: 'Auto-saw · Stone quarry · Granary · Windbreak woods · Trade wharf',
   },
   {
     id: 5,
@@ -47,7 +47,7 @@ export const campaignStops: readonly StopMeta[] = [
     short: 'Pointe-aux-Roches',
     detail: 'Send two relief boats to Île aux Pommiers.',
     storage: 'inlanders-headland-2',
-    unlocks: 'Contested coves · Shared fishing shoal · Staged relief',
+    unlocks: 'Salvaged planks & stone · Contested coves · Staged relief',
   },
   {
     id: 6,

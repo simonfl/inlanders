@@ -139,7 +139,7 @@ export const lotPlans: Record<LotBuilding, { name: string; info: string; cost: L
   yard: { name: 'Wood yard', cost: { logs: 5 }, info: 'Auto-log 2 + 1 per adjacent standing woodlot. Stops at 24 logs.' },
   field: { name: 'Wheat field', cost: { logs: 2 }, info: 'Plant before autumn. Yields 10 grain (14 on rich loam).' },
   oven: { name: 'Clay oven', cost: { logs: 4 }, info: 'Auto-bake 2 grain + 1 log → 6 food (2× faster beside wheat).' },
-  mill: { name: 'Sawmill', cost: { logs: 5 }, info: 'Saw 2 logs → 4 planks manually or toggle Auto-saw.' },
+  mill: { name: 'Sawmill', cost: { logs: 5 }, info: 'Starts on Auto-saw (2 logs → 4 planks, protecting winter fuel). Switch to manual anytime.' },
   granary: { name: 'Granary', cost: { logs: 6 }, info: 'Local storehouse: nearby workplaces drop off here instead of Hearth.' },
   house: { name: 'Stone-hearth house', cost: { planks: 4 }, info: 'Shelters 2 neighbors, saves 2 winter logs/night (+1 windbreak beside woods).' },
   quarry: { name: 'Limestone quarry', cost: { planks: 6 }, info: 'Auto-cut 3 stone/run (shore with 4 spare planks for 6 stone).' },
@@ -750,7 +750,7 @@ export function lotPillars(g: LotGame): PillarInfo[] {
       key: 'wharf',
       name: 'River Trade Wharf',
       done: wharfDone,
-      detail: `${lotBuilt(g, 'wharf') ? '✓' : '○'} Stone wharf · ${g.tradesDone}/2 barge shipments`,
+      detail: `${lotBuilt(g, 'wharf') ? '✓' : '○'} Stone wharf · ${Math.min(2, g.tradesDone)}/2 barge shipments`,
     },
     {
       key: 'parish',

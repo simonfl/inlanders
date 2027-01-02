@@ -111,7 +111,7 @@ export const seigPlans: Record<
   { name: string; cost: SeigCost; work: number; info: string }
 > = {
   yard: { name: 'Wood yard', cost: { logs: 5 }, work: 10, info: 'Auto-cuts standing woods in warm seasons' },
-  pier: { name: 'Fishing pier', cost: { logs: 5 }, work: 10, info: 'Auto-catches river fish · ice-fish in winter' },
+  pier: { name: 'Fishing pier', cost: { logs: 5 }, work: 10, info: 'Auto-catches river fish in warm seasons' },
   field: { name: 'Wheat field', cost: { logs: 3 }, work: 10, info: 'Grows 12 grain on rich loam (8 elsewhere)' },
   sawmill: { name: 'Sawmill', cost: { logs: 6 }, work: 12, info: 'Auto-saws 2 logs → 4 planks' },
   oven: { name: 'Clay oven', cost: { logs: 4 }, work: 10, info: 'Auto-bakes 2 grain + 1 log → 6 food' },

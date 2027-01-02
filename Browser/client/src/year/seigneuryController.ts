@@ -671,8 +671,9 @@ export function startSeigneury(root: Element) {
     })
     if (!available.length) return
     const price = seigGoodsText(seigPrice(game, inviteActionFor(available[0])))
+    const nextNote = seigBookedCount(game) === 0 ? ' (2nd: 6 logs + 6 food)' : ''
     sheet(lot >= 0 ? seigSites[lot].name : 'Choose a household',
-      '<p>Tap to preview · ' + price + ' to settle</p>', [...cards, back()])
+      '<p>Tap to preview · ' + price + ' to settle' + nextNote + '</p>', [...cards, back()])
   }
 
   function bestLotFor(id: FamilyId, preferred = -1): number {

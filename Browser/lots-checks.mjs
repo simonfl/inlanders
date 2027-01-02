@@ -553,6 +553,10 @@ function playToCharter(mode) {
   const grand = playToCharter('all3')
   assert.equal(grand.g.population, 12, 'Grand route should settle all 12 neighbors!')
   assert.equal(lotPillarsDone(grand.g), 3, 'Grand route should complete all 3 Charter pillars!')
+  const extraTrades = structuredClone(grand.g)
+  extraTrades.tradesDone = 3
+  assert.match(lotPillars(extraTrades).find(p => p.key === 'wharf').detail, /2\/2 barge shipments/, 'Charter goal caps displayed barge shipments at 2/2')
+  assert.equal(extraTrades.tradesDone, 3, 'Underlying wharf shipment count stays uncapped')
 
   // Arrival snapshot immutability through Keep tending + winter + dismantle!
   const snap = structuredClone(grand.g.arrival)

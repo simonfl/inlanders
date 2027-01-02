@@ -677,9 +677,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       'Parish Charter',
       '<p class="lot-list">' +
         lines.join('<br>') +
-        '</p><p class="fine">Build houses, then welcome pairs at ' +
-        landingName +
-        ' (6 food).</p>',
+        '</p>' +
+        (lotHoused(game) < 10
+          ? '<p class="fine">Build houses, then welcome pairs at ' + landingName + ' (6 food).</p>'
+          : ''),
       btns
     )
   }
