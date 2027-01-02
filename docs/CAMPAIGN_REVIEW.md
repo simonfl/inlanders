@@ -4,14 +4,14 @@ January 2 · Castor and Vigie · baseline `4aa49b9`, browser `89730A95FDAC`. Sim
 
 ## Decision
 
-Keep independent villages. Show one recommended journey with room for a longer optional bell charter. Every stop should give the player a new decision they can name before entering. At baseline, a victory records a local memory, such as the meal, rescue method or cargo. **No victory grants another settlement a new ability.** The strongest opportunity for a genuine connection is the island that receives aid at Pointe returning the favor at Sault.
+Keep independent villages. Show one recommended journey with room for a longer optional bell charter. Every stop should give the player a new decision they can name before entering. At baseline, each victory recorded a local memory, such as the meal, rescue method or cargo. **One victory now changes a later settlement.** Send both relief boats at Pointe and the islanders offer a trade at Sault. Everything else in the table is a skill or tool introduced locally. All villages stay open.
 
 | Suggested stop | What the player earns or learns locally | What changes in the next settlement |
 | --- | --- | --- |
 | 1 · Two shores | Start with your own orders to cut and fish. Build a yard or pier to take over. Shelter six and help four island homes. Hold a veillée after thaw. | Where to keep trees starts to matter as much as how many logs they contain. |
 | Optional · Cap aux Pins | Open ground, keep woodlots productive and put the sawmill on standing orders. A quarry, quay and tower make room for ten and an eight-person hoist. | Reinvest planks in a quarry or keep them for houses. The parish offers more ways to spend the same ground. |
 | 2 · The long lots | Plant houses behind windbreaks, shorten trips with a granary, trade from a wharf. Choose two pillars among bread, trade and a warm winter. | A prized cove can feed the village or accommodate trade. |
-| 3 · Pointe-aux-Roches | House six for the first boat and ten for the second. Send food or repairs without leaving home short. A wharf is optional. | Decide what the falls should make before committing to one convoy. |
+| 3 · Pointe-aux-Roches | Spend salvaged planks on a house or a wharf. House six for the first boat and ten for the second. Send food or repairs without leaving home short. | The islanders can supply bridge materials at Sault. Can you keep both shores open for fishing? |
 | 4 · Sault-au-Moulin | Give the chute to a water sawmill or gristmill. A bridge shortens the portage. Either cargo remains possible with either wheel. | Shift from producing a surplus to getting supplies through snow with scarce hands. |
 | 5 · The winter road | Reopen outposts and keep their fires lit. Cut a path for six walkers or spare four hands by arranging a sled. Cold comes in turns. | The next winter opens a transport route instead of closing one. |
 | 6 · La Seigneurie | Pick two craft families. Choose where their work is strongest. Spend the ice window on stone and cedar to unite the banks before thaw. | Revisit with a different pair and see which jobs, lots and winter trips change. |
@@ -28,7 +28,7 @@ The Cape teaches clearing, quarry investment and scale. It also repeats the supp
 
 ## Where the middle still repeats
 
-The clearest warning comes from **when the sixth neighbor moves in**. In the latest compatible completion at each of the three coastal villages, that happened within 16 seconds of the same first thaw. Each settlement starts four people with two beds, 8 food and 6 logs. Two houses and an invitation lead to six settled. The river closes to invitations during winter. The new order alone cannot fix a shared opening.
+The clearest warning comes from **when the sixth neighbor moves in**. In the latest compatible completion at each of the three coastal villages before this revision, that happened within 16 seconds of the same first thaw. All three started four people with two beds, 8 food and 6 logs. Two houses and an invitation lead to six settled. The river closes to invitations during winter. The new order alone cannot fix a shared opening.
 
 | Village | Six housed | Ten housed | Finish | Ice fishing orders with a safe forecast |
 | --- | ---: | ---: | ---: | ---: |
@@ -57,6 +57,16 @@ The benefit depends on a completed Pointe save on this device when ordering. Aft
 **Independent browser play on `eeb3319` / `4DD2E734EC73`.** Starting from a restored Pointe victory, the evaluator found the skiff, fished both coves, canceled a fishing order by mistake and reissued it. Sending 22 food from a stock of 30 would drop the forecast from two safe nights to zero. They backed out, reconsidered and sent it. They watched the boat turn at normal speed, skipped to delivery, bridged before choosing any mill, and used upland logs and a gristmill to reach freeze with 22 food, 18 logs and four safe nights. Starting directly, they instead spent the first six logs on a water sawmill. Vigie separately checked cancellation and refund at normal speed, and Castor verified offline transfer and both assisted wins. Keep the exchange for human evaluation.
 
 **Where that same playtest failed.** The onward button looked like a caption. The evaluator tapped the sailing ship first. They also saw the same sawmill and two-house opening in the parish and at Pointe. Revise the invitation and bring the choice between trade and housing forward. The evaluator did not play the other villages to completion or assess the audio. No human has judged this route yet.
+
+### One revision on the way to the falls
+
+On `30904d9` / `C4604E9BF5B1`, the invitation names the destination on a gold travel button. At Pointe the storm left 4 logs, 4 planks and 3 stone alongside the usual 8 food. A house shelters the other two founders. A wharf at West cove opens trade while giving up the best fishing site. Either spends all four planks. You can still hold them for the quarry. Existing settlements keep their original starts.
+
+Castor compared the same three scripted strategies at five decision intervals (1, 4, 8, 12 and 16 seconds). The first boat left before freeze in 4 of 15 baseline runs and 8 of 15 revised runs. With six starting stone, 12 got out early, but Vigie found a way to send repairs in 148 seconds without quarrying or trading. **Keep three stone.** This covers half a repair cargo. In the revised runs every village still faced winter. The [coast checks](../Browser/headland-checks.mjs) cover the two purchases, the stone requirement, a route using neither quarry nor wharf for two food shipments, and recovery of the original starting stock on replay.
+
+**Is the first purchase obvious?** We tried the same west trade plan twice, changing only the first order. Buying the wharf first sent repairs before freeze at 1- and 4-second decision intervals. The house first did better at 8 and 12 seconds. Both sent at 256 seconds with a 16-second interval. Neither plan cost a hard winter night. Timing matters enough to reverse the result, so avoid teaching either purchase as the right answer. A risk remains that players experience that sensitivity as arbitrary.
+
+At 375 × 630 Castor placed the west wharf, restarted the isolated settlement and placed a sheltered house instead. Both previews showed the cost and both spent exactly four planks. A restored victory led to the new island offer at the falls. Human interest in that trip is still open.
 
 ## What to reuse
 

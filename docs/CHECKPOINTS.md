@@ -6,6 +6,8 @@ At 402 × 681, Castor started all seven villages in an isolated browser and conf
 
 The same journey now includes a [return visit from the islanders](CAMPAIGN_REVIEW.md) on build `4DD2E734EC73`. Castor followed the Pointe ending into Sault offline, traded planks through the landing, removed the test Pointe save and reloaded mid-trip. The raft launched with the same receipt. A separate assisted browser run used food and kept two fishing piers. Direct entry without Pointe offered no exchange even with enough planks. Village orders came from the checked routes, while the exchanges used the visible controls.
 
+On `C4604E9BF5B1`, the invitation to travel has a gold button and Pointe starts with four salvaged planks. At phone width Castor bought a wharf and, on restarting, a sheltered house. Each used all four planks. The journey check on this build passed an unavailable save at departure, recovery from backup, a trade into an existing Sault settlement and a reload with the cargo in transit. The [campaign review](CAMPAIGN_REVIEW.md) separates the scripted comparison from independent play.
+
 # Outcome278 — La Seigneurie
 
 January 1 · [La Seigneurie](http://127.0.0.1:5180/seasons/?level=seigneury) · browser `89730A95FDAC`. Jean and Marie can settle two of four craft households. Pick their lots, prepare for four cold nights and haul enough stone to join both banks.

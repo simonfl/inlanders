@@ -1,6 +1,6 @@
 # Les Habitants — roadmap
 
-**January 2 · [The river journey](CAMPAIGN_REVIEW.md).** Put the parish after Two shores, keep the Cape as a longer side charter, and lead from a rescue in the snow into winter hauling. Keep every stop open. Test whether sending aid at Pointe can earn a useful choice at the falls. The [current experiment](NEXT_CHUNKS.md) takes priority over the older entries. Hold a new resource and workshop until we see which existing decision needs them.
+**January 2 · [The river journey](CAMPAIGN_REVIEW.md).** Put the parish after Two shores, keep the Cape as a longer side charter, and lead from a rescue in the snow into winter hauling. Keep every stop open. Pointe now starts with a choice between shelter and trade. Sending both boats earns one trade at the falls. In independent play this changed which mill came first. Hold a new resource and workshop until we see which existing decision needs them. Drop the proposed iron runners because they dilute the Voyageurs' advantage and ease winter further. The [current experiment](NEXT_CHUNKS.md) takes priority over older entries.
 
 **January 1 · La Seigneurie.** Keep the four households and the choice of two. Simon played twice with different pairs, enjoyed choosing, wanted to know what the families do sooner and found winter a little easy. Revise the offer and the cost of preparing for the crossing together. Test whether a player can predict and use a family advantage before adding more land, households or seasons.
 
