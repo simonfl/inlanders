@@ -9,6 +9,7 @@ export type StopMeta = {
   title: string
   short: string
   detail: string
+  invitation: string
   storage: string
   unlocks: string
   ruleNote?: string
@@ -26,8 +27,9 @@ export const campaignStops: readonly StopMeta[] = [
     title: 'Two shores',
     short: 'Two shores',
     detail: 'Share supper after the first thaw.',
+    invitation: 'From hand fishing to a working pier',
     storage: 'inlanders-year-11',
-    unlocks: 'Seasons · Clay oven · Sawmill · Timber bridge',
+    unlocks: 'Pier · Wood yard · Sawmill · Clay oven',
   },
   {
     id: 4,
@@ -35,9 +37,10 @@ export const campaignStops: readonly StopMeta[] = [
     kind: 'route',
     title: 'The long lots',
     short: 'Long lots',
-    detail: 'Build and charter a river parish.',
+    detail: 'Choose two goals from baking, trade and warmth.',
+    invitation: 'Clear woods for a bakery or quarry stone for a wharf?',
     storage: 'inlanders-lots-2',
-    unlocks: 'Auto-saw · Stone quarry · Granary · Windbreak woods · Trade wharf',
+    unlocks: 'Auto-saw · Quarry · Windbreaks · Trade wharf',
   },
   {
     id: 5,
@@ -46,8 +49,9 @@ export const campaignStops: readonly StopMeta[] = [
     title: 'Pointe-aux-Roches',
     short: 'Pointe-aux-Roches',
     detail: 'Send two relief boats to Île aux Pommiers.',
+    invitation: 'Spend the salvaged planks on a house or a wharf?',
     storage: 'inlanders-headland-2',
-    unlocks: 'Salvaged planks & stone · Contested coves · Staged relief',
+    unlocks: 'Salvaged planks · Contested coves · Relief boats',
   },
   {
     id: 6,
@@ -56,8 +60,9 @@ export const campaignStops: readonly StopMeta[] = [
     title: 'Sault-au-Moulin',
     short: 'Sault-au-Moulin',
     detail: 'Harness the falls and launch a convoy.',
+    invitation: 'One wheel at the falls. Saw logs or grind grain?',
     storage: 'inlanders-rapids-1',
-    unlocks: 'Waterfall mill (saw or grist) · Gorge portage bridge',
+    unlocks: 'Water sawmill or gristmill · Gorge bridge',
   },
   {
     id: 3,
@@ -66,9 +71,10 @@ export const campaignStops: readonly StopMeta[] = [
     title: 'The winter road',
     short: 'Winter road',
     detail: 'Break snowdrifts and bring four travelers home.',
+    invitation: 'Bring four travelers home on foot or by sled.',
     storage: 'inlanders-road-3',
-    unlocks: 'Freight sleds · Drift clearing · Outpost heat relief',
-    ruleNote: 'All-winter interlude · food & logs only, no summer building',
+    unlocks: 'Sleds · Snowdrifts · Outpost fires',
+    ruleNote: 'Winter only · Food and logs',
   },
   {
     id: 'seigneury',
@@ -76,9 +82,10 @@ export const campaignStops: readonly StopMeta[] = [
     kind: 'route',
     title: 'La Seigneurie',
     short: 'La Seigneurie',
-    detail: 'Choose two craft households and cross the winter ice.',
+    detail: 'Settle craft families and bridge the river.',
+    invitation: 'Which two families will settle beside the ice?',
     storage: 'inlanders-seigneury-2',
-    unlocks: 'Named craft families (4 choose 2) · Site wishes · Ice-sled highway',
+    unlocks: 'Choose 2 of 4 families · Favored lots · Ice sleds',
   },
   {
     id: 2,
@@ -86,9 +93,9 @@ export const campaignStops: readonly StopMeta[] = [
     title: 'Cap aux Pins',
     short: 'Cap aux Pins',
     detail: 'Clear a wooded cape for the bell tower.',
+    invitation: 'Which trees will you spare for the bell tower?',
     storage: 'inlanders-cap-3',
-    unlocks: 'Quarry shoring · Woodlot clearing · Eight-hand bell hoist',
-    ruleNote: 'Optional bell charter · recommended after Two shores',
+    unlocks: 'Quarry shoring · Clearable lots · Bell hoist',
     recommendedAfter: 1,
   },
 ] as const

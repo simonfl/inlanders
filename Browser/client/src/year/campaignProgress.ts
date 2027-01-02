@@ -3,7 +3,7 @@ import { nextChapter, stopMeta, type ChapterId, type StopMeta } from './levels.t
 import { fresh, season, seasons, year } from './game.ts'
 import { describe, previousGatherings } from './gatherings.ts'
 import { roadDay, openOutpostCount } from './winterRoad.ts'
-import { lotHoused, lotPillarsDone, lotSeason, lotSeasons, lotYear } from './longLots.ts'
+import { lotFrozen, lotHoused, lotPillars, lotSeason, lotSeasons, lotYear } from './longLots.ts'
 import { islandStamp } from './headland.ts'
 import { convoyName, islandVisitJob } from './rapids.ts'
 import { familiesMeta, seigBookedCount, seigQty, seigSeason, seigSeasons, seigYear } from './seigneury.ts'
@@ -23,7 +23,8 @@ export type ChapterSummary = {
   badge: string
   stamp: string
   hint?: string
-  islandTradeUnused?: boolean
+  // When Sault can receive the visit, conditional on a completed Pointe save.
+  islandTradeWindow?: 'open' | 'thaw' | 'replay'
   revision: number
 }
 
@@ -123,19 +124,20 @@ export function readStop(stop: StopMeta): ChapterSummary {
   // Levels 4, 5, 6 (longLots engine)
   const restored = openLotsSave(stop.id).value
   const g = restored?.candidate, rev = restored?.saved.revision ?? 0
-  if (stop.id === 5 && !g?.celebrated) base.hint = 'Send both boats to earn a trade at the falls.'
-  if (stop.id === 6 && g && !g.celebrated) {
-    if (g.islandVisit) base.hint = 'Bridge stone delivered by Île aux Pommiers.'
-    else if (islandVisitJob(g)) base.hint = 'Island boat on its way.'
+  if (stop.id === 5 && !g?.celebrated) base.hint = 'Reward · One island trade at the falls.'
+  if (stop.id === 6) {
+    if (g?.islandVisit) base.hint = 'Bridge stone delivered by Île aux Pommiers.'
+    else if (g && islandVisitJob(g)) base.hint = 'Island boat on its way.'
+    else base.islandTradeWindow = g?.celebrated ? 'replay' : g && lotFrozen(g) ? 'thaw' : 'open'
   }
   if (g?.celebrated) {
     if (stop.id === 4) {
-      const pillars = g.arrival?.pillars.length ?? lotPillarsDone(g)
+      const earned = lotPillars(g).filter(p => g.arrival ? g.arrival.pillars.includes(p.key) : p.done)
       return {
         ...base,
         state: 'done',
         badge: 'Chartered',
-        stamp: 'La Fête des Côtes · ' + pillars + '/3 pillars',
+        stamp: earned.map(p => p.name).join(' · '),
         revision: rev,
       }
     }
@@ -156,7 +158,6 @@ export function readStop(stop: StopMeta): ChapterSummary {
       state: 'done',
       badge: 'Launched',
       stamp: mill + ' · ' + convoy,
-      islandTradeUnused: !g.islandVisit && !islandVisitJob(g),
       hint: other,
       revision: rev,
     }
@@ -190,7 +191,7 @@ export function nextDestination(
     const stop = read(id)
     if (stop.state !== 'done') return stop
     // A new settlement at the falls can use the just-earned trade.
-    if (offerReturn && current === 5 && id === 6 && stop.islandTradeUnused) return stop
+    if (offerReturn && current === 5 && id === 6 && stop.islandTradeWindow === 'replay') return stop
     id = nextChapter(id)
   }
 }

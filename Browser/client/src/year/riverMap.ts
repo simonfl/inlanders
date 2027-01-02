@@ -72,63 +72,30 @@ function riverValleySvg() {
 function chooseHeroTarget(summaries: ChapterSummary[], recent: ChapterId | null) {
   const byId = new Map(summaries.map(s => [s.id, s]))
   const routeSummaries = routeStops.map(s => byId.get(s.id)!)
+  const play = (target: ChapterSummary, start = 'Settle ') => {
+    const resume = target.state === 'active'
+    const step = resume ? target.stamp : 'Chapter ' + target.routeStep
+    const label = (resume ? 'Continue ' : start) + target.title
+    const trade = byId.get(5)!.state === 'done' && target.islandTradeWindow
+    if (trade === 'open') return { target, label, sub: step + ' · Island trade at Basin landing' }
+    if (trade === 'thaw') return { target, label, sub: step + ' · Island trade at thaw' }
+    const sub = resume ? target.badge + ' · ' + step : step + ' · ' + stopMeta(target.id).invitation
+    return { target, label, sub }
+  }
 
   if (recent) {
     const last = byId.get(recent)
-    if (last?.state === 'active') {
-      return {
-        target: last,
-        label: 'Continue ' + last.title,
-        sub: last.badge + ' · ' + last.stamp,
-      }
-    }
+    if (last?.state === 'active') return play(last)
     if (last?.state === 'done') {
       const next = nextDestination(last.id, { read: id => byId.get(id)! })
-      if (next) {
-        if (next.state === 'active') {
-          return {
-            target: next,
-            label: 'Continue ' + next.title,
-            sub: next.badge + ' · ' + next.stamp,
-          }
-        }
-        if (next.state === 'unsettled') {
-          return {
-            target: next,
-            label: 'Next · ' + next.title,
-            sub: 'Chapter ' + next.routeStep + ' · ' + next.unlocks,
-          }
-        }
-      }
+      if (next) return play(next, 'Next · ')
     }
   }
 
-  const activeRoute = routeSummaries.find(s => s.state === 'active')
-  if (activeRoute) {
-    return {
-      target: activeRoute,
-      label: 'Continue ' + activeRoute.title,
-      sub: activeRoute.badge + ' · ' + activeRoute.stamp,
-    }
-  }
-
-  const activeSide = summaries.find(s => s.kind === 'side' && s.state === 'active')
-  if (activeSide) {
-    return {
-      target: activeSide,
-      label: 'Continue ' + activeSide.title,
-      sub: activeSide.badge + ' · ' + activeSide.stamp,
-    }
-  }
-
-  const nextUnsettled = routeSummaries.find(s => s.state === 'unsettled')
-  if (nextUnsettled) {
-    return {
-      target: nextUnsettled,
-      label: 'Settle ' + nextUnsettled.title,
-      sub: 'Chapter ' + nextUnsettled.routeStep + ' · ' + nextUnsettled.unlocks,
-    }
-  }
+  const pending = routeSummaries.find(s => s.state === 'active')
+    ?? summaries.find(s => s.kind === 'side' && s.state === 'active')
+    ?? routeSummaries.find(s => s.state === 'unsettled')
+  if (pending) return play(pending)
 
   const latest = (recent ? byId.get(recent) : undefined) ?? routeSummaries[routeSummaries.length - 1]
   return {
@@ -142,9 +109,12 @@ function renderMap(root: Element, build: string) {
   const summaries = campaignStops.map(readStop)
   const byId = new Map(summaries.map(s => [s.id, s]))
   const falls = byId.get(6)!
-  if (byId.get(5)!.state === 'done') {
-    if (falls.islandTradeUnused) falls.hint = 'New settlement · Try the island trade from Pointe.'
-    else if (!falls.hint) falls.hint = 'Earned at Pointe · Trade once at Basin landing.'
+  if (byId.get(5)!.state === 'done' && falls.islandTradeWindow) {
+    falls.hint = {
+      open: 'Earned at Pointe · Trade once at Basin landing.',
+      thaw: 'Island trade at thaw · See offers at Basin landing.',
+      replay: 'Story & replay · Start anew for the island trade.',
+    }[falls.islandTradeWindow]
   }
   const routeSummaries = routeStops.map(s => byId.get(s.id)!)
   const sideSummaries = sideStops.map(s => byId.get(s.id)!)
@@ -200,9 +170,9 @@ function renderMap(root: Element, build: string) {
                 <span class="card-badge ${s.state}">${s.state === 'done' ? '✓ ' : ''}${s.badge}</span>
               </div>
               <h2>${s.title}</h2>
-              <p class="card-detail">${s.detail}</p>
+              ${s.state !== 'done' ? `<p class="card-detail">${s.detail}</p>` : ''}
               <p class="card-unlock"><b>New here:</b> ${s.unlocks}</p>
-              ${s.ruleNote ? `<p class="card-rule">${s.ruleNote}</p>` : ''}
+              ${s.ruleNote && s.state !== 'done' ? `<p class="card-rule">${s.ruleNote}</p>` : ''}
               ${s.stamp ? `<p class="card-stamp">${s.stamp}</p>` : ''}
               ${s.hint ? `<p class="card-hint">${s.hint}</p>` : ''}
             </button>`
@@ -211,17 +181,17 @@ function renderMap(root: Element, build: string) {
       </section>
 
       <section class="side-section" aria-label="Optional side charter">
-        <div class="side-heading">Optional Side Charter · Play any time</div>
+        <div class="side-heading">Optional · Try after Two shores</div>
         ${sideSummaries
           .map(
             s => `<button class="chapter-card side-card ${s.state}${recent === s.id ? ' recent' : ''}" data-open-level="${s.id}">
               <div class="side-main">
                 <div class="card-head">
-                  <span class="card-num">★ Side charter · Recommended after Two shores</span>
+                  <span class="card-num">★ Bell charter</span>
                   <span class="card-badge ${s.state}">${s.state === 'done' ? '✓ ' : ''}${s.badge}</span>
                 </div>
                 <h2>${s.title}</h2>
-                <p class="card-detail">${s.detail}</p>
+                ${s.state !== 'done' ? `<p class="card-detail">${s.detail}</p>` : ''}
                 <p class="card-unlock"><b>Adds:</b> ${s.unlocks}</p>
                 ${s.stamp ? `<p class="card-stamp">${s.stamp}</p>` : ''}
               </div>

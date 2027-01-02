@@ -31,6 +31,8 @@ export async function checkJourney({ url, call, value, wait, click, menuItem }) 
   assert.equal(await value('localStorage.length'), 0, 'Journey checks need a disposable empty profile')
   assert.deepEqual(await value('inlandersMap.summary().map(s => s.id)'), [1, 4, 5, 6, 3, 'seigneury', 2])
   assert.equal(await value('inlandersMap.heroTarget()'), 1)
+  const hero = 'document.querySelector(".hero-btn").innerText'
+  assert.match(await value(hero), /hand fishing/)
 
   // A direct start must not let even a fully stocked settlement order the visit.
   const orders = rapidsRoute('watermill_raft', { islandDeal: 'islandPlanks' }).orders
@@ -71,6 +73,7 @@ export async function checkJourney({ url, call, value, wait, click, menuItem }) 
   await menuItem('St. Lawrence map')
   await wait('!!window.inlandersMap')
   assert.equal(await value('inlandersMap.heroTarget()'), 6)
+  assert.doesNotMatch(await value(hero), /Island trade/)
 
   // Read a valid backup even with a damaged primary. Then exercise the
   // actual celebration, including a failed write on the way out.
@@ -79,6 +82,7 @@ export async function checkJourney({ url, call, value, wait, click, menuItem }) 
   await call('Page.reload')
   await wait('window.inlandersMap?.summary().find(s => s.id === 5)?.state === "done"')
   assert.match(await value('inlandersMap.summary().find(s => s.id === 5).stamp'), /quay/)
+  assert.match(await value(hero), /Continue Sault-au-Moulin[\s\S]*Island trade at Basin landing/)
   const history = await call('Page.getNavigationHistory')
   const mapEntry = history.entries[history.currentIndex]
   await click('[data-map-level="5"]')
@@ -128,6 +132,7 @@ export async function checkJourney({ url, call, value, wait, click, menuItem }) 
   await call('Page.navigateToHistoryEntry', { entryId: mapEntry.id })
   await wait('window.inlandersMap?.summary().find(s => s.id === 5)?.state === "unsettled"')
   assert.match(await value('inlandersMap.summary().find(s => s.id === 6).hint'), /stone delivered/)
+  assert.doesNotMatch(await value(hero), /Island trade/)
   assert.equal(await value('document.querySelector(".map-tally b").textContent'), '0/6')
 
   // A winter bookmark restores an unused offer while its skiff is hidden.
@@ -138,9 +143,10 @@ export async function checkJourney({ url, call, value, wait, click, menuItem }) 
   })
   await value(`localStorage.setItem(${key},${JSON.stringify(reliefFixture(true))})
     localStorage.setItem(${JSON.stringify(stopMeta(6).storage)},${JSON.stringify(winter)})`)
-  const direct = new URL(url)
-  direct.searchParams.set('level', '6')
-  await call('Page.navigate', { url: direct.href })
+  await call('Page.reload')
+  await wait('window.inlandersMap?.summary().find(s => s.id === 6)?.islandTradeWindow === "thaw"')
+  assert.match(await value(hero), /Island trade at thaw/)
+  await click('.hero-btn')
   await wait('window.inlandersYear?.observe().time === 282')
   await wait('document.querySelector("#title")?.textContent.includes("Island boat at thaw")')
   await click('#actions button:first-child')
@@ -157,6 +163,7 @@ export async function checkJourney({ url, call, value, wait, click, menuItem }) 
     revision: 1, marks: [], events: [],
   })
   await value(`localStorage.setItem(${JSON.stringify(stopMeta(6).storage)},${JSON.stringify(tended)})`)
+  const direct = new URL(url)
   direct.searchParams.set('level', '5')
   await call('Page.navigate', { url: direct.href })
   await wait('document.querySelector(".gathering #onward")?.innerText.includes("Revisit Sault")')

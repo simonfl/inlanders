@@ -4,8 +4,10 @@ import { coastalPacing, reviewRun } from './campaign-review.mjs'
 import { fresh } from './client/src/year/game.ts'
 import { freshRoad } from './client/src/year/winterRoad.ts'
 import { reliefFixture } from './campaign-render.mjs'
-import { freshLots } from './client/src/year/longLots.ts'
-import { nextDestination } from './client/src/year/campaignProgress.ts'
+import { freshLots, lotReplay } from './client/src/year/longLots.ts'
+import { nextDestination, readStop } from './client/src/year/campaignProgress.ts'
+import { attempt } from './coast-review.mjs'
+import { rapidsRoute } from './rapids-routes.mjs'
 import { freshSeigneury, hearthSite, seigReplay, westPineSite } from './client/src/year/seigneury.ts'
 import {
   campaignStops, chapterUrl, lastPlayed, markPlayed, nextChapter, routeStops, stopMeta,
@@ -42,7 +44,7 @@ for (const current of [...ids, 2]) {
   }
 }
 const spent = id => ({ id, state: id === 6 ? 'done' : 'unsettled' })
-const unspent = id => ({ ...spent(id), islandTradeUnused: id === 6 })
+const unspent = id => ({ ...spent(id), islandTradeWindow: id === 6 ? 'replay' : undefined })
 assert.equal(nextDestination(5, { read: unspent, offerReturn: true }).id, 6)
 assert.equal(nextDestination(5, { read: spent, offerReturn: true }).id, 3)
 assert.equal(nextDestination(5, { read: unspent }).id, 3)
@@ -77,6 +79,34 @@ for (const [id, game, open] of stops) {
     data.set(wrong, raw)
     assert.equal(read().value, undefined, 'wrong map ' + id + ' in ' + other)
     data.delete(wrong)
+  }
+  data.clear()
+}
+
+// A charter records the pillars at the celebration. Tending can change the
+// buildings and the number of qualifying pillars afterwards.
+{
+  const { trace, finish } = attempt('parish', 'shared', 8, true)
+  const game = lotReplay(trace, finish)
+  assert.deepEqual(game.arrival.pillars, ['wharf', 'parish'])
+  delete game.plots[2].building
+  data.set(stopMeta(4).storage, record({ version: 1, base: game, orders: [] }, game))
+  assert.equal(readStop(stopMeta(4)).stamp, 'River Trade Wharf · Warm Parish')
+  data.clear()
+}
+
+// An earned offer must disappear as soon as the boat is paid for.
+{
+  const stop = stopMeta(6)
+  assert.equal(readStop(stop).islandTradeWindow, 'open')
+  const trace = rapidsRoute('watermill_raft', { islandDeal: 'islandPlanks' })
+  const order = trace.orders.find(o => o.action === 'islandPlanks')
+  for (const time of [order.time, order.time + 18]) {
+    const trip = { ...trace, orders: trace.orders.filter(o => o.time <= time) }
+    data.set(stop.storage, record(trip, lotReplay(trip, time)))
+    const visit = readStop(stop)
+    assert.equal(visit.islandTradeWindow, undefined)
+    assert.match(visit.hint, time === order.time ? /on its way/ : /stone delivered/)
   }
   data.clear()
 }
