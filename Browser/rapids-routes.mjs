@@ -24,7 +24,7 @@ import {
   rapidsSpanLot,
 } from './client/src/year/longLots.ts'
 
-export function rapidsRoute(mode, { sharedOpening = false, tradeSurplus = false } = {}) {
+export function rapidsRoute(mode, { sharedOpening = false, tradeSurplus = false, islandDeal = null, dualPier = false } = {}) {
   const pivot = mode === 'spring_raft'
   const allByBarge = mode === 'flour_trade' || mode === 'import_raft' || pivot
   const sendRaft = mode === 'watermill_raft' || mode === 'import_raft' || pivot
@@ -48,6 +48,12 @@ export function rapidsRoute(mode, { sharedOpening = false, tradeSurplus = false 
 
   let switched = false
   for (let t = 0; t < 1600 && !g.celebrated; t++) {
+    if (islandDeal && !g.islandVisit && !lotBusy(g, hearthLot)) {
+      act(hearthLot, islandDeal)
+    }
+    if (dualPier && !lotBuilt(g, 'wharf') && !g.plots[2].building && !lotBusy(g, 2) && lotBuilt(g, 'pier')) {
+      act(2, 'pier')
+    }
     // Welcome neighbors as soon as beds & food/flour allow
     if (g.population < 10 && lotBeds(g) >= g.population + 2) {
       act(hearthLot, 'inviteBread') || act(hearthLot, 'invite')
@@ -60,9 +66,11 @@ export function rapidsRoute(mode, { sharedOpening = false, tradeSurplus = false 
       if (!lotBuilt(g, 'pier') && !lotBusy(g, 1)) act(1, 'pier')
       if (!lotBuilt(g, 'waterMill') && !lotBusy(g, rapidsChuteLot)) act(rapidsChuteLot, 'waterMill')
       if (!lotBuilt(g, 'yard') && !lotBusy(g, 14) && lotBuilt(g, 'waterMill')) act(14, 'yard')
-      if (!lotBuilt(g, 'quarry') && !lotBusy(g, rapidsBluffLot) && lotBuilt(g, 'waterMill')) act(rapidsBluffLot, 'quarry')
+      if ((!islandDeal || lotBridgeBuilt(g)) && !lotBuilt(g, 'quarry') && !lotBusy(g, rapidsBluffLot) && lotBuilt(g, 'waterMill')) {
+        act(rapidsBluffLot, 'quarry')
+      }
       if (lotBuilt(g, 'quarry') && !g.plots[rapidsBluffLot].brace && g.stock.planks >= 10) act(rapidsBluffLot, 'brace')
-      if (!lotBridgeBuilt(g) && !lotBusy(g, rapidsSpanLot) && lotBuilt(g, 'quarry')) act(rapidsSpanLot, 'bridge')
+      if (!lotBridgeBuilt(g) && !lotBusy(g, rapidsSpanLot) && (islandDeal || lotBuilt(g, 'quarry'))) act(rapidsSpanLot, 'bridge')
       if (lotBeds(g) < 10) {
         for (const at of [4, 3, 10, 9]) {
           if (!g.plots[at].building && !lotBusy(g, at) && g.stock.planks >= 4 && (lotBridgeBuilt(g) || at < 8)) {
@@ -82,9 +90,9 @@ export function rapidsRoute(mode, { sharedOpening = false, tradeSurplus = false 
       if (!lotBuilt(g, 'field') && !lotBusy(g, 3)) act(3, 'field')
       if (!lotBuilt(g, 'gristMill') && !lotBusy(g, rapidsChuteLot)) act(rapidsChuteLot, 'gristMill')
       if (!allByBarge && !lotBuilt(g, 'mill') && !lotBusy(g, 4) && lotBuilt(g, 'gristMill')) act(4, 'mill')
-      if (!lotBuilt(g, 'wharf') && !lotBusy(g, 2) && (allByBarge || lotBuilt(g, 'mill'))) act(2, 'wharf')
+      if (!dualPier && !lotBuilt(g, 'wharf') && !lotBusy(g, 2) && (allByBarge || lotBuilt(g, 'mill'))) act(2, 'wharf')
       const buyRaft = sendRaft && (!pivot || lotHoused(g) >= 10)
-      const imports = allByBarge ? (buyRaft ? 5 : 3) : 1
+      const imports = Math.max(0, (allByBarge ? (buyRaft ? 5 : 3) : 1) - (islandDeal === 'islandFood' ? 1 : 0))
       if (lotBuilt(g, 'wharf') && g.tradesDone < imports && g.stock.food >= 20) act(2, 'tradeFood')
       // Selling spare planks helps only if the mill leaves logs for the canoes.
       if (tradeSurplus && lotHoused(g) >= 10 && g.tradesDone === 1 && !lotBusy(g, 2)) {

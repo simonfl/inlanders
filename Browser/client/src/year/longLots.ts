@@ -153,11 +153,13 @@ export type ReliefAction = 'sendProvisions' | 'sendRepairs'
 export type ReliefBoat = { action: ReliefAction; time: number; cargo: LotGoods }
 export type ConvoyAction = 'sendTimberRaft' | 'sendFlourCanoes'
 export type ConvoyLaunch = { action: ConvoyAction; time: number; cargo: LotGoods; mill?: 'waterMill' | 'gristMill' }
+export type IslandReturnAction = 'islandPlanks' | 'islandFood'
 export type TradeAction = 'tradePlanks' | 'tradeLogs' | 'tradeStone' | 'tradeFood'
 
 export type LotAction =
   | ReliefAction
   | ConvoyAction
+  | IslandReturnAction
   | LotBuilding
   | 'cut'
   | 'clear'
@@ -239,6 +241,7 @@ export type LotGame = {
   rapidsRules?: 2
   boats?: ReliefBoat[]
   convoy?: ConvoyLaunch
+  islandVisit?: IslandReturnAction
   time: number
   stock: Record<LotResource, number>
   plots: LotPlot[]
@@ -308,6 +311,14 @@ export function isRapids(g: LotGame) {
 
 export function isConvoy(action: LotAction): action is ConvoyAction {
   return action === 'sendTimberRaft' || action === 'sendFlourCanoes'
+}
+
+export function isIslandReturn(action: LotAction): action is IslandReturnAction {
+  return action === 'islandPlanks' || action === 'islandFood'
+}
+
+export function islandReturnGain(action: IslandReturnAction): LotGoods {
+  return action === 'islandPlanks' ? { stone: 4, food: 12 } : { stone: 4, planks: 6 }
 }
 
 export function isUpperPlateau(at: number) {
@@ -780,6 +791,8 @@ export function lotPrice(action: LotAction, g: LotGame, at: number): LotGoods {
   if (action === 'sendRepairs') return g.boats?.length ? { planks: 12, stone: 15 } : { planks: 8, stone: 6 }
   if (action === 'sendTimberRaft') return { planks: 16, stone: 12, logs: 10 }
   if (action === 'sendFlourCanoes') return { food: 36, grain: 16, logs: 8 }
+  if (action === 'islandPlanks') return { planks: 6 }
+  if (action === 'islandFood') return { food: 22 }
   if (action in lotPlans) return { ...lotPlans[action as LotBuilding].cost }
   if (action === 'saw') return { logs: 2 }
   if (action === 'invite') return { food: 6 }
@@ -814,6 +827,7 @@ export function lotOptions(g: LotGame, at: number): LotAction[] {
       if (lotBuilt(g, 'oven') || lotBuilt(g, 'gristMill')) acts.push('inviteBread')
     }
     if (g.boats && !g.celebrated) acts.push('sendProvisions', 'sendRepairs')
+    if (isRapids(g) && !g.celebrated && !g.islandVisit && !j) acts.push('islandPlanks', 'islandFood')
     if (j && j.kind !== 'auto') acts.push('cancel')
     else if (needsDriftwoodFallback(g)) acts.push('driftwood')
     return acts
@@ -922,9 +936,10 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
   if ((action === 'mill' || action === 'hall' || action === 'wharf') && (lotBuilt(g, action) || g.jobs.some(j => j.plan === action))) {
     return 'Already built'
   }
-  if (isTrade(action)) {
+  if (isTrade(action) || isIslandReturn(action)) {
+    const walk = at === hearthLot ? 2 : lotWalk(g, at)
     if (lotFrozen(g)) return 'River frozen until spring'
-    if (280 - lotDay(g) < lotWalk(g, at) + 14) return 'Too late to load before freeze'
+    if (280 - lotDay(g) < walk + 14) return 'Too late to load before freeze'
     if (g.hunger || g.cold) return 'Meet urgent needs first'
   }
   if (action !== 'invite' && action !== 'inviteBread' && action !== 'charter' && !isRelief(action) && !isConvoy(action) && lotAvailable(g) === 0) {
@@ -935,7 +950,7 @@ export function lotIssue(g: LotGame, o: LotOrder): string | null {
     const missing = n - g.stock[k as LotResource]
     if (missing > 0) return 'Need ' + lotQty(missing, 'more ' + k)
   }
-  if ((isRelief(action) || isConvoy(action)) && g.stock.food - (cost.food ?? 0) < g.population) {
+  if ((isRelief(action) || isConvoy(action) || action === 'islandFood') && g.stock.food - (cost.food ?? 0) < g.population) {
     return 'Keep ' + g.population + ' food for neighbors'
   }
   if (s.terrain === 'woods' && p.cleared && action === 'yard') return 'Woods already cleared'
@@ -1038,6 +1053,10 @@ export function lotApply(g: LotGame, o: LotOrder): boolean {
   } else if (action === 'saw') {
     const water = p.building === 'waterMill'
     startJob(g, at, 'manual', water ? 'Water sawing' : 'Sawing', 'saw', water ? wheelWork.waterMill : 14, { logs: 2 }, { planks: water ? 6 : 4 })
+  } else if (isIslandReturn(action)) {
+    const gain = islandReturnGain(action)
+    startJob(g, at, 'trade', 'Loading island boat', 'paddle', 14, lotPrice(action, g, at), gain)
+    note(g, 'Loading Île aux Pommiers boat at ' + lotSitesFor(g)[at].name)
   } else if (isTrade(action)) {
     const gain = lotTradeReturn(action)
     startJob(g, at, 'trade', 'Loading river barge', 'paddle', 14, lotPrice(action, g, at), gain)
@@ -1090,8 +1109,13 @@ function finishJob(g: LotGame, j: LotJob) {
     return
   }
   if (j.kind === 'trade') {
-    g.tradesDone++
     const got = Object.entries(j.gain).map(([k, n]) => '+' + lotQty(n, k)).join(' ')
+    if (j.what === 'Loading island boat') {
+      g.islandVisit = j.cost.planks ? 'islandPlanks' : 'islandFood'
+      note(g, 'Île aux Pommiers boat landed (' + got + ')')
+      return
+    }
+    g.tradesDone++
     note(g, 'River barge settled (' + got + ') · ' + g.tradesDone + ' shipments')
     return
   }
@@ -1215,7 +1239,7 @@ export function lotTick(g: LotGame) {
     g.parishNights = 0
     g.catchLeft = 0
     for (const j of [...g.jobs]) {
-      if (['Fishing', 'Harvesting', 'Loading river barge'].includes(j.what) && j.age < j.walk + j.work) {
+      if (['Fishing', 'Harvesting', 'Loading river barge', 'Loading island boat'].includes(j.what) && j.age < j.walk + j.work) {
         if (j.kind === 'trade') change(g, j.cost, 1)
         g.jobs.splice(g.jobs.indexOf(j), 1)
       }

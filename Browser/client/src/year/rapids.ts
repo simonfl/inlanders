@@ -1,6 +1,7 @@
 // Player-facing summaries for Sault-au-Moulin (Level 6) read directly from the live rules.
 import {
   hearthLot,
+  islandReturnGain,
   lotApply,
   lotBeds,
   lotBridgeBuilt,
@@ -23,6 +24,7 @@ import {
   rapidsSpanLot,
   wheelWait,
   type ConvoyAction,
+  type IslandReturnAction,
   type LotGame,
   type LotJob,
   type LotGoods,
@@ -33,6 +35,32 @@ import { canWelcome, goodsText, jobLabel } from './headland.ts'
 export const upriverVillage = "Saint-Roch-d'en-Haut"
 export const rapidsEnding = 'La Traversée du Sault'
 export const convoyChoices: ConvoyAction[] = ['sendTimberRaft', 'sendFlourCanoes']
+export const islandReturnChoices: IslandReturnAction[] = ['islandPlanks', 'islandFood']
+
+export function islandReturnName(action: IslandReturnAction) {
+  return action === 'islandPlanks' ? 'Send 6 planks' : 'Send 22 food'
+}
+
+export function islandVisitJob(g: LotGame) {
+  return g.jobs.find(j => j.at === hearthLot && j.what === 'Loading island boat')
+}
+
+export function islandReturnOffer(g: LotGame, action: IslandReturnAction) {
+  const cost = lotPrice(action, g, hearthLot)
+  const gain = islandReturnGain(action)
+  const issue = lotIssue(g, { at: hearthLot, action })
+  const required: LotGoods = action === 'islandFood' ? { ...cost, food: (cost.food ?? 0) + g.population } : cost
+  const progress = Object.entries(required)
+    .filter(([, n]) => (n ?? 0) > 0)
+    .map(([k, n]) => g.stock[k as LotResource] + '/' + n + ' ' + k)
+  return { cost, gain, issue, detail: progress.join(' · ') }
+}
+
+export function islandReturnForecast(g: LotGame, action: IslandReturnAction) {
+  const loaded = structuredClone(g)
+  if (!lotApply(loaded, { at: hearthLot, action })) return null
+  return { stock: loaded.stock, before: lotWinterForecast(g), after: lotWinterForecast(loaded) }
+}
 
 export function convoyName(action: ConvoyAction) {
   return action === 'sendTimberRaft' ? 'Timber & stone raft' : 'Flour & provision canoes'
@@ -162,13 +190,16 @@ export function launchOptions(g: LotGame) {
 
 // Link back to the real workplace. A shortcut never places an order or
 // changes the mill's standing instructions on the player's behalf.
-export function convoyWork(g: LotGame) {
+export function convoyWork(g: LotGame, islandEligible = false) {
   if (g.celebrated || lotFrozen(g) || g.hunger || g.cold) return
   const wharf = g.plots.findIndex(p => p.building === 'wharf')
   if (!lotBridgeBuilt(g)) {
     if (lotBusy(g, rapidsSpanLot)?.plan === 'bridge') return
     if (lotWaterMillType(g) !== 'gristMill' || g.stock.stone >= 4) return
     if (wharf !== -1) return { at: wharf, label: 'Wharf trades', detail: 'Trade food for bridge supplies.' }
+    if (islandEligible && !g.islandVisit && !islandVisitJob(g)) {
+      return { at: hearthLot, label: 'Basin landing', detail: 'Call Île aux Pommiers for bridge supplies.' }
+    }
     const quay = lotSitesFor(g).findIndex(s => s.naturalQuay)
     if (g.logQuay && quay !== -1 && !g.plots[quay].building && !lotBusy(g, quay)) {
       return { at: quay, label: 'East quay', detail: 'A log wharf can supply the bridge.' }
@@ -254,9 +285,10 @@ export function rapidsStory(g: LotGame) {
     ? '“We laid your planks across the new stone piers. This morning the children walked to their cousins’ house with dry feet.”'
     : '“We lit the oven with your wood. By dusk there was a warm loaf on every table along our shore.”'
   const vessel = c.action === 'sendTimberRaft' ? 'Raft' : 'Canoes'
+  const visitNote = g.islandVisit ? ' · Île aux Pommiers boat' : ''
   return '<p class="river-letter">' + quote + '</p><p class="sender">From ' + upriverVillage + '</p>' +
     '<p><b>' + vessel + '</b> · ' + goodsText(c.cargo) + '</p>' +
     '<p class="fine">At Sault-au-Moulin · ' + millLabel + ' · ' + a.population + ' neighbors · ' +
     lotQty(a.woodsKept, 'woodlots') + ' kept · ' + lotQty(a.trades, 'barge shipments') +
-    ' · ' + a.breadBaked + ' flour &amp; bread · ' + lotQty(a.warmWinters, 'warm winters') + '</p>'
+    visitNote + ' · ' + a.breadBaked + ' flour &amp; bread · ' + lotQty(a.warmWinters, 'warm winters') + '</p>'
 }

@@ -8,6 +8,8 @@ import {
   cancelStopsSaw,
   freshLots,
   hearthLot,
+  isIslandReturn,
+  islandReturnGain,
   lotAdvance,
   lotApply,
   lotBridgePreview,
@@ -45,6 +47,11 @@ import {
   convoyOffer,
   convoyRisk,
   convoyWork,
+  islandReturnChoices,
+  islandReturnForecast,
+  islandReturnName,
+  islandReturnOffer,
+  islandVisitJob,
   launchOptions,
   rapidsOutcome,
   rapidsStages,
@@ -558,6 +565,136 @@ for (const mill of ['gristMill', 'waterMill']) {
     assert(offer.issue !== null)
     assert(offer.detail.length > 0)
   }
+}
+
+// 5b. Paid Île aux Pommiers return visit (Pointe -> Sault): prices, home reserve,
+// exact 2s+14s freeze cutoff, loaded-at-freeze delivery, abort refund, cancel/switch,
+// simultaneous convoy safety, no tradesDone inflation, and counterfactual routes.
+{
+  const g = freshLots('rapids')
+  assert.equal(g.islandVisit, undefined, 'Fresh rapids omits islandVisit for legacy checksum parity')
+  assert.deepEqual(islandReturnChoices, ['islandPlanks', 'islandFood'])
+  assert.equal(islandReturnName('islandPlanks'), 'Send 6 planks')
+  assert.equal(islandReturnName('islandFood'), 'Send 22 food')
+  assert(isIslandReturn('islandPlanks') && isIslandReturn('islandFood') && !isIslandReturn('tradeFood'))
+  assert.deepEqual(lotPrice('islandPlanks', g, hearthLot), { planks: 6 })
+  assert.deepEqual(lotPrice('islandFood', g, hearthLot), { food: 22 })
+  assert.deepEqual(islandReturnGain('islandPlanks'), { stone: 4, food: 12 })
+  assert.deepEqual(islandReturnGain('islandFood'), { stone: 4, planks: 6 })
+  assert(lotOptions(g, hearthLot).includes('islandPlanks'))
+  assert(lotOptions(g, hearthLot).includes('islandFood'))
+  assert(!lotOptions(freshLots(false), hearthLot).includes('islandPlanks'), 'Only Sault offers the return boat')
+  assert(!lotOptions(freshLots('headland'), hearthLot).includes('islandFood'), 'Pointe does not offer the Sault return boat')
+
+  // Food reserve guard: keep >= population food at home
+  g.stock.food = 25 // pop 4 -> needs 26
+  assert.match(lotIssue(g, { at: hearthLot, action: 'islandFood' }) ?? '', /Keep 4 food/)
+  assert.equal(islandReturnOffer(g, 'islandFood').detail, '25/26 food')
+  g.stock.food = 26
+  assert.equal(lotIssue(g, { at: hearthLot, action: 'islandFood' }), null)
+  const fc = islandReturnForecast(g, 'islandFood')
+  assert(fc !== null && fc.stock.food === 4)
+  assert.equal(g.stock.food, 26, 'Forecast does not mutate live stores')
+
+  // Cancel mid-voyage refunds 100% and lets player switch to the other offer; busy hearth blocks duplicate orders
+  g.stock.planks = 6
+  assert(lotApply(g, { at: hearthLot, action: 'islandPlanks' }))
+  const job = islandVisitJob(g)
+  assert(job && job.walk === 2 && job.work === 14 && job.kind === 'trade')
+  assert.equal(g.stock.planks, 0)
+  assert(!lotOptions(g, hearthLot).includes('islandPlanks'), 'Busy hearth rejects second visit')
+  assert(!lotOptions(g, hearthLot).includes('islandFood'), 'Busy hearth rejects second visit')
+  assert(!lotOptions(g, hearthLot).includes('driftwood'), 'Busy hearth blocks driftwood')
+  assert(lotApply(g, { at: hearthLot, action: 'cancel' }))
+  assert.equal(g.stock.planks, 6, 'Cancel refunds planks')
+  assert.equal(g.islandVisit, undefined, 'Cancel keeps visit available')
+  assert.equal(islandVisitJob(g), undefined)
+
+  // Switch to islandFood, complete 18s round-trip -> sets islandVisit, does NOT inflate tradesDone
+  assert(lotApply(g, { at: hearthLot, action: 'islandFood' }))
+  lotAdvance(g, 18)
+  assert.equal(g.islandVisit, 'islandFood')
+  assert.equal(g.tradesDone, 0, 'Return visit stays separate from regular wharf barge count')
+  assert.equal(g.stock.stone, 4)
+  assert.equal(g.stock.planks, 12)
+  assert(!lotOptions(g, hearthLot).includes('islandPlanks'), 'One visit per Sault settlement')
+  assert(!lotOptions(g, hearthLot).includes('islandFood'), 'One visit per Sault settlement')
+
+  // Exact freeze cutoff uses real walk (2s) + work (14s) = 16s before d=280:
+  // d=264 loads by d=280 (already returning on freeze tick) and unloads at d=282!
+  // d=265 is blocked as too late.
+  const onTime = freshLots('rapids')
+  onTime.stock = { food: 40, logs: 20, grain: 0, planks: 6, stone: 0 }
+  onTime.time = 264
+  const tooLate = structuredClone(onTime)
+  tooLate.time = 265
+  assert.equal(lotIssue(onTime, { at: hearthLot, action: 'islandPlanks' }), null)
+  assert.match(lotIssue(tooLate, { at: hearthLot, action: 'islandPlanks' }) ?? '', /Too late/)
+  assert(lotApply(onTime, { at: hearthLot, action: 'islandPlanks' }))
+  lotAdvance(onTime, 16) // lands on freeze tick d=280 with age===16 (walk+work): loaded cargo stays in transit!
+  assert.equal(lotDay(onTime), 280)
+  assert(islandVisitJob(onTime), 'Loaded cargo already in transit survives freeze tick')
+  lotAdvance(onTime, 2) // finishes 2s return walk at d=282
+  assert.equal(onTime.islandVisit, 'islandPlanks')
+  assert.equal(onTime.stock.stone, 4)
+  assert.equal(onTime.tradesDone, 0)
+
+  // Unloaded island boat caught on freeze tick aborts, refunds full cost, and leaves visit unused
+  const aborted = freshLots('rapids')
+  aborted.stock = { food: 40, logs: 20, grain: 0, planks: 6, stone: 0 }
+  aborted.time = 264
+  assert(lotApply(aborted, { at: hearthLot, action: 'islandPlanks' }))
+  aborted.time = 279
+  aborted.jobs[0].age = 10 // still loading (< 16) on freeze tick
+  lotAdvance(aborted, 1)
+  assert.equal(lotDay(aborted), 280)
+  assert.equal(islandVisitJob(aborted), undefined)
+  assert.equal(aborted.stock.planks, 6, 'Freeze abort refunds planks')
+  assert.equal(aborted.islandVisit, undefined, 'Freeze abort does not spend the one-time visit')
+
+  // Simultaneous convoy launch while island boat is in flight cannot double-spend or duplicate cargo
+  const sim = freshLots('rapids')
+  sim.plots[rapidsChuteLot].building = 'waterMill'
+  sim.plots[rapidsSpanLot].building = 'bridge'
+  for (const at of [3, 4, 9, 10]) sim.plots[at].building = 'house'
+  sim.population = 10
+  sim.stock = { food: 40, logs: 20, grain: 0, planks: 22, stone: 12 } // exact 6 boat + 16 raft planks
+  assert(lotApply(sim, { at: hearthLot, action: 'islandPlanks' }))
+  assert.equal(sim.stock.planks, 16)
+  assert(lotApply(sim, { at: rapidsLandingLot, action: 'sendTimberRaft' }))
+  assert.equal(sim.stock.planks, 0, 'Cannot double-spend planks across boat and raft')
+  assert(lotOptions(sim, hearthLot).includes('cancel'), 'In-flight boat remains cancelable after celebration')
+  assert(lotApply(sim, { at: hearthLot, action: 'cancel' }))
+  assert.equal(sim.stock.planks, 6, 'Canceling in-flight boat refunds once without reopening visit after celebration')
+  assert(!lotOptions(sim, hearthLot).includes('islandPlanks'))
+
+  // convoyWork points Gristmill without stone to Basin landing only when eligible
+  const gw = freshLots('rapids')
+  gw.plots[rapidsChuteLot].building = 'gristMill'
+  assert.equal(convoyWork(gw, false)?.at, 2)
+  assert.equal(convoyWork(gw, true)?.at, hearthLot)
+
+  // Counterfactual routes:
+  // 1) Water sawmill + plank exchange bridges 136s earlier (before Quarry) without becoming a speed cheat
+  const plankTrace = rapidsRoute('watermill_raft', { islandDeal: 'islandPlanks' })
+  const plankWin = lotReplay(plankTrace, plankTrace.orders.at(-1).time)
+  const plankBridgeAt = plankTrace.orders.find(o => o.action === 'bridge').time
+  const plankQuarryAt = plankTrace.orders.find(o => o.action === 'quarry').time
+  assert(plankBridgeAt < plankQuarryAt, `Plank return boat opens bridge (${plankBridgeAt}s) before Quarry (${plankQuarryAt}s)`)
+  assert.equal(plankWin.islandVisit, 'islandPlanks')
+  assert.equal(plankWin.tradesDone, 0)
+  assert(rapidsStory(plankWin).includes('Île aux Pommiers'))
+
+  // 2) Dual-pier Gristmill + ordinary Sawmill (0 wharf, 0 quarry) becomes a viable zero-shortage route!
+  const dualTrace = rapidsRoute('gristmill_canoes', { islandDeal: 'islandFood', dualPier: true })
+  const dualWin = lotReplay(dualTrace, dualTrace.orders.at(-1).time)
+  assert.equal(lotBuiltCount(dualWin, 'pier'), 2, 'Both coves stay fishing piers')
+  assert.equal(lotBuiltCount(dualWin, 'wharf'), 0, 'Zero wharves needed')
+  assert.equal(lotBuiltCount(dualWin, 'quarry'), 0, 'Zero quarries needed')
+  assert.equal(dualWin.islandVisit, 'islandFood')
+  assert.equal(dualWin.tradesDone, 0)
+  assert.equal(dualWin.lastHard, 0)
+  assert(dualWin.time < canoeWin.time, `Dual-pier Gristmill (${dualWin.time}s) improves over 1-wharf route (${canoeWin.time}s)`)
 }
 
 // 6. 25 deterministic exploratory runs verifying exact lotReplay stability
