@@ -211,8 +211,15 @@ export function convoyWork(g: LotGame, islandEligible = false) {
   if (lotHoused(g) < 10 || !lotHasWaterPower(g) || launchOptions(g).length) return
   const raft = lotPrice('sendTimberRaft', g, rapidsLandingLot)
   const quarry = g.plots.findIndex(p => p.building === 'quarry' && p.brace && !p.rest)
-  if (quarry !== -1 && g.stock.planks < raft.planks! && g.stock.stone >= raft.stone! && g.stock.stone < lotQuarryTarget) {
-    return { at: quarry, label: 'Quarry orders', detail: 'Shoring can use 4 planks per trip.' }
+  if (quarry !== -1 && g.stock.planks < raft.planks!) {
+    // The current load is paid for. Only suggest stopping the next one
+    // if we'll have the raft's stone and the quarry would still dispatch.
+    const incoming = lotBusy(g, quarry)?.gain.stone ?? 0
+    const stone = g.stock.stone + incoming
+    if (stone >= raft.stone! && stone < lotQuarryTarget) {
+      const detail = incoming ? incoming + ' stone coming. Save planks for the raft?' : 'Shoring can spend 4 more planks. Save them for the raft?'
+      return { at: quarry, label: 'Quarry orders', detail }
+    }
   }
   // With the falls grinding grain, the ordinary sawmill can sit idle
   // forever just short of the raft. Keep the last batch a player order.

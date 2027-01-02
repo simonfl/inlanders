@@ -592,6 +592,18 @@ for (const planks of [12, 14]) {
   const shoring = structuredClone(g)
   shoring.stock.stone = 12
   assert.equal(convoyWork(shoring)?.at, 12)
+  // Planks paid on departure can't be recovered. Six more stone will
+  // bring the quarry to its target. There is no further load to stop.
+  lotAdvance(shoring, 1)
+  assert.equal(lotBusy(shoring, 12).gain.stone, 6)
+  assert.notEqual(convoyWork(shoring)?.at, 12)
+  shoring.stock.stone = 17
+  assert.notEqual(convoyWork(shoring)?.at, 12)
+  shoring.stock.stone = 11
+  assert.equal(convoyWork(shoring)?.at, 12)
+  assert.match(convoyWork(shoring)?.detail, /6 stone coming/)
+  shoring.stock.stone = 5
+  assert.notEqual(convoyWork(shoring)?.at, 12)
   assert.ok(lotApply(g, { at: job.at, action: 'saw' }))
   assert.equal(convoyWork(g), undefined)
   lotAdvance(g, 22)

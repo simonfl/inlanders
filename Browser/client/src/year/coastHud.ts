@@ -86,6 +86,12 @@ export function winterStrip(stock: Stores, food: number, logs: number, beds?: nu
   return [item('Food', stock.food, food), item('Logs', stock.logs, logs), ...(beds === undefined ? [] : [beds + ' beds'])].join(' &nbsp; · &nbsp; ')
 }
 
+// A policy changes future dispatches. Never imply a load already on the
+// road was upgraded, refunded or paid for a second time.
+export function quarryNotice(shoring: boolean) {
+  return shoring ? 'Shoring on · 4 planks per larger load' : 'Shoring off · No planks on future trips'
+}
+
 export function winterPlanHeader(stock: Stores, food: number, logs: number) {
   const amounts = (f: number, l: number) => f + ' food · ' + l + (l === 1 ? ' log' : ' logs')
   return '<b>In store · ' + amounts(stock.food, stock.logs) + '</b><br>' +

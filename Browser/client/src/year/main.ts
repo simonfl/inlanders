@@ -2,7 +2,7 @@ import { markPlayed, riverMapButton } from './levels.ts'
 import { installOnward, openingLabel } from './journey.ts'
 import './style.css'
 import {positionPins} from './mapPins.ts'
-import {decorateCoast,engraving,pulseStore,winterPlanHeader,winterStrip,winterTarget,workProgress,type EngravingKey} from './coastHud.ts'
+import {decorateCoast,engraving,pulseStore,quarryNotice,winterPlanHeader,winterStrip,winterTarget,workProgress,type EngravingKey} from './coastHud.ts'
 import {needsQuarry,nextStep,landToClear,title as riverTitle} from './upriver.ts'
 import {startWinterRoad} from './roadController.ts'
 import {startLongLots} from './lotsController.ts'
@@ -127,7 +127,7 @@ function say(s:string){
 const resources=(goods:object)=>Object.entries(goods).map(([k,n])=>quantity(n,k)).join(' + ')
 // A second tap can land on a command exposed by the first tap. Guard only
 // accidental toggles, confirmations and cancellations. Next and keyboard input stay live.
-installTapGuard(root,'footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-meal],#sheet [data-reset]')
+installTapGuard(root,'footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-action=brace],[data-action=conserve],[data-confirm-plan],#sheet [data-meal],#sheet [data-reset]')
 function sheet(title:string,text:string,buttons:HTMLButtonElement[],opening=false){
   stopDelivery()
   record('sheet '+title)
@@ -567,7 +567,7 @@ function caption(i:number){
       if(j){
         const team=game.jobs.filter(isQuarryTrip)
         const amount=team.reduce((n,t)=>n+t.gain.stone!,0)
-        return (team.length===2?'Two hauling · ':'')+amount+' stone in '+(2*j.walk+j.work-j.age)+'s'+(j.cost.planks?' · shored':'')
+        return (team.length===2?'Two hauling · ':'')+amount+' stone in '+(2*j.walk+j.work-j.age)+'s'+(j.cost.planks?' · '+j.cost.planks+'\u00a0planks spent':'')
       }
       const target=stoneTarget(game)
       if(game.stock.stone!>=target)return target===8?'Bell stone ready · saving planks':'Store full · '+game.stock.stone+' stone'
@@ -669,10 +669,13 @@ function execute(o:Order){
   run.trace.orders.push({...o,time:game.time})
   if(audioRig.enabled){unlock();audioRig.sounds?.cue('place')}
   const aid=o.action==='share'||o.action==='pair'
-  const policy=o.action==='brace'||o.action==='conserve'||o.action==='supply'||o.action==='stopSaw'||o.action==='hold'||o.action==='release'
-  say(o.action==='pause'?plans[game.plots[o.at].building!].name+(game.plots[o.at].rest?busy(game,o.at)?' · Pausing after this trip':' · Work paused':' · Work resumed'):
+  const quarryChange=o.action==='brace'||o.action==='conserve'
+  const policy=o.action==='supply'||o.action==='stopSaw'||o.action==='hold'||o.action==='release'
+  if(quarryChange)say(quarryNotice(o.action==='brace'))
+  else say(o.action==='pause'?plans[game.plots[o.at].building!].name+(game.plots[o.at].rest?busy(game,o.at)?' · Pausing after this trip':' · Work paused':' · Work resumed'):
     o.action==='cancel'?'Order withdrawn':isWelcome(o.action)||aid||policy?game.log[0]:'Work ordered · '+sites[o.at].name)
-  selected=-1;view.selected=-1;building=null
+  if(!quarryChange)selected=view.selected=-1
+  building=null
   if(!upriver&&isWelcome(o.action)&&deepWater(game))say('Anne & Jacques join · +8 fish next run')
   const won=o.action==='feast'||o.action==='shared'||o.action==='loaves'
   if(won){
@@ -703,7 +706,8 @@ function action(i:number,a:Action){
     return b
   }
   if(a==='brace'||a==='conserve'){
-    const b=button(a==='brace'?'Shore up':'Save planks',a==='brace'?'At 8+ planks · spend 4 for +4 stone':'2 stone per trip',()=>execute(o))
+    const paired=game.population>=8
+    const b=button(a==='brace'?'Shore up':'Save planks',a==='brace'?'At 8+ planks · 4 for '+(paired?'6–8':'6')+' stone/trip':(paired?'2–4':'2')+' stone/trip · No planks',()=>execute(o))
     b.dataset.action=a
     return b
   }

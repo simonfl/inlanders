@@ -52,6 +52,7 @@ import {
   lotPlans,
   lotPrice,
   lotQty,
+  lotQuarryTarget,
   lotSalvage,
   lotSawReserve,
   lotSawTarget,
@@ -92,7 +93,7 @@ import { LotsView } from './lotsView.ts'
 import { positionPins } from './mapPins.ts'
 import { frontispiece } from './coastSheets.ts'
 import { riverPrint } from './rapidsPrint.ts'
-import { decorateCoast, markRoutes, markSite, stockDisplay, winterPlanHeader, winterStrip, workProgress } from './coastHud.ts'
+import { decorateCoast, markRoutes, markSite, quarryNotice, stockDisplay, winterPlanHeader, winterStrip, workProgress } from './coastHud.ts'
 import { openLotsSave, relievedIsland, stateChecksum as checksum, type VillageRecord } from './villageSave.ts'
 import { reviewMirror } from './mirror.ts'
 import {
@@ -274,7 +275,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
 
   const owed = (g: LotGame) => [g.hunger ? g.hunger + ' food' : '', g.cold ? lotQty(g.cold, 'logs') : ''].filter(Boolean).join(' + ')
 
-  installTapGuard(root, 'footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-confirm-plan],#sheet [data-reset]')
+  installTapGuard(root, 'footer button,[data-action=pause],[data-action=remove],[data-action=cancel],[data-action=brace],[data-action=conserve],[data-confirm-plan],#sheet [data-reset]')
 
   function sheet(title: string, text: string, buttons: HTMLButtonElement[]) {
     record('sheet ' + title)
@@ -918,6 +919,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     if (j) {
       const rem = 2 * j.walk + j.work - j.age
       const via = j.hub !== hearthLot ? ' → ' + sites[j.hub].name.split(' ')[0] : ''
+      if (p.building === 'quarry' && j.gain.stone) {
+        const detail = j.cost.planks ? ' · ' + j.cost.planks + '\u00a0planks spent' : p.brace ? ' · Shoring on at 8+ planks' : ''
+        return j.gain.stone + ' stone' + via + ' in ' + rem + 's' + detail
+      }
       return jobLabel(j) + via + ' · ' + rem + 's'
     }
     if (s.terrain === 'chute') return p.building ? chuteStatus(game)
@@ -967,7 +972,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
         return (p.autoSaw ? 'Auto-saw ON (to ' + lotSawTarget + ', keep ' + lotSawReserve(game) + ' logs)' : 'Manual batches only') + ' · ' + hubTag(i)
       }
       if (p.building === 'quarry') {
-        return (p.rest ? 'Paused · ' : p.brace ? 'Shored · 6 stone (4 planks at 8+)' : 'Auto · 3 stone/run') + ' · ' + hubTag(i)
+        if (p.rest) return 'Paused · ' + hubTag(i)
+        if (game.stock.stone >= lotQuarryTarget) return 'Resting · ' + lotQuarryTarget + '+ stone in store'
+        if (p.brace) return game.stock.planks >= 8 ? '4 planks for 6 stone per trip' : '3 stone per trip · Shoring on at 8+ planks'
+        return 'Auto · 3 stone per trip · ' + hubTag(i)
       }
       if (p.building === 'hall') {
         if (game.celebrated) return festival + ' celebrated!'
@@ -1047,7 +1055,9 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       audioRig.sounds?.cue(o.action === 'charter' || isRelief(o.action) || isConvoy(o.action) ? 'bell' : 'place')
     }
     const assigned = lotBusy(game, o.at)
-    say(
+    const quarryChange = o.action === 'brace' || o.action === 'conserve'
+    if (quarryChange) say(quarryNotice(o.action === 'brace'))
+    else say(
       o.action === 'cancel'
         ? stopSaw ? 'Auto-saw off · 2 logs returned' : 'Order canceled · supplies returned'
         : game.log[0] && game.log[0] !== prevLog
@@ -1056,8 +1066,8 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
             ? assigned.what + ' · ' + lotNames[assigned.id]
             : 'Work ordered · ' + sites[o.at].name
     )
-    const policy = ['autoSaw', 'stopSaw', 'hold', 'release', 'pause', 'brace', 'conserve'].includes(o.action)
-    if (!rapids || (!policy && !stopSaw)) selected = view.selected = -1
+    const policy = ['autoSaw', 'stopSaw', 'hold', 'release', 'pause'].includes(o.action)
+    if (!quarryChange && !(rapids && (policy || stopSaw))) selected = view.selected = -1
     previewAction = null
     confirmRemove = false
     if (o.action === 'charter' || isConvoy(o.action) || (isRelief(o.action) && game.celebrated)) {
@@ -1327,7 +1337,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
       sub = onChange || (a === 'hold' ? 'Keep 4 grain reserve' : 'End grain hold')
     } else if (a === 'brace' || a === 'conserve') {
       title = a === 'brace' ? 'Shore up' : 'Save planks'
-      sub = [onChange, a === 'brace' ? '4 planks → 6 stone (at 8+)' : '3 stone/run (no planks)'].filter(Boolean).join(' · ')
+      sub = [onChange, a === 'brace' ? 'At 8+ planks · 4 for 6 stone/trip' : '3 stone/trip · No planks'].filter(Boolean).join(' · ')
     } else if (a === 'pause') {
       title = p.rest ? 'Resume work' : 'Pause work'
       sub = p.rest ? 'Automatic trips' : lotBusy(game, i) ? 'After this trip' : 'Stop new trips'
