@@ -167,8 +167,11 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   // Sault's recorded orders never consults the other village.
   const pointe = stopMeta(5)
   const unlockHint = 'Send both boats from Pointe to earn an island visit.'
-  let islandHelp = rapids && !game.celebrated && !game.islandVisit && relievedIsland()
-  const islandWaiting = () => islandHelp && !game.celebrated && !game.islandVisit && !islandVisitJob(game)
+  let islandHelp = rapids && !game.islandVisit && relievedIsland()
+  // After launching the convoy, an unused trade belongs to a replay.
+  // Keep the tending village intact and point back to its departure.
+  const unusedIslandOffer = () => islandHelp && !game.islandVisit && !islandVisitJob(game)
+  const islandWaiting = () => !game.celebrated && unusedIslandOffer()
   function exchangeIssue(action: LotAction) {
     if (!isIslandReturn(action) || !rapids || game.islandVisit || islandVisitJob(game)) return null
     islandHelp = relievedIsland()
@@ -841,7 +844,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
   function story() {
     const a = game.arrival!
     const replayHint = rapids
-      ? !game.islandVisit && relievedIsland() ? 'Try the island trade from Pointe' : 'Try the other mill'
+      ? unusedIslandOffer() ? 'Try the island trade from Pointe' : 'Try the other mill'
       : headland ? 'Try a different cargo' : 'Try a different pillar route'
     const pillarNames: Record<string, string> = {
       harvest: 'Granary & Bakery',
@@ -1375,6 +1378,10 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
 
   let key = ''
   function villageCaption() {
+    if (game.celebrated) {
+      if (unusedIslandOffer()) return 'Island trade · Revisit convoy → Story & replay'
+      return festival + ' · Keep tending the ' + (rapids ? 'village' : headland ? 'headland' : 'coast')
+    }
     if (islandReply) return islandReply
     // Only announce goods already on the way. Freeze can still cancel
     // fishing, a harvest or a barge before the return leg.
@@ -1407,9 +1414,7 @@ export function startLongLots(root: Element, level: 4 | 5 | 6) {
     el('title').textContent = relief
       ? lotNames[relief.id] + ' · ' + (game.jobs.includes(relief) ? 'Relief · ' + relief.what : 'Relief delivered')
       : i < 0
-        ? game.celebrated
-          ? festival + ' · Keep tending the ' + (rapids ? 'village' : headland ? 'headland' : 'coast')
-          : villageCaption()
+        ? villageCaption()
         : confirmRemove && game.plots[i].building
           ? dismantleInfo(i)
           : previewAction

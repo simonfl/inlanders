@@ -16,7 +16,7 @@ const invitation: Record<ChapterId, string> = {
 function travelDetail(stop: ChapterSummary | undefined, saved: boolean) {
   if (!stop) return 'Choose a settlement'
   if (stop.id === 6 && saved) {
-    if (stop.state === 'done') return 'A new settlement can trade with the island.'
+    if (stop.state === 'done') return 'Island trade · Start anew in Story & replay'
     return stop.hint ?? 'The islanders return the favor. Trade food or planks for stone.'
   }
   return stop.state === 'active' ? stop.badge + ' · ' + stop.stamp : invitation[stop.id]

@@ -25,7 +25,7 @@ export function reliefFixture(complete) {
   })
 }
 
-export async function checkJourney({ url, call, value, wait, click }) {
+export async function checkJourney({ url, call, value, wait, click, menuItem }) {
   assert(url.searchParams.has('test'), 'Use ?test&level=map in a fresh render profile')
   await wait('!!window.inlandersMap')
   assert.equal(await value('localStorage.length'), 0, 'Journey checks need a disposable empty profile')
@@ -68,9 +68,7 @@ export async function checkJourney({ url, call, value, wait, click }) {
   assert.equal(await value('!!' + plan), false)
   assert.deepEqual(await value('inlandersYear.observe().stock'), stock)
   await click('#menu')
-  const index = await value('[...document.querySelectorAll("#sheet > button")].findIndex(b=>b.innerText.includes("St. Lawrence map"))')
-  assert(index >= 0)
-  await click('#sheet > button:nth-of-type(' + (index + 1) + ')')
+  await menuItem('St. Lawrence map')
   await wait('!!window.inlandersMap')
   assert.equal(await value('inlandersMap.heroTarget()'), 6)
 
@@ -148,5 +146,31 @@ export async function checkJourney({ url, call, value, wait, click }) {
   await click('#actions button:first-child')
   await click('#sheet [data-exchange="island"]')
   assert.equal(await value('document.querySelectorAll("#sheet [data-exchange]:disabled").length'), 2)
-  console.log('PASS direct start, map, backup, failed exit, restored destination, island boat, browser Back and winter offers')
+
+  // A player can keep tending Sault before completing Pointe. Follow the
+  // invitation back to the still-intact convoy, then cancel the new start.
+  const launched = rapidsRoute('watermill_raft')
+  const time = launched.orders.at(-1).time
+  const sum = stateChecksum(lotReplay(launched, time))
+  const tended = JSON.stringify({
+    trace: launched, time, sum, id: 'test-tending', gathering: false,
+    revision: 1, marks: [], events: [],
+  })
+  await value(`localStorage.setItem(${JSON.stringify(stopMeta(6).storage)},${JSON.stringify(tended)})`)
+  direct.searchParams.set('level', '5')
+  await call('Page.navigate', { url: direct.href })
+  await wait('document.querySelector(".gathering #onward")?.innerText.includes("Revisit Sault")')
+  assert.match(await value('document.querySelector("#onward").innerText'), /Story & replay/)
+  await click('#onward')
+  await wait('window.inlandersYear?.observe().map === "rapids"')
+  assert.match(await value('document.querySelector("#title").innerText'), /Revisit convoy → Story & replay/)
+  assert.equal(await value('inlandersYear.trace().gathering'), false)
+  await click('#goal')
+  await click('#recap')
+  assert.match(await value('document.querySelector("#sheet").innerText'), /Try the island trade/)
+  await menuItem('Begin a new settlement')
+  await menuItem('Back to our story')
+  assert.equal(await value('inlandersYear.trace().sum'), sum)
+  assert.equal(await value('JSON.parse(localStorage.getItem(' + key + ')).sum'), JSON.parse(reliefFixture(true)).sum)
+  console.log('PASS direct start, map, backup, failed exit, restored destination, island boat, browser Back, winter and convoy replay')
 }

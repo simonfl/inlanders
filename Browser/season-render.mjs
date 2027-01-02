@@ -63,7 +63,7 @@ export async function check({url,call,value,folder,sleep}){
   if(upgrade)await network(true)
   await call('Page.navigate',{url:url.href})
   if(url.searchParams.get('level')==='map'){
-    return (await import('./campaign-render.mjs')).checkJourney({url,call,value,wait,click})
+    return (await import('./campaign-render.mjs')).checkJourney({url,call,value,wait,click,menuItem})
   }
   await wait('!!window.inlandersYear')
   if(url.searchParams.get('level')==='seigneury'){
